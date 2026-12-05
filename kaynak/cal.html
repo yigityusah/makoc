@@ -939,6 +939,37 @@ html.t-orm{--rc:14px;--rs:9px}
 @keyframes celIn{from{opacity:0;transform:translate(-50%,-18px) scale(.92)}}
 @keyframes celOut{to{opacity:0;transform:translate(-50%,-14px) scale(.96)}}
 @keyframes celDot{0%{opacity:0;transform:translate(0,0) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--a)) scale(1)}}
+/* ---- Cam alt çubuk ---- */
+html{--spr:cubic-bezier(.32,1.42,.56,1);--gl:color-mix(in srgb,var(--sheet) 70%,transparent);--glb:rgba(0,0,0,.07);--gi:color-mix(in srgb,var(--mark) 15%,transparent);--lens:rgba(255,255,255,.32)}
+html.m-d{--gl:rgba(30,30,32,.58);--glb:rgba(255,255,255,.10);--gi:rgba(255,255,255,.10);--lens:rgba(255,255,255,.07)}
+html .tabbar{left:0;right:0;bottom:0;background:none!important;border:0!important;box-shadow:none;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none;
+  padding:0 max(14px,env(safe-area-inset-right,0px),calc((100vw - 540px)/2)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px),calc((100vw - 540px)/2))}
+html .tabbar .in{pointer-events:auto;position:relative;flex:1 1 60px;min-width:60px;max-width:none;margin:0;gap:0;height:60px;box-sizing:border-box;padding:5px;border-radius:999px;overflow:hidden;
+  background:var(--gl);border:1px solid var(--glb);box-shadow:0 12px 32px -12px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);
+  -webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8);touch-action:none;transition:flex-grow .5s var(--spr),box-shadow .3s}
+html .tabbar .tb{flex:1 1 0;min-width:0;height:100%;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0 2px;border-radius:999px;background:none;font-size:.66rem;
+  transition:flex-grow .5s var(--spr),flex-basis .5s var(--spr),opacity .25s,color .25s,background-color .3s}
+html .tabbar .tb span{display:block;max-height:15px;line-height:15px;margin-top:1px;overflow:hidden;white-space:nowrap}
+html .tabbar .tb[aria-selected="true"]{background:none}
+html .tabbar .tb[aria-selected="true"]::after{display:none!important}
+html .tabbar .tb[aria-selected="true"] svg{background:none!important;padding:0!important}
+html .tabbar .tb:active svg{transform:scale(.88)}
+.tbi{position:absolute;left:0;top:5px;bottom:5px;width:var(--w,0px);transform:translateX(var(--x,0px));border-radius:999px;background:var(--gi);z-index:0;pointer-events:none;
+  transition:transform .55s var(--spr),width .45s var(--spr),scale .3s var(--spr),background-color .25s,box-shadow .25s,opacity .25s}
+.tabbar.nt .tbi{transition:none}
+.tabbar.drag .tbi,.tabbar.mv .tbi{scale:1.08 1.12;background:var(--lens);box-shadow:inset 0 0 0 1px rgba(255,255,255,.26),inset 0 -8px 14px -8px rgba(255,255,255,.22),inset 0 6px 10px -8px rgba(255,255,255,.3),0 8px 22px -6px rgba(0,0,0,.35)}
+html .tabbar .tb svg,html .tabbar .tb span{transition:transform .35s var(--spr),opacity .2s,max-height .35s,margin .35s}
+html .tabbar .tb.hot svg{transform:scale(1.18)}html .tabbar .tb.hot span{transform:scale(1.08)}
+.tabbar.drag .tbi{transition:width .3s var(--spr),scale .3s var(--spr),background-color .25s,box-shadow .25s}
+html .tabbar .fab{position:relative;right:auto;bottom:auto;flex:none;width:60px;height:60px;border-radius:50%!important;pointer-events:auto;box-shadow:0 12px 28px -10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .3s var(--spr)}
+html .tabbar .fab:active{transform:scale(.92)}
+.tabbar.mini .in{flex-grow:0}
+.tabbar.mini .tb:not([aria-selected="true"]){flex-grow:0;flex-basis:0;opacity:0;padding:0;pointer-events:none}
+.tabbar.mini .tb[aria-selected="true"]{flex:0 0 48px;background:var(--gi)}
+.tabbar.mini .tb span{opacity:0;max-height:0;margin:0}
+.tabbar.mini .tbi{opacity:0}
+.toast{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
 </style>
 
 <div id="splash" hidden aria-hidden="true"><svg viewBox="0 0 100 100"><defs><clipPath id="spc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="currentColor"/><g clip-path="url(#spc)"><path class="spf" d="M25.20 66.36 C32.02 57.68 40.08 35.98 46.90 26.68 C49.38 24.20 52.48 24.82 54.34 27.92 C56.20 35.36 57.44 44.66 59.92 50.24 C62.40 55.20 64.88 58.30 67.98 60.16 C71.70 61.71 75.42 62.33 78.52 62.64 C73.56 64.19 65.50 65.43 57.44 65.74 C45.04 66.05 33.88 66.23 25.20 66.36 Z"/></g></svg></div>
@@ -970,13 +1001,12 @@ html.t-orm{--rc:14px;--rs:9px}
   <div id="denview" hidden></div>
 </div>
 
-<nav class="tabbar"><div class="in">
+<nav class="tabbar" id="tabbar"><div class="in" id="tbin" role="tablist"><span class="tbi" aria-hidden="true"></span>
   <button class="tb" data-v="cal" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Takvim</span></button>
   <button class="tb" data-v="week" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Hafta</span></button>
   <button class="tb" data-v="prog" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>İlerleme</span></button>
   <button class="tb" data-v="den" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M8 4H6.5A1.5 1.5 0 0 0 5 5.5v14A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-14A1.5 1.5 0 0 0 17.5 4H16"/><rect x="8.5" y="2.5" width="7" height="3.5" rx="1"/><path d="M9 12l2 2 4-4M9 17h6"/></svg><span>Deneme</span></button>
-</div></nav>
-<button class="fab" id="fab" aria-label="Görev ekle"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</div><button class="fab" id="fab" aria-label="Görev ekle"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></nav>
 
 <div id="sheetwrap" hidden><div class="scrim" id="scrim"></div><div class="panel" role="dialog" aria-modal="true" id="panel"></div></div>
 <div class="toast" id="toast" hidden></div>
@@ -1518,7 +1548,7 @@ function animIn(){if(document.documentElement.classList.contains('noanim'))retur
   const sx=swipeDir?swipeDir*36+'px':'0px',sy=swipeDir?'0px':'10px';swipeDir=0;
   els.forEach((e,i)=>{e.style.setProperty('--i',i);e.style.setProperty('--sx',sx);e.style.setProperty('--sy',sy);e.classList.add('ain')});setTimeout(()=>els.forEach(e=>e.classList.remove('ain')),1100)}
 function render0(){try{revBadge()}catch(e){}
-  document.querySelectorAll('.tb').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
+  document.querySelectorAll('.tb').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));try{window.TBP&&requestAnimationFrame(TBP)}catch(e){}
   $('calview').hidden=view!=='cal';$('progview').hidden=view!=='prog';$('weekview').hidden=view!=='week';$('denview').hidden=view!=='den';
   if(view==='prog'){renderProg();return}if(view==='week'){renderWeekView();return}if(view==='den'){renderDen();return}
   renderWeek();renderDay();
@@ -1635,6 +1665,26 @@ $('days').onclick=e=>{const b=e.target.closest('.day');if(!b||drag)return;cur=b.
 $('prev').onclick=()=>{weekStart=addD(weekStart,-7);cur=weekStart;render()};
 $('next').onclick=()=>{weekStart=addD(weekStart,7);cur=weekStart;render()};
 document.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{view=b.dataset.v;render();scrollTo({top:0})});
+/* cam alt çubuk: kayan baloncuk, sürükleme, kaydırınca küçülme */
+(function(){const nav=$('tabbar'),inn=$('tbin'),ind=inn.querySelector('.tbi'),tbs=[...inn.querySelectorAll('.tb')];let dr=null,sup=0,lastY=scrollY,acc=0;
+  const sel=()=>inn.querySelector('.tb[aria-selected="true"]')||tbs[0];
+  function place(b,x){if(nav.classList.contains('mini'))return;b=b||sel();if(!b)return;const w=b.offsetWidth;let l=b.offsetLeft;
+    if(x!=null){const r=inn.getBoundingClientRect();l=Math.max(5,Math.min(inn.clientWidth-5-w,x-r.left-w/2))}
+    ind.style.setProperty('--w',w+'px');ind.style.setProperty('--x',l+'px')}
+  window.TBP=()=>place();
+  function snap(){nav.classList.add('nt');place();void ind.offsetWidth;nav.classList.remove('nt')}
+  const at=x=>tbs.reduce((a,b)=>{const q=b.getBoundingClientRect(),d=Math.abs(q.left+q.width/2-x);return d<a[1]?[b,d]:a},[null,1e9])[0];
+  function go(b){if(!b)return;if(b.dataset.v!==view){nav.classList.add('mv');b.classList.add('hot');clearTimeout(go.t);go.t=setTimeout(()=>{nav.classList.remove('mv');tbs.forEach(t=>t.classList.remove('hot'))},430);buzz(8);view=b.dataset.v;render();scrollTo({top:0})}else place()}
+  function mini(on){if(nav.classList.contains('mini')===on)return;nav.classList.toggle('mini',on);if(!on){ind.style.opacity='0';setTimeout(()=>{snap();ind.style.opacity=''},460)}}
+  tbs.forEach(b=>b.onclick=e=>{e.preventDefault();if(sup){sup=0;return}if(nav.classList.contains('mini')){mini(false);return}go(b)});
+  inn.addEventListener('pointerdown',e=>{if(nav.classList.contains('mini'))return;dr={x:e.clientX,id:e.pointerId,on:0}});
+  inn.addEventListener('pointermove',e=>{if(!dr||e.pointerId!==dr.id)return;if(!dr.on&&Math.abs(e.clientX-dr.x)>6){dr.on=1;try{inn.setPointerCapture(e.pointerId)}catch(_){}nav.classList.add('drag');buzz(6)}
+    if(dr.on){place(at(e.clientX),e.clientX);const b=at(e.clientX);if(b!==dr.b){dr.b=b;tbs.forEach(t=>{t.style.color=t===b?'var(--mark)':'';t.classList.toggle('hot',t===b)})}}});
+  const end=e=>{if(!dr)return;const d=dr;dr=null;if(!d.on)return;sup=1;setTimeout(()=>sup=0,60);nav.classList.remove('drag');tbs.forEach(t=>{t.style.color='';t.classList.remove('hot')});go(at(e.clientX)||sel());place()};
+  inn.addEventListener('pointerup',end);inn.addEventListener('pointercancel',e=>{if(dr&&dr.on){dr=null;nav.classList.remove('drag');tbs.forEach(t=>{t.style.color='';t.classList.remove('hot')});place()}else dr=null});
+  addEventListener('scroll',()=>{const y=scrollY,d=y-lastY;lastY=y;if(y<60){acc=0;mini(false);return}acc=(d>0)===(acc>0)?acc+d:d;if(acc>28)mini(true);else if(acc<-22)mini(false)},{passive:true});
+  addEventListener('resize',()=>snap());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(snap);setTimeout(snap,60);snap()})();
+
 $('setbtn').onclick=openSettings;$('bellbtn').onclick=openNotif;
 $('fab').onclick=()=>openAdd();
 /* ---------- bugün butonu, kaydırma, uzun basma ---------- */
