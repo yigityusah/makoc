@@ -1287,9 +1287,11 @@ const zf=z=>String(Math.round(z*100)/100).replace('.',','),zq=z=>(+z).toFixed(1)
 const denT=t=>t.kaynak?t.kaynak+' · '+t.title:t.title;
 function denMeta(it){const M=(it&&it.meta)||{},a=[];if(M.zl)a.push('Zorluk: '+M.zl.toLocaleLowerCase('tr'));else if(M.z)a.push('Zorluk '+zf(M.z)+'/5 · '+zLv(M.z));if(M.dk)a.push((M.hd?'önerilen ':'~')+M.dk+' dk');if(M.hd)a.push('hedef '+M.hd+' dk');if(it&&it.sayfa)a.push('s. '+it.sayfa);return a.join(' · ')}
 const dayTasks=d=>Object.values(T).filter(t=>t.date===d).sort((a,b)=>(a.order??0)-(b.order??0));
-/* ex: düzenlenen görev; onun planı "başka günde planlı" sayılmaz (yapılanlar yine sayılır) */
-function itemStatus(ex){const st={};
-  Object.values(T).forEach(t=>{const sn=t.done?null:new Set(t.seen||[]);(t.refs||[]).forEach(r=>{const o=st[r]||(st[r]={});if(t.done||sn.has(r)){o.done=true;o.tdone=true}else if(t.id!==ex&&(!o.plan||t.date<o.plan))o.plan=t.date})});
+/* ex: düzenlenen görev; onun planı "başka günde planlı" sayılmaz (yapılanlar yine sayılır)
+   Günü geçmiş ama bitmemiş görevdeki video/test "planlı" sayılmaz: yeniden kalan olur, sıradaki olarak gösterilir.
+   keep: geçmiş planları da say (rutin deneme üretimi aynı denemeyi tekrar seçmesin diye) */
+function itemStatus(ex,keep){const st={};
+  Object.values(T).forEach(t=>{const sn=t.done?null:new Set(t.seen||[]);(t.refs||[]).forEach(r=>{const o=st[r]||(st[r]={});if(t.done||sn.has(r)){o.done=true;o.tdone=true}else if(t.id!==ex&&(keep||t.date>=today)&&(!o.plan||t.date<o.plan))o.plan=t.date})});
   const P=S.pre||{};Object.keys(P).forEach(k=>{const o=st[k]||(st[k]={});o.done=true;o.pre=P[k]});return st}
 
 function toast(msg,undo){const e=$('toast');e.innerHTML=esc(msg)+(undo?' <button id="undo">Geri al</button>':'');e.hidden=false;
@@ -1707,7 +1709,7 @@ const daysLbl=ds=>{ds=[...ds].sort();const j=ds.join();return ds.length===7?'Her
 let _rutEnd='',_rutDay='',LOCAL_ONLY=false,_genBusy=false,_genWait=0;
 const RUT=()=>Object.values(S.rut||{}).sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:String(a.title).localeCompare(b.title,'tr'));
 const rutEnd=()=>{const e=[addD(today,6),addD(weekStart,6),monthOpen&&monthCur?mEnd(monthCur):''].sort().pop(),m=addD(today,55);return e<m?e:m};
-function rutNext(r){const src=SRC.find(s=>s.type==='den'&&s.name===r.kaynak&&s.exam===r.exam&&s.ders===r.ders);if(!src)return null;const st=itemStatus();
+function rutNext(r){const src=SRC.find(s=>s.type==='den'&&s.name===r.kaynak&&s.exam===r.exam&&s.ders===r.ders);if(!src)return null;const st=itemStatus(null,true);
   return src.items.map((x,i)=>ITEM[src.id+'#'+i]).find(it=>it&&!st[it.k]?.done&&!st[it.k]?.plan)||null}
 const rutTask=(r,d)=>{const t={id:'r'+r.id+'d'+d,date:d,cat:r.cat,done:false,note:r.note||'',dk:+r.dk||0,order:nextOrder(d),title:r.title,ders:r.ders||'',exam:r.exam||'',soru:+r.soru||0,refs:[],rid:r.id,rdate:d};
   if(r.cat==='den'&&r.kaynak){const it=rutNext(r);if(!it)return null;Object.assign(t,{title:it.ad,kaynak:r.kaynak,refs:[it.k],soru:it.soru||0,dk:+r.dk||(it.meta&&+it.meta.dk)||Math.round((it.soru||0)*2)})}
