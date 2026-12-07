@@ -630,6 +630,27 @@ details.sub{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}deta
 .qmiss{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:6px}
 .qmiss>div{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:7px 10px;border-top:1px solid var(--line);font-size:.84rem}.qmiss>div:first-child{border-top:0}
 .qmiss .m{font-size:.74rem;color:var(--muted)}
+/* cevap kâğıdı */
+.cvw{display:flex;flex-direction:column;gap:8px}
+.cvtog{align-self:flex-start}
+.cvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(292px,1fr));gap:2px 18px}
+.cvr{display:grid;grid-template-columns:24px auto minmax(0,1fr);align-items:center;gap:8px;padding:3px 0;border-top:1px solid var(--line)}
+.cvn{font-weight:700;text-align:right;color:var(--muted);font-size:.86rem}
+.cvb{display:flex;gap:6px}
+.cvl{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--sheet);color:var(--ink);font:700 .88rem var(--body);display:grid;place-items:center;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.cvl.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.cvr.ok .cvl.on{background:var(--done);border-color:var(--done);color:var(--on)}
+.cvr.no .cvl.on{background:var(--mark);border-color:var(--mark);color:var(--on);text-decoration:line-through}
+.cvl.key{border:2.5px solid var(--done);color:var(--done)}
+.cvs{font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cvs b{font-size:.9rem}
+.cvr.ok .cvs{color:var(--done);font-weight:700}
+.cvr.no .cvs{color:var(--mark)}
+.cvact{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cvact .m,.cvsum .m,.cvkey .m{font-size:.78rem;color:var(--muted)}
+.cvsum,.cvkey{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:var(--rc,10px);padding:10px;background:var(--paper)}
+.cvkey input{font-size:1.05rem;letter-spacing:.12em;text-transform:uppercase}
+.cvlnk{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;font:inherit;cursor:pointer}
 .cb.rd{border-radius:50%}
 .sbdy #dym{margin-top:2px}
 /* ---------- İlerleme (yeni görünüm) ---------- */
@@ -2380,6 +2401,43 @@ function saveForm(){
 }
 
 /* ---------- tamamlama: gerçek süre + deneme karnesi ---------- */
+/* ---------- cevap kâğıdı: kitabın cevap anahtarıyla işaretleme ----------
+   Anahtar kitabın verisinde (meta.ca) ya da kullanıcının yazdığı (S.ca[test]) olur; kullanıcınınki önce gelir. */
+const CVL='ABCDE';
+const caOf=r=>{const it=ITEM[r];if(!it)return '';const n=+it.soru||0,k=(S.ca||{})[r]||(it.meta&&it.meta.ca)||'';return n&&k.length===n?k:''};
+const cvCalc=(m,k)=>{const qs=m.map((a,i)=>!a?'b':a===k[i]?'d':'y'),c={d:0,y:0,b:0};qs.forEach(v=>c[v]++);return {c,qs}};
+const cvInit=(n,str)=>({m:[...Array(n)].map((_,i)=>{const a=String(str||'')[i]||'';return a&&CVL.includes(a)?a:''}),chk:false,ked:false});
+/* host'a cevap kâğıdını çizer; st={m,chk,ked}; onRes({d,y,b},qs) kontrol edilince (sonra her değişiklikte) çağrılır */
+function cvDraw(host,r,n,st,onRes){if(!host)return;const k=caOf(r),chk=st.chk&&!!k&&!st.ked;
+  let h='<div class="cvg">';
+  for(let i=0;i<n;i++){const a=st.m[i]||'',ok=chk&&a&&a===k[i],no=chk&&a&&a!==k[i],bo=chk&&!a;
+    h+='<div class="cvr'+(ok?' ok':no?' no':bo?' bo':'')+'"><span class="cvn num">'+(i+1)+'</span><span class="cvb">'+
+      [...CVL].map(L=>'<button type="button" class="cvl'+(a===L?' on':'')+(chk&&!ok&&k[i]===L?' key':'')+'" data-i="'+i+'" data-l="'+L+'" aria-pressed="'+(a===L)+'" aria-label="'+(i+1)+'. soru '+L+'">'+L+'</button>').join('')+
+      '</span><span class="cvs">'+(ok?'✓':no?'× doğrusu <b>'+k[i]+'</b>':bo?'boş · <b>'+k[i]+'</b>':'')+'</span></div>'}
+  h+='</div>';const cnt=st.m.filter(Boolean).length;
+  if(!k||st.ked){const cur=st.ked?k:'';
+    h+='<div class="cvkey">'+(st.ked?'<b>Cevap anahtarını düzelt</b>':'<b>Bu testin cevap anahtarı kayıtlı değil</b><span class="m">Kitaptaki anahtarı sırayla yaz (ör. CDBAE). Bir kez yazman yeter, hesabına kaydedilir.</span>')+
+      '<input type="text" class="cvki num" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" maxlength="'+(n+20)+'" value="'+cur+'" placeholder="'+n+' harf: A–E" aria-label="Cevap anahtarı">'+
+      '<span class="m cvkc"></span><div class="cvact">'+(st.ked?'<button type="button" class="btn sm" data-a="kno">Vazgeç</button>':'<span></span>')+'<button type="button" class="btn primary sm" data-a="ksave">Kaydet ve kontrol et</button></div></div>'}
+  else if(chk){const {c}=cvCalc(st.m,k),yl=[],bl=[];st.m.forEach((a,i)=>{if(!a)bl.push(i+1);else if(a!==k[i])yl.push(i+1)});
+    h+='<div class="cvsum"><b>'+c.d+' doğru · '+c.y+' yanlış · '+c.b+' boş · Net '+String(Math.round((c.d-c.y/4)*100)/100).replace('.',',')+'</b>'+
+      (yl.length?'<span class="m">Yanlışların: '+yl.join(', ')+'</span>':'')+(bl.length?'<span class="m">Boşların: '+bl.join(', ')+'</span>':'')+
+      '<span class="m">Bir şıkkı değiştirirsen sonuç kendiliğinden güncellenir. <button type="button" class="cvlnk" data-a="kfix">Anahtar yanlışsa düzelt</button></span></div>'}
+  else h+='<div class="cvact"><span class="m">'+cnt+'/'+n+' işaretli · işaretlemediklerin boş sayılır</span><button type="button" class="btn primary sm" data-a="chk">Kontrol et</button></div>';
+  host.innerHTML=h;
+  const fire=()=>{const kk=caOf(r);if(!kk)return;const R=cvCalc(st.m,kk);onRes(R.c,R.qs)};
+  const ki=host.querySelector('.cvki');
+  if(ki){const kc=()=>{const v=ki.value.toLocaleUpperCase('en').replace(/[^A-E]/g,'');if(v!==ki.value)ki.value=v;host.querySelector('.cvkc').textContent=v.length+'/'+n+' harf'+(v.length>n?' · fazla':'')};ki.oninput=kc;kc();
+    ki.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();host.querySelector('[data-a=ksave]').click()}}}
+  host.onclick=e=>{const L=e.target.closest('.cvl');
+    if(L){const i=+L.dataset.i;st.m[i]=st.m[i]===L.dataset.l?'':L.dataset.l;buzz(5);cvDraw(host,r,n,st,onRes);if(st.chk&&!st.ked)fire();return}
+    const a=e.target.closest('[data-a]');if(!a)return;const act=a.dataset.a;
+    if(act==='chk'){st.chk=true;cvDraw(host,r,n,st,onRes);fire();buzz(10)}
+    else if(act==='kfix'){st.ked=true;cvDraw(host,r,n,st,onRes);const x=host.querySelector('.cvki');if(x)setTimeout(()=>{try{x.focus()}catch(_){}},30)}
+    else if(act==='kno'){st.ked=false;cvDraw(host,r,n,st,onRes)}
+    else if(act==='ksave'){const v=(ki?ki.value:'').toLocaleUpperCase('en').replace(/[^A-E]/g,'');if(v.length!==n){toast('Anahtar '+n+' harf olmalı, şu an '+v.length);return}
+      const it=ITEM[r],emb=it&&it.meta&&it.meta.ca,m={...(S.ca||{})};if(v===emb)delete m[r];else m[r]=v;S.ca=m;saveSettings();
+      st.ked=false;st.chk=true;cvDraw(host,r,n,st,onRes);fire();toast('Cevap anahtarı kaydedildi')}}}
 function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
   const isDen=t.cat==='den',dIt=isDen&&(t.refs||[]).length?ITEM[t.refs[0]]:null,DM=(dIt&&dIt.meta)||{},
     QQ=Array.isArray(DM.q)&&DM.q.length&&DM.q.length===(dIt.soru||0)?DM.q:null,autoK=!!(QQ&&QQ.some(q=>q[1])),
@@ -2390,6 +2448,11 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     return Math.max(1,Math.round((+t.dk||0)*r1/((r1+r2)||1)))};let actEd=false;
   const K={d:'',y:'',b:'',konu:{},...(t.karne?JSON.parse(JSON.stringify(t.karne)):{})};K.konu=K.konu||{};const isSB=t.cat==='sb',sbPre=isSB&&!t.done?(t.seen||[]).filter(r=>(t.refs||[]).includes(r)&&ITEM[r]):[],sbAll=isSB?(t.refs||[]).filter(r=>ITEM[r]):[],sbR=sbAll.filter(r=>!sbPre.includes(r)),sel=new Set(sbR),RES={},pick=isSB&&sbR.length>1&&!t.done;
   Object.entries(t.res||{}).forEach(([r,v])=>RES[r]={d:String(v.d),y:String(v.y)});
+  /* cevap kâğıdı durumu (test başına) ve açık/kapalı tercihi */
+  const ANS={},ansOf=r=>ANS[r]||(ANS[r]=(()=>{const o=cvInit(tq(r),t.res&&t.res[r]&&t.res[r].m);o.chk=o.m.some(Boolean)&&!!caOf(r);return o})());
+  let cvOpen=false;try{cvOpen=localStorage.getItem('mk-cv')==='1'}catch(e){}if((t.karne&&t.karne.ans)||Object.values(t.res||{}).some(v=>v&&v.m))cvOpen=true;
+  const cvTog=()=>'<button type="button" class="btn sm cvtog" id="cvtog" aria-expanded="'+cvOpen+'">'+(cvOpen?'Cevap kâğıdını gizle':'Cevaplarımı işaretle')+'</button>';
+  const cvSet=v=>{cvOpen=v;try{localStorage.setItem('mk-cv',v?'1':'0')}catch(e){}};
   let dyM='tek';try{dyM=localStorage.getItem('mk-dym')||'tek'}catch(e){}if(t.dy&&!t.res)dyM='top';
   let TOP={d:t.dy&&!t.res?String(t.dy.d):'',y:t.dy&&!t.res?String(t.dy.y):''},stp=0,sMode='kal';
   const selL=()=>sbR.filter(r=>sel.has(r)),tq=r=>(ITEM[r]&&ITEM[r].soru)||0,sbRaw=rs=>rs.map(r=>ITEM[r]).filter(Boolean).reduce((a,it)=>a+itemMin(it,0,true),0),
@@ -2412,6 +2475,8 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
   if(isSB&&sbPre.length)b+='<p class="hint" style="margin:0">Bu görevde daha önce '+sbPre.length+' test bitirdin'+(t.pact?' ('+fmt(+t.pact)+')':'')+'; aşağıda kalan '+sbR.length+' test var.</p>';
   if(pick)b+='<div class="f"><label>Çözdüğün testler <span class="m">(çözmediğinin işaretini kaldır)</span></label><div class="ilist tlist" id="tlist"></div><div id="trest"></div></div>';
   if(isSB)b+='<div class="f sbdy"><label>Doğru / yanlış <span class="m">(isteğe bağlı)</span></label><div class="seg" id="dym">'+[['tek','Test test'],['top','Toplu'],['yok','Girme']].map(([v,l])=>'<button data-m="'+v+'" aria-pressed="'+(dyM===v)+'">'+l+'</button>').join('')+'</div><div id="dybox"></div></div>';
+  const dR=isDen&&dIt&&(+dIt.soru||0)>0?dIt.k:null,DA=dR?cvInit(+dIt.soru,K.ans):null;if(DA)DA.chk=DA.m.some(Boolean)&&!!caOf(dR);
+  if(dR)b+='<div class="f cvw"><label>Cevap kâğıdı <span class="m">(isteğe bağlı)</span></label>'+cvTog()+'<div id="cvbox"></div></div>';
   const QN=QQ?QQ.length:0,QS=QQ?[...String(K.qs||'')].slice(0,QN).map(c=>c==='y'||c==='b'?c:'d'):[];while(QS.length<QN)QS.push('d');
   if(isDen&&QQ){const hasZ=QQ.some(q=>q[2]);
     b+='<div class="f"><label>Sonuç <span class="m">(yanlışına 1, boşuna 2 kez dokun)</span></label><div class="qgrid num" id="qgrid" style="--qc:'+(QQ.length%5===0&&QQ.length%6!==0?5:6)+'">'+QQ.map((q,i)=>'<button type="button" class="qn'+(+q[2]>=4?' hard':'')+'" data-q="'+i+'"><b>'+(i+1)+'</b><small></small></button>').join('')+'</div>'+
@@ -2464,6 +2529,8 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
   if(isDen){if(!QQ)['kd','ky','kb'].forEach(id=>$(id).oninput=upd);
     if($('steps'))$('steps').onclick=e=>{const bt=e.target.closest('button'),el=e.target.closest('.stp');if(!el)return;const k=ks[el.dataset.i];
       const d=bt?+bt.dataset.d:1;K.konu[k]=Math.max(0,(K.konu[k]||0)+d);if(!K.konu[k])delete K.konu[k];upd()};upd()}
+  if(DA){const cvRunD=()=>{$('cvtog').outerHTML=cvTog();$('cvtog').onclick=()=>{cvSet(!cvOpen);cvRunD()};const bx=$('cvbox');if(!cvOpen){bx.innerHTML='';return}
+    cvDraw(bx,dR,+dIt.soru,DA,(c,qs)=>{if(QQ){qs.forEach((v,i)=>{QS[i]=v})}else{$('kd').value=c.d;$('ky').value=c.y;$('kb').value=c.b}upd()})};cvRunD()}
   const vHint=()=>{if($('vsh'))$('vsh').textContent=vMode==='kal'?'Görev yarım olarak mavi kalır; izlediğin '+vs+' video işaretli kalır, kalanları izleyince tamamlarsın.':vMode==='mv'?'Bu görev izlediğin '+vs+' videoyla tamamlanır; kalan '+(vr-vs)+' video '+(vTo===today?'bugün':vTo===addD(today,1)?'yarın':nice(vTo))+' için yeni görev olur.':'Görevdeki '+vr+' videonun hepsi izlendi sayılır.'};
   if(vSplit){vHint();$('vsplit').onclick=e=>{const bt=e.target.closest('button');if(!bt)return;vMode=bt.dataset.v;$('vsplit').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===bt));vHint();if(!actEd)$('dact').value=vMode==='all'?(+t.dk||0):vPart()};$('dact').addEventListener('input',()=>{actEd=true})}
   /* soru bankası: hangi testler çözüldü + test test doğru/yanlış */
@@ -2482,9 +2549,11 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     else{const r=L[stp],it=ITEM[r],v=RES[r]||{d:'',y:''},q=tq(r);
       box.innerHTML='<div class="dystep"><div class="dyh"><span class="m">Test '+(stp+1)+'/'+L.length+' · '+q+' soru</span><b>'+esc(it.ad)+'</b></div>'+
         '<div class="dyb dy2"><div class="f"><label for="sd">Doğru</label><input id="sd" type="number" min="0" inputmode="numeric" enterkeyhint="next" value="'+esc(v.d)+'"></div><div class="f"><label for="sy">Yanlış</label><input id="sy" type="number" min="0" inputmode="numeric" enterkeyhint="'+(stp===L.length-1?'done':'next')+'" value="'+esc(v.y)+'"></div></div>'+
-        '<p class="hint" id="sdh" style="margin:0"></p><div class="dynav"><button class="btn" id="dyskip">Geç</button><button class="btn primary" id="dynext">'+(stp===L.length-1?'Bitti':'Sonraki test')+'</button></div></div>'+(L.length>1?chips(L):'');
+        '<p class="hint" id="sdh" style="margin:0"></p><div class="cvw">'+cvTog()+'<div id="cvbox"></div></div><div class="dynav"><button class="btn" id="dyskip">Geç</button><button class="btn primary" id="dynext">'+(stp===L.length-1?'Bitti':'Sonraki test')+'</button></div></div>'+(L.length>1?chips(L):'');
       const h=()=>{const d=$('sd').value.trim(),y=$('sy').value.trim();$('sdh').textContent=d===''&&y===''?'Bu testin doğru ve yanlış sayısını gir ya da geç.':((+d||0)+(+y||0)>q?'Doğru + yanlış, '+q+' soruyu aşıyor.':'Boş: '+Math.max(0,q-(+d||0)-(+y||0))+' · Net '+fmtN((+d||0)-(+y||0)/4))};
       $('sd').oninput=h;$('sy').oninput=h;h();
+      const cvRun=()=>{$('cvtog').outerHTML=cvTog();$('cvtog').onclick=()=>{cvSet(!cvOpen);cvRun()};const bx=$('cvbox');if(!cvOpen){bx.innerHTML='';return}
+        cvDraw(bx,r,q,ansOf(r),c=>{$('sd').value=c.d;$('sy').value=c.y;RES[r]={d:String(c.d),y:String(c.y)};h()})};cvRun();
       $('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};
       $('sy').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();readStep();stp++;drawDY();focusD()}};
       $('dyskip').onclick=()=>{delete RES[r];stp++;drawDY();focusD()};
@@ -2501,14 +2570,14 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     $('dym').onclick=e=>{const b2=e.target.closest('button');if(!b2)return;readStep();dyM=b2.dataset.m;try{localStorage.setItem('mk-dym',dyM)}catch(x){}drawDY()};
     $('dact').addEventListener('input',()=>{actEd=true})}
   if($('dstate'))$('dstate').onclick=e=>{const bt=e.target.closest('button');if(!bt)return;half=bt.dataset.s==='yarim';$('dstate').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===bt));$('dsth').hidden=!half;
-    document.querySelectorAll('#panel .gdk,#panel .dyb,#panel .calc,#panel #steps,#panel #qgrid,#panel #qinfo').forEach(el=>{const f=el.closest('.f')||el;f.style.display=half?'none':''})};
+    document.querySelectorAll('#panel .gdk,#panel .cvw,#panel .dyb,#panel .calc,#panel #steps,#panel #qgrid,#panel #qinfo').forEach(el=>{const f=el.closest('.f')||el;f.style.display=half?'none':''})};
   let saved=false;
   const finish=()=>{if(saved)return;saved=true;
     try{const a=String($('dact').value||'').replace(/[^0-9]/g,'');const x=T[t.id]||t,prevK=x.karne?JSON.parse(JSON.stringify(x.karne)):null;x.done=true;x.actual=a===''?(+x.dk||0):parseInt(a,10);const prevPact=x.pact;
       if((half&&genP)||(vSplit&&vMode==='kal')){x.done=false;x.pact=(+x.pact||0)+x.actual;delete x.actual;T[x.id]=x;justDone=null;closeSheet();put(x);render();buzz(12);
         toast('Kaydedildi · '+fmt(x.pact)+' çalışıldı, görev yarım',()=>{if(prevPact!=null)x.pact=prevPact;else delete x.pact;put(x);render()});return}
       if(!isSB&&x.pact){x.actual+=+x.pact;delete x.pact}
-      if(isDen){x.karne={d:+K.d||0,y:+K.y||0,b:+K.b||0,konu:K.konu};if(QQ)x.karne.qs=QS.join('')}
+      if(isDen){x.karne={d:+K.d||0,y:+K.y||0,b:+K.b||0,konu:K.konu};if(QQ)x.karne.qs=QS.join('');if(DA&&DA.m.some(Boolean))x.karne.ans=DA.m.map(c=>c||'-').join('')}
       if(isGD&&!gdX){x.exam=gdEx;if(gdAd.trim())x.title=gdAd.trim()}
       let nt=null,prevSB=null;const prevV=vSplit?{refs:x.refs.slice(),seen:(x.seen||[]).slice(),dk:x.dk,est:x.est}:null;
       if(vSplit&&vMode==='mv'){const sp=x.speed||S.speed,raw=rs=>rs.map(r=>ITEM[r]).filter(Boolean).reduce((a,it)=>a+it.sn/60/sp,0),sn=new Set(x.seen),
@@ -2519,7 +2588,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
       let sbKal=false;
       if(isSB){readStep();const L=pick?selL():sbR;prevSB={refs:(x.refs||[]).slice(),soru:x.soru,est:x.est,dk:x.dk,dy:x.dy?{...x.dy}:null,res:x.res?JSON.parse(JSON.stringify(x.res)):null,seen:x.seen?x.seen.slice():null,pact:x.pact};
         const pact=+x.pact||0;x.actual=pact+(+x.actual||0);
-        if(dyM==='tek'){const res={};sbPre.forEach(r=>{if(x.res&&x.res[r])res[r]=x.res[r]});L.forEach(r=>{const v=resOf(r);if(v)res[r]=v});if(Object.keys(res).length){x.res=res;x.dy=Object.values(res).reduce((a,v)=>({d:a.d+v.d,y:a.y+v.y,b:a.b+v.b}),{d:0,y:0,b:0})}else{delete x.res;delete x.dy}}
+        if(dyM==='tek'){const res={};sbPre.forEach(r=>{if(x.res&&x.res[r])res[r]=x.res[r]});L.forEach(r=>{const v=resOf(r);if(v){const a=ANS[r];if(a&&a.m.some(Boolean))v.m=a.m.map(c=>c||'-').join('');res[r]=v}});if(Object.keys(res).length){x.res=res;x.dy=Object.values(res).reduce((a,v)=>({d:a.d+v.d,y:a.y+v.y,b:a.b+v.b}),{d:0,y:0,b:0})}else{delete x.res;delete x.dy}}
         else if(dyM==='top'&&(TOP.d!==''||TOP.y!=='')){const q=L.reduce((a,r)=>a+tq(r),0),d=Math.max(0,parseInt(TOP.d,10)||0),y=Math.max(0,parseInt(TOP.y,10)||0);x.dy={d,y,b:Math.max(0,q-d-y)};delete x.res}
         else{delete x.dy;delete x.res}
         if(L.length<sbR.length&&sMode==='kal'){x.done=false;x.pact=x.actual;delete x.actual;x.seen=sbAll.filter(r=>sbPre.includes(r)||L.includes(r));sbKal=true}
