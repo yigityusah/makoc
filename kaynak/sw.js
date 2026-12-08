@@ -1,6 +1,6 @@
-const V='makoc-v34',SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const V='makoc-v35',SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('makoc-v')&&k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 /* Paylaş menüsünden gelen karne dosyaları: IndexedDB'ye yaz, uygulamayı aç (uygulama açılınca okur) */
 const idbP=()=>new Promise((res,rej)=>{const q=indexedDB.open('makoc',1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('inbox'))q.result.createObjectStore('inbox')};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
 async function inboxPut(v){const db=await idbP();await new Promise((res,rej)=>{const tx=db.transaction('inbox','readwrite');tx.objectStore('inbox').put(v,'karne');tx.oncomplete=res;tx.onerror=tx.onabort=()=>rej(tx.error)});db.close()}
