@@ -2,8 +2,7 @@
 (betiğin eklediği brd- kitapları her çalışmada baştan yazılır). Adlar kullanıcının StudyTracker'daki kitap aramasından kopyaladığı listeden.
 
 Ad içinde "10 x 40" → 10 deneme, 40 soru; "15 li" → 15 deneme, soru sayısı dersin olağan sayısı.
-Uygulamada karşılığı olmayan dersler (Fen/Sosyal Bilimler karması, AYT Edebiyat, AYT Coğrafya) ve
-deneme sayısı adında yazmayan kitaplar atlanır.
+AYT karma ve edebiyat kitapları, katalog adında hem deneme hem soru sayısı varsa eklenir.
 
 Kullanım:  cd kaynak && python3 yeni-kaynaklar/brans_denemeleri.py
 """
@@ -208,7 +207,11 @@ KITAPLAR = [
 
 # (sınav, ders anahtar sözcüğü) -> uygulamadaki grup. Sıra önemli: önce özel olanlar.
 DERS = [
-    (r'fen bilimleri|sosyal bilimler|edebiyat|coğrafya', None, ('AYT',)),   # AYT'de karşılığı yok
+    (r'edebiyat.*sosyal bilimler', 'Edebiyat ve Sosyal Bilimler 1', ('AYT',)),
+    (r'fen bilimleri', 'Fen Bilimleri', ('AYT',)),
+    (r'sosyal bilimler[ -]+1', 'Sosyal Bilimler 1', ('AYT',)),
+    (r'edebiyat', 'Türk Dili ve Edebiyatı', ('AYT',)),
+    (r'coğrafya', None, ('AYT',)),
     (r'fen bilimleri|sosyal bilimler', None, ('TYT',)),                    # TYT karma: grup yok
     (r'matematik.*geometri', 'Matematik', ('TYT', 'AYT')),             # karma: matematik denemesi sayılır
     (r'geometri', 'TYT-AYT Geometri', ('TYT', 'AYT')),
@@ -229,7 +232,8 @@ SORU = {'TYT Türkçe': 40, 'TYT Matematik': 40, 'TYT-AYT Geometri': 10, 'TYT Fi
 # soru başına dakika (görev süresi)
 DKQ = {'TYT Türkçe': 1.0, 'TYT Matematik': 1.5, 'TYT-AYT Geometri': 1.5, 'TYT Fizik': 1.5, 'TYT Kimya': 1.5, 'TYT Biyoloji': 1.5,
        'TYT Tarih': 1.0, 'TYT Coğrafya': 1.0, 'TYT Felsefe': 1.0, 'TYT Din Kültürü': 1.0,
-       'AYT Matematik': 1.875, 'AYT Fizik': 1.5, 'AYT Kimya': 1.5, 'AYT Biyoloji': 1.5}
+       'AYT Matematik': 1.875, 'AYT Fizik': 1.5, 'AYT Kimya': 1.5, 'AYT Biyoloji': 1.5, 'AYT Fen Bilimleri': 1.5,
+       'AYT Edebiyat ve Sosyal Bilimler 1': 1.0, 'AYT Sosyal Bilimler 1': 1.0, 'AYT Türk Dili ve Edebiyatı': 1.0}
 
 # Yalnız popüler yayınlar ve sevilen öğretmen markaları: bunlarla başlayan kitaplar eklenmez
 ISTEMEZ = ('Birey', 'Altın Karma', 'Alternatif')
@@ -263,6 +267,8 @@ def sayilar(ad, g, sayfa=None):
     m = re.search(r'(\d+)\s*[xX×]\s*(\d+)', ad)
     if m:
         return int(m.group(1)), int(m.group(2))
+    if g not in SORU:
+        return None
     m = (re.search(r'(\d+)\s*[\'’]?\s*(l[ıiuü])\b', ad) or re.search(r'\b(\d+)\s+(?:[^\s\d]+\s+){0,2}Deneme', ad))
     if m:
         return int(m.group(1)), 20 if 'paragraf' in ad.lower() else SORU[g]
