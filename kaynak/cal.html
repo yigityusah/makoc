@@ -1110,6 +1110,38 @@ const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-lineca
 const ITEM={};
 function itemOf(s,r,i){const k=s.id+'#'+i;ITEM[k]=s.type==='video'?{k,src:s,konu:r[0],ad:r[1],tur:r[2],sn:r[3],yt:r[4]||''}:{k,src:s,konu:r[0],ad:r[1],sayfa:r[2],soru:r[3],tur:r[4],lv:r[5],meta:r[6]&&typeof r[6]==='object'?r[6]:null}}
 SRC.forEach(s=>s.items.forEach((r,i)=>itemOf(s,r,i)));
+/* Public append-only feed. Existing geo-v#n references are never remapped. */
+const GEO_LIVE_KEY='mk-live-kenan-2027-v1',GEO_LIVE_URL='https://raw.githubusercontent.com/yigityusah/makoc/main/live-kenan-2027.json';
+function appendGeoLive(payload){
+  const s=SRC.find(x=>x.id==='geo-v'),rows=payload?.rows;
+  if(!s||payload?.version!==1||payload?.source!=='geo-v'||payload?.playlist!=='PLXBLXrG0S1vI'||!Array.isArray(rows)||rows.length<=s.items.length||rows.length>500)return 0;
+  if(s.items.some((r,i)=>rows[i]?.[4]!==r[4]))return 0;
+  const seen=new Set(s.items.map(r=>r[4])),added=rows.slice(s.items.length);
+  for(const row of added){
+    if(!Array.isArray(row)||row.length!==5||typeof row[0]!=='string'||!row[0].trim()||row[0].length>100||
+       typeof row[1]!=='string'||!row[1].trim()||row[1].length>240||!['a','s'].includes(row[2])||
+       !Number.isInteger(row[3])||row[3]<90||row[3]>18000||typeof row[4]!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(row[4])||seen.has(row[4]))return 0;
+    seen.add(row[4]);
+  }
+  for(const row of added){const i=s.items.length;s.items.push(row);itemOf(s,row,i)}
+  return added.length
+}
+try{appendGeoLive(JSON.parse(localStorage.getItem(GEO_LIVE_KEY)||'null'))}catch(e){}
+let geoLiveChecked=0;
+async function refreshGeoLive(){
+  if(location.hostname!=='yigityusah.github.io'||!location.pathname.startsWith('/makoc/')||Date.now()-geoLiveChecked<15*60*1000)return;
+  geoLiveChecked=Date.now();
+  try{
+    const res=await fetch(GEO_LIVE_URL,{cache:'no-store',credentials:'omit'});
+    if(!res.ok)return;
+    const data=await res.json(),n=appendGeoLive(data);
+    if(!n)return;
+    try{localStorage.setItem(GEO_LIVE_KEY,JSON.stringify(data))}catch(e){}
+    _spd=null;
+    if(PP&&$('ppout'))drawPar();else render()
+  }catch(e){/* Offline mode keeps the last valid catalog. */}
+}
+
 const SRCG0=[...new Set(SRC.map(s=>s.exam+' '+s.ders))];
 /* ---------- kullanıcının eklediği kaynaklar (bu cihazda + hesabında) ---------- */
 const KLS='calisma-takvimi-v1-k';let KDEL=[],KC=null;
@@ -1536,7 +1568,7 @@ function bookPace(o) {
     : 'Son 28 günde tarihli çalışma kaydı yok.';
   const other = o.isV ? 'sb' : 'video';
   const canPar = o.s.type !== 'den' && SRC.some(s => !s.hidden && s.type === other && s.exam === o.s.exam && s.ders === o.s.ders);
-  return '<div class="box"><h3>Bitiş tahmini</h3><b>'+left+' '+o.unit+' kaldı'+(o.rem>0?' · ≈ '+esc(fmt(o.rem)):'')+'</b><span>'+estimate+'</span>'+
+  return '<div class="box"><h3>Bitiş tahmini</h3>'+(o.s.id==='geo-v'?'<p class="hint">Kamp devam ediyor. Bu tahmin yalnızca yayımlanan ve eşitlenen dersleri kapsar.</p>':'')+'<b>'+left+' '+o.unit+' kaldı'+(o.rem>0?' · ≈ '+esc(fmt(o.rem)):'')+'</b><span>'+estimate+'</span>'+
     '<p class="hint">Son 28 günde görevlerle biten '+count+' '+o.unit+' üzerinden hesaplanır.</p>'+
     '<label>Kaç haftada bitirmek istiyorsun? <input id="pace-weeks" class="pace-input" type="number" min="1" max="520" step="1" value="'+weeks+'"></label>'+
     '<output id="pace-goal" for="pace-weeks" data-left="'+left+'" data-unit="'+o.unit+'" data-rem="'+Math.round(o.rem||0)+'">'+esc(paceTxt(left,o.unit,o.rem,weeks))+'</output>'+
@@ -1813,7 +1845,7 @@ function parOut(R){if(R.err)return '<p class="ppwarn">'+esc(R.err)+'</p>';
     '</div><p class="hint">İstersen yine ekleyebilir veya süre sınırını açıp önizlemeyi değiştirebilirsin.</p></details>';
   if(unm.length)h+='<details class="ppdd"><summary>Konu eşleşmesi olmayan '+unm.reduce((n,b)=>n+b.unmatched.length,0)+' test</summary><div class="ppdays">'+
     unm.map(b=>'<div><b>'+esc(shortSrc(b.s))+'</b>'+b.unmatched.map(x=>'<span>'+esc(x.topic+' · '+x.name)+' <span class="m">('+esc(x.why)+')</span></span>').join('')+'</div>').join('')+
-    '</div><p class="hint">Bu testler ayrı kaldı; diğer konular engellenmedi. Videoları başka kaynaktan bitirdiysen kendin ekleyebilirsin.</p></details>';
+    '</div><p class="hint">Bu testler ayrı kaldı; diğer konular engellenmedi. Devam eden kamplarda henüz yayımlanmayan dersler ve eşleşmeyen karma testler burada görünebilir.</p></details>';
   if(R.skip)h+='<p class="hint" style="margin:0">Başka günlerde zaten planlı '+R.skip+' video/test plana katılmadı.</p>';
   if(R.old)h+='<p class="hint" style="margin:0">Önceki günlerde bitmeyen görevlerdeki '+R.old+' video/test de plana katılmadı; onları takvimdeki “Bugüne taşı” ile taşıyabilirsin.</p>';
   if(!ds.length)return h;
@@ -4294,6 +4326,9 @@ function fixRefs(t){if(!t||typeof t!=='object'||t.fm||(+t.u||0)>=REMAP_CUT)retur
 try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){loadS(d.S);T=d.T||{};Object.values(T).forEach(fixRefs)}}catch(e){}
 const S_BOOT=clone(S);
 applyTheme();render();status('Bu cihazda saklanıyor');
+refreshGeoLive();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshGeoLive()});
+
 const SAMPLE_P=Promise.resolve(window.claude?.use?.('sample')).then(async x=>{SAMPLE=x||null;if(x)SLIM=await x.limits().catch(()=>null);if(view==='den')render()},()=>{});
 setTimeout(karneBoot,0);
 (async()=>{

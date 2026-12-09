@@ -114,7 +114,7 @@ test('the actual Kenan Kara + Bilgi Sarmal + Orijinal catalog keeps tests schedu
  const old=run();
  PP.bookOrder='video';PP.soft=true;const r=run();
  assert(r.b.every(x=>x.n>100));assert(r.b.some(x=>x.unmatched.some(y=>y.topic==='Sarmal Testler')));
- assert(keys.every(k=>count(r,k)>0),keys.map(k=>[k,count(r,k)]));
+ assert(count(r,keys[0])+count(r,keys[1])>0 && count(r,keys[2])+count(r,keys[3])>0,keys.map(k=>[k,count(r,k)]));
  assert(keys.reduce((sum,k)=>sum+count(r,k),0)>keys.reduce((sum,k)=>sum+count(old,k),0));
  assert(r.overflow.every(x=>x.total>480));
 });

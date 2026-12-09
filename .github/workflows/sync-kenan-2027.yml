@@ -1,0 +1,28 @@
+name: Kenan Kara 2027 kampını eşitle
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sync-kenan-2027.yml', 'kaynak/sync_kenan_kara.py']
+permissions:
+  contents: write
+concurrency:
+  group: kenan-2027-sync
+  cancel-in-progress: false
+jobs:
+  catalog:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Doğrulanmış dersleri ekle
+        run: python3 kaynak/sync_kenan_kara.py
+      - name: Değişiklik varsa kaydet
+        run: |
+          git add kaynak/sources_all.json live-kenan-2027.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Kenan Kara 2027 ders kataloğunu eşitle'
+          git push origin HEAD:main
