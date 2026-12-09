@@ -11,7 +11,7 @@ function setup(list, p={}, settings={}, tasks={}){
   else if(t.date>=start&&(!x.plan||t.date<x.plan))x.plan=t.date;
  }return all};
  const log=[];
- const ctx=vm.createContext({SRC,ITEM,T,S,MK,PP,addD,wdN:d=>(new Date(d+'T00:00Z').getUTCDay()+6)%7,itemStatus,
+ const ctx=vm.createContext({SRC,ITEM,T,S,MK,PP,addD,today:start,shortSrc:s=>s.name,wdN:d=>(new Date(d+'T00:00Z').getUTCDay()+6)%7,itemStatus,
     remDk:t=>Math.max(0,t.dk-(t.pact||0)),trN:s=>s.toLocaleLowerCase('tr'),itemMin:i=>i.min,itemMinS:i=>i.min,
     staleRefs:()=>new Set(Object.values(T).filter(t=>!t.done&&t.date<start).flatMap(t=>(t.refs||[]).filter(r=>!t.seen?.includes(r)))),
     del:id=>{const old=T[id];delete T[id];return old},render(){},drawPar(){},saveSettings(){},toast:m=>log.push(m)});
@@ -59,4 +59,31 @@ test('persistent undo removes only untouched tasks from the last plan, preservin
  vm.runInContext('parUndo()',ctx);
  assert.deepEqual(Object.keys(T).sort(),['done','other','partial','result','time']);
  assert.equal(S.ppLast,undefined);assert.deepEqual({...S.bookWeeks},{v:6,a:7,b:9});
+});
+test('review uses the last matching primary test and waits the chosen calendar days',()=>{
+ const {run}=setup([['v',[['Dik',60]]],['b',[['Dik',40]]],['a',[['Dik',45],['Dik',45]]]],
+  {byDay:{v:new Set([5]),a:new Set([5]),b:new Set([6])},follow:{b:{from:'a',days:7}},ws:4},
+  {},{busy:{date:start,dk:310}});
+ const r=run();
+ // The last primary test falls on the third Saturday at this pace; review follows a week later.
+ assert.deepEqual(r.days[start].b.a.map(x=>x.k),['a#0']);
+ assert.deepEqual(r.days['2026-12-26'].b.a.map(x=>x.k),['a#1']);
+ assert(!r.days[sun2]?.b.b);
+ assert.deepEqual(r.days['2027-01-03'].b.b.map(x=>x.k),['b#0']);
+});
+test('a matching completed primary test starts the countdown on its recorded date',()=>{
+ const {run}=setup([['v',[['Dik',30]]],['a',[['Dik',30]]],['b',[['Dik',20]]]],{follow:{b:{from:'a',days:7}}},
+  {},{doneV:{done:true,date:'2026-12-10',refs:['v#0']},doneB:{done:true,date:'2026-12-11',refs:['a#0']}});
+ const r=run();assert(!r.days[start]);assert.equal(r.days[sat2].b.b[0].k,'b#0');
+});
+test('zero delay runs dependent book after its parent even if selected first',()=>{
+ const {run}=setup([['v',[['Dik',1]]],['b',[['Dik',10]]],['a',[['Dik',10]]]],{wv:1,ws:1,follow:{b:{from:'a',days:0}}});
+ const r=run();assert.deepEqual(Object.keys(r.days[start].b),['a','b']);
+});
+test('missing matching primary topic stays in the preview; cycles fail safely',()=>{
+ const list=[['v',[['Dik',10],['Açı',10]]],['a',[['Açı',10]]],['b',[['Dik',10]]]];
+ const {run}=setup(list,{follow:{b:{from:'a',days:0}}});const r=run();
+ assert.equal(r.b.find(x=>x.s.id==='b').n,0);
+ assert.match(r.b.find(x=>x.s.id==='b').why,/eşleşen/);
+ assert.match(setup(list,{follow:{a:{from:'b',days:2},b:{from:'a',days:2}}}).run().err,/birbirini/);
 });
