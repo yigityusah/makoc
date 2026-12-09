@@ -11,8 +11,8 @@ function setup(list, p={}, settings={}, tasks={}){
   else if(t.date>=start&&(!x.plan||t.date<x.plan))x.plan=t.date;
  }return all};
  const log=[];
- const ctx=vm.createContext({SRC,ITEM,T,S,MK,PP,addD,today:start,shortSrc:s=>s.name,wdN:d=>(new Date(d+'T00:00Z').getUTCDay()+6)%7,itemStatus,
-    remDk:t=>Math.max(0,t.dk-(t.pact||0)),trN:s=>s.toLocaleLowerCase('tr'),itemMin:i=>i.min,itemMinS:i=>i.min,
+ const ctx=vm.createContext({SRC,ITEM,T,S,MK,PP,addD,today:start,shortSrc:s=>s.name,SPEEDS:[1,1.25,1.5,1.75,2],wdN:d=>(new Date(d+'T00:00Z').getUTCDay()+6)%7,itemStatus,
+    remDk:t=>Math.max(0,t.dk-(t.pact||0)),trN:s=>s.toLocaleLowerCase('tr'),itemMin:(i,sp)=>i.src.type==='video'?i.min/(sp||S.speed):i.min,itemMinS:i=>i.min,
     staleRefs:()=>new Set(Object.values(T).filter(t=>!t.done&&t.date<start).flatMap(t=>(t.refs||[]).filter(r=>!t.seen?.includes(r)))),
     del:id=>{const old=T[id];delete T[id];return old},render(){},drawPar(){},saveSettings(){},toast:m=>log.push(m)});
  vm.runInContext(flow,ctx);
@@ -171,4 +171,18 @@ test('new-plan scope adds five hours even with a full existing day while total-d
  assert.equal(r.hours.scope,'total');assert.equal(r.days[sun].m,75);assert.equal(r.overflow.length,0);
  PP.hourScope='added';r=run();
  assert(r.days[sun].m<=360);assert(r.days[sun].m>75);
+});
+test('per-plan speed changes only video duration and expected finish, not existing tasks or global speed',()=>{
+ const {run,PP,S}=setup([['v',[['Dik',180]]],['a',[['Dik',60]]]],{days:new Set([5]),mode:'hours',hourScope:'added',hourMin:180,hourGoal:180,hourMax:180,soft:true,bookOrder:'video',speed:1});
+ let r=run();assert.equal(r.v.min,180);assert.equal(r.b[0].min,60);assert.equal(r.hours.weeks,2);
+ PP.speed=1.5;r=run();assert.equal(r.speed,1.5);assert.equal(r.v.min,120);assert.equal(r.b[0].min,60);assert.equal(r.hours.weeks,1);assert.equal(S.speed,1);
+});
+test('saving a video task keeps its chosen speed without updating the default',()=>{
+ const {ctx,S}=setup([['v',[['Dik',90]]],['a',[['Dik',20]]]]);
+ Object.assign(ctx,{uniq:a=>[...new Set(a)],uid:()=> 'test',nextOrder:()=>0,put(){}});
+ vm.runInContext(html.slice(html.indexOf('function mkSrcTask('),html.indexOf('function examCoverage(')),ctx);
+ const r=vm.runInContext("mkSrcTask('2026-12-12','video',SRC[0],[ITEM['v#0']],'pp-id',1.5)",ctx);
+ assert.equal(r.dk,60);assert.equal(r.est,60);assert.equal(r.speed,1.5);assert.equal(S.speed,1);
+ const normal=vm.runInContext("mkSrcTask('2026-12-12','video',SRC[0],[ITEM['v#0']])",ctx);
+ assert.equal(normal.dk,90);assert.equal(normal.speed,1);
 });

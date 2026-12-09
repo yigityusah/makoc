@@ -1738,7 +1738,7 @@ function openPar(g,pre){
   const v=pre&&pre.v||(V[0].nd<V[0].n?V[0].s.id:'');
   const sb=pre&&pre.sb?[pre.sb]:(B[0].nd<B[0].n?[B[0].s.id]:[]);
   const off=S.off>=0&&S.off<=6?+S.off:6,wk=id=>+((S.bookWeeks||{})[id])||0,wv=wk(v)||6;
-  PP={g,V,B,v,sb:new Set(sb),wv,ws:wk(sb[0])||wv+2,days:new Set([0,1,2,3,4,5,6].filter(i=>i!==off)),start:today,lag:0,mv:false,mb:false,byDay:{},follow:{},bookOrder:"video",soft:true,mode:"weeks",hourScope:"added",hourMin:240,hourGoal:360,hourMax:390};
+  PP={g,V,B,v,sb:new Set(sb),wv,ws:wk(sb[0])||wv+2,days:new Set([0,1,2,3,4,5,6].filter(i=>i!==off)),start:today,lag:0,mv:false,mb:false,byDay:{},follow:{},bookOrder:"video",soft:true,mode:"weeks",hourScope:"added",hourMin:240,hourGoal:360,hourMax:390,speed:S.speed};
   drawPar();
 }
 /* Paralel planda takvim yükü, tamamlananlar ve henüz üretilmemiş rutinler dahil. */
@@ -1776,8 +1776,9 @@ function parExisting(P,end){
   return ex
 }
 const parDays=(P,id)=>P.byDay?.[id]??P.days;
+const parVideoSpeed=value=>SPEEDS.includes(+value)?+value:(SPEEDS.includes(+S.speed)?+S.speed:1);
 function parPlan(){
-  const P=PP,st=itemStatus(),map=MK[P.g]||{},R={days:{},v:null,b:[],skip:0,old:0,cnt:0,ex:{},overflow:[],limit:Math.round((+S.target||8)*60)};
+  const P=PP,st=itemStatus(),map=MK[P.g]||{},R={speed:parVideoSpeed(P.speed),days:{},v:null,b:[],skip:0,old:0,cnt:0,ex:{},overflow:[],limit:Math.round((+S.target||8)*60)};
   const vs=SRC.find(s=>s.id===P.v),books=[...P.sb].map(id=>SRC.find(s=>s.id===id)).filter(Boolean);
   if(!vs){R.err='Bir video listesi seç';return R}
   if(!books.length){R.err='En az bir soru bankası seç';return R}
@@ -1799,7 +1800,7 @@ function parPlan(){
     const selected=video?parVideoItems(s):s.items.map((_,i)=>ITEM[s.id+'#'+i]).filter(Boolean);
     const items=selected.map(it=>{
       const x=st[it.k],old=!x?.done&&!x?.plan&&stale.has(it.k);
-      const min=Math.max(0,itemMin(it,video?S.speed:0));
+      const min=Math.max(0,itemMin(it,video?R.speed:0));
       if(!x?.done){if(x?.plan)R.skip++;else if(old)R.old++;else{budget+=min;n++}}
       return {it,min,done:!!x?.done,plan:x?.plan,old}
     });
@@ -1990,7 +1991,7 @@ function parOut(R){if(R.err)return '<p class="ppwarn">'+esc(R.err)+'</p>';
       (x.full?'':' · Yerleşmeyen işler bu tarihe dahil değil.')+'</p></div>';
   }
   h+='<div class="ppsum">';
-  if(R.v)h+='<div><span>Video · '+esc(shortSrc(R.v.s))+'</span><b>'+R.v.n+' video · ≈ '+esc(fmt(R.v.min))+'</b><small>'+(resultDate(R.v)||(R.v.end?'Son eklenen '+esc(trDate(R.v.end)):'Bu planda video yok'))+why(R.v)+'</small></div>';
+  if(R.v)h+='<div><span>Video · '+esc(shortSrc(R.v.s))+' · '+esc(String(R.speed).replace('.',','))+'×</span><b>'+R.v.n+' video · ≈ '+esc(fmt(R.v.min))+'</b><small>'+(resultDate(R.v)||(R.v.end?'Son eklenen '+esc(trDate(R.v.end)):'Bu planda video yok'))+why(R.v)+'</small></div>';
   R.b.forEach(b=>{h+='<div><span>Soru bankası · '+esc(shortSrc(b.s))+'</span><b>'+b.n+' test · ≈ '+esc(fmt(b.min))+'</b><small>'+(resultDate(b)||(b.end?'Son eklenen '+esc(trDate(b.end)):'Bu planda test yok'))+why(b)+(b.unmatched?.length?' · '+b.unmatched.length+' eşleşmeyen test':'')+'</small></div>'});
   if(ds.length)h+='<div><span>Günlük yük (bu plan)</span><b>≈ '+esc(fmt(tot/ds.length))+'</b><small>'+ds.length+' gün · takvimdekilerle en yoğun gün '+esc(fmt(mx))+' / '+esc(fmt(goal))+'</small></div>';
   h+='</div>';
@@ -2044,6 +2045,7 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
   openSheet('<div class="ph"><h2>Paralel plan · '+esc(P.g)+'</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="pb">'+
     '<p class="hint" style="margin:0">Video listesi ve soru bankası birlikte ilerler: bir konunun testleri, o konunun videoları izlendikten sonra gelir.</p>'+
     '<div class="f"><label>Video listesi</label><div class="ppl" id="ppv">'+list(P.V,o=>o.s.id===P.v,'data-pv',P.mv,'v')+'</div></div>'+
+    '<div class="f"><label for="ppspeed">Bu planın video hızı</label><select id="ppspeed">'+SPEEDS.map(v=>'<option value="'+v+'"'+(v===parVideoSpeed(P.speed)?' selected':'')+'>'+String(v).replace('.',',')+'×</option>').join('')+'</select><p class="hint">Önizleme ve bu plandan eklenen video görevleri için kullanılır. Soru bankası sürelerini değiştirmez.</p></div>'+
     '<div class="f"><label>Soru bankası (birden fazla seçebilirsin)</label><div class="ppl" id="ppb">'+list(P.B,o=>P.sb.has(o.s.id),'data-pb',P.mb,'b')+'</div></div>'+
     '<div class="f"><label for="ppmode">Planı nasıl hesaplayalım?</label><select id="ppmode"><option value="weeks"'+(P.mode==='weeks'?' selected':'')+'>Haftadan günlük çalışma yükü</option><option value="hours"'+(P.mode==='hours'?' selected':'')+'>Günlük saatten bitiş tarihi</option></select></div>'+
     (P.mode==='hours'?'<div class="g3">'+
@@ -2090,6 +2092,7 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
   P2.querySelectorAll('#ppl [data-l]').forEach(b=>b.onclick=()=>{P.lag=+b.dataset.l;drawPar()});
   function refreshParPreview(){const R2=parPlan();$('ppout').innerHTML=parOut(R2);const g=$('ppgo');g.disabled=!R2.cnt;g.textContent=parAddLabel(R2)}
   $('ppmode').onchange=e=>{P.mode=e.target.value;drawPar()};
+  $('ppspeed').onchange=e=>{P.speed=+e.target.value;refreshParPreview()};
   if($('pphscope'))$('pphscope').onchange=e=>{P.hourScope=e.target.value;$('ppscopehint').textContent=parScopeHint(P);refreshParPreview()};
   for(const [id,k] of [['pphmin','hourMin'],['pphgoal','hourGoal'],['pphmax','hourMax']]){
     const el=$(id);if(el)el.oninput=()=>{const x=el.valueAsNumber;P[k]=Number.isFinite(x)?Math.round(x*60):NaN;refreshParPreview()}
@@ -2101,19 +2104,19 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
   $('ppst').onchange=e=>{const v=e.target.value;P.start=/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>=today?v:today;drawPar()};
   if($('ppdel'))$('ppdel').onclick=()=>{const gone=old.map(t=>del(t.id));drawPar();toast(gone.length+' görev kaldırıldı',()=>{gone.forEach(t=>t&&put(t));if(PP===P)drawPar();else render()})};
   $('ppgo').onclick=()=>{const R2=parPlan();if(!R2.cnt)return;const pid='pp'+Date.now().toString(36),made=[];
-    Object.keys(R2.days).sort().forEach(d=>{const o=R2.days[d];if(o.v.length)made.push(mkSrcTask(d,'video',R2.v.s,o.v,pid));
+    Object.keys(R2.days).sort().forEach(d=>{const o=R2.days[d];if(o.v.length)made.push(mkSrcTask(d,'video',R2.v.s,o.v,pid,R2.speed));
       Object.entries(o.b).forEach(([id,a])=>made.push(mkSrcTask(d,'sb',SRC.find(s=>s.id===id),a,pid)))});
     const BW={...(S.bookWeeks||{})},prev={},goals={};
     const remember=(id,w)=>{prev[id]=BW[id]??null;goals[id]=BW[id]=w};
     if(P.mode!=='hours'){remember(P.v,P.wv);P.sb.forEach(id=>remember(id,P.ws));S.bookWeeks=BW}S.ppLast={id:pid,prev,goals};saveSettings();
     PP=null;closeSheet();render();buzz(12);toast(made.length+' görev takvime eklendi',()=>{if(S.ppLast?.id===pid)parUndo()})};
 }
-function mkSrcTask(d,cat,s,its,pid){const ks=uniq(its.map(it=>it.konu)),kn=ks[0]||'',V=cat==='video';
+function mkSrcTask(d,cat,s,its,pid,videoSpeed){const ks=uniq(its.map(it=>it.konu)),kn=ks[0]||'',V=cat==='video',speed=V?parVideoSpeed(videoSpeed):0;
   const t={id:uid(),date:d,cat,done:false,note:'',order:nextOrder(d),exam:s.exam,ders:s.ders,konu:kn,kaynak:s.name,refs:its.map(it=>it.k),
     title:ks.length>2?kn+' + '+(ks.length-1)+' konu':ks.length===2?ks.join(' + '):kn,soru:its.reduce((a,it)=>a+(it.soru||0),0),
-    dk:Math.round(its.reduce((a,it)=>a+itemMin(it,V?S.speed:0),0)),est:Math.round(its.reduce((a,it)=>a+itemMin(it,V?S.speed:0,true),0))};
+    dk:Math.round(its.reduce((a,it)=>a+itemMin(it,speed),0)),est:Math.round(its.reduce((a,it)=>a+itemMin(it,speed,true),0))};
   if(pid)t.pp=pid;
-  if(V)t.speed=S.speed;
+  if(V)t.speed=speed;
   if(cat==='den'){t.title=its[0].ad;t.dk=itemMinS(its[0]);delete t.est}
   put(t);return t}
 
