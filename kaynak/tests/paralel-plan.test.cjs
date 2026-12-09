@@ -4,7 +4,7 @@ const flow=html.slice(html.indexOf('/* Paralel planda takvim yükü'),html.index
 const start='2026-12-12',sun='2026-12-13',mon='2026-12-14',sat2='2026-12-19',sun2='2026-12-20';
 function setup(list, p={}, settings={}, tasks={}){
  const SRC=[],ITEM={},T=Object.fromEntries(Object.entries(tasks).map(([id,t])=>[id,{id,...t}])),S={target:8,speed:1,...settings},MK={g:{Dik:[0],Açı:[1]}},PP={g:'g',v:'v',sb:new Set(list.filter(x=>x[0]!=='v').map(x=>x[0])),wv:2,ws:2,days:new Set([5,6]),byDay:{},lag:0,start,...p};
- for(const [id,items] of list){const s={id,name:id,type:id==='v'?'video':'sb',items};SRC.push(s);items.forEach(([konu,min],i)=>{const k=id+'#'+i;ITEM[k]={k,konu,min,ad:k,src:s}})}
+ for(const [id,items] of list){const s={id,name:id,type:['v','geo-v','geo-kenan-fallback-2026'].includes(id)?'video':'sb',hidden:id==='geo-kenan-fallback-2026',items};SRC.push(s);items.forEach(([konu,min],i)=>{const k=id+'#'+i;ITEM[k]={k,konu,min,ad:k,src:s}})}
  const iso=d=>d.toISOString().slice(0,10),addD=(d,n)=>{const x=new Date(d+'T00:00Z');x.setUTCDate(x.getUTCDate()+n);return iso(x)};
  const itemStatus=()=>{const all={};for(const t of Object.values(T))for(const ref of t.refs||[]){
   const x=all[ref]||={};if(t.done||t.seen?.includes(ref))x.done=true;
@@ -138,4 +138,25 @@ test('calendar forecast is explicitly incomplete when topics have no matching vi
  const {run}=setup([['v',[['Dik',60]]],['a',[['Dik',30],['Farklı konu',10]]]],
   {mode:'hours',hourMin:240,hourGoal:360,hourMax:390,soft:true,bookOrder:'video'});
  const r=run();assert.equal(r.hours.date,start);assert.equal(r.hours.full,false);assert.equal(r.b[0].unmatched.length,1);
+});
+test('hidden 2026 lessons fill only topics not started in the selected live campaign',()=>{
+ const list=[['geo-v',[['Dik',10]]],['geo-kenan-fallback-2026',[['Dik',11],['Katı Cisimler',40],['Katı Cisimler',45]]],['a',[['Katı Cisimler',15]]]];
+ const cfg={v:'geo-v',sb:new Set(['a']),days:new Set([5]),wv:1,ws:1,bookOrder:'video',soft:true};
+ let {run}=setup(list,cfg);let r=run();
+ assert.equal(r.fallback,2);
+ assert.deepEqual(r.days[start].v.map(it=>it.k),['geo-v#0','geo-kenan-fallback-2026#1','geo-kenan-fallback-2026#2']);
+ assert.deepEqual(r.days[start].b.a.map(it=>it.k),['a#0']);
+ const started=[['geo-v',[['Dik',10],['Katı Cisimler',30]]],...list.slice(1)];
+ ({run}=setup(started,cfg));r=run();
+ assert.equal(r.fallback,0);assert.deepEqual(r.days[start].v.map(it=>it.k),['geo-v#0','geo-v#1']);
+ const ordinary=[['v',[['Dik',10]]],...list.slice(1)];
+ ({run}=setup(ordinary,{...cfg,v:'v'}));r=run();
+ assert.equal(r.fallback,0);assert.equal(r.b[0].unmatched.length,1);
+});
+test('the completed playlist archive contains only the 16 missing solids lessons and is hidden',()=>{
+ const all=JSON.parse(fs.readFileSync(path.join(__dirname,'../sources_all.json'),'utf8'));
+ const main=all.find(s=>s.id==='geo-v'),old=all.find(s=>s.id==='geo-kenan-fallback-2026');
+ assert(old.hidden);assert.equal(old.playlist,'PLHOH0vOSZTZPP_GPOcAPdjSL0Z4PoRstw');
+ assert.equal(old.items.length,16);
+ assert(old.items.every(r=>r[0]==='Katı Cisimler'&&r[3]>0&&!main.items.some(x=>x[4]===r[4])));
 });

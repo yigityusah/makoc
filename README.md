@@ -13,3 +13,5 @@ Telefona uygulama gibi kurulur (Chrome → "Uygulamayı yükle"), internetsiz de
 `.github/workflows/sync-kenan-2027.yml`, kanalın açık YouTube beslemesini yaklaşık 6 saatte bir kontrol eder. Yalnızca 2027 TYT–AYT geometri başlığını taşıyan dersleri alır; kanal, konu ve süre doğrulandıktan sonra `geo-v` sonuna ekler. Tanınmayan veya süresi doğrulanmayan videolar bekler. Ağ hatasında mevcut liste korunur.
 
 Yerelde çalıştırmak için `python3 kaynak/sync_kenan_kara.py`. Kayıtlı ilerlemeyi korumak için `geo-v` listesini yeniden sıralamayın veya mevcut kimlikleri değiştirmeyin. Normal Makoç sitesi, sonradan eşitlenen dersleri `live-kenan-2027.json` üzerinden okur; bu nedenle otomatik katalog güncellemeleri ayrı bir Pages derlemesine ihtiyaç duymaz.
+
+Paralel Plan, 2027 kampının henüz hiç başlamadığı Katı Cisimler için Kenan Kara'nın 2026 listesindeki 43–50. gün derslerini görünmeyen bir tamamlayıcı kaynak olarak kullanır. 2027 kampı aynı konuya başladığında yeni planlar yalnızca 2027 derslerini önerir; önceden kaydedilen eski derslerin kimlikleri geçerli kalır.
