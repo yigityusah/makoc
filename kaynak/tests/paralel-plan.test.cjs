@@ -118,3 +118,24 @@ test('the actual Kenan Kara + Bilgi Sarmal + Orijinal catalog keeps tests schedu
  assert(keys.reduce((sum,k)=>sum+count(r,k),0)>keys.reduce((sum,k)=>sum+count(old,k),0));
  assert(r.overflow.every(x=>x.total>480));
 });
+test('hours mode calculates finish from selected days and hours, not the entered week count',()=>{
+ const topics=Array.from({length:8},(_,i)=>['Konu '+i,60]);
+ const {run,PP}=setup([['v',topics],['a',topics]],{wv:1,ws:1,mode:'hours',hourMin:120,hourGoal:120,hourMax:120,soft:true,bookOrder:'video'});
+ let r=run();assert.equal(r.hours.weeks,4);assert.equal(r.hours.date,'2027-01-03');assert(r.hours.full);
+ for(const d of Object.keys(r.days))assert.equal(r.days[d].m,120);
+ Object.assign(PP,{hourMin:240,hourGoal:240,hourMax:240});r=run();
+ assert.equal(r.hours.weeks,2);assert.equal(r.hours.date,'2026-12-20');
+ PP.days=new Set([5]);r=run();assert.equal(r.hours.weeks,4);assert.equal(r.hours.date,'2027-01-02');
+});
+test('flex accepts a whole item when at risk of a short day, but counts existing work and never exceeds flex max',()=>{
+ const {run}=setup([['v',[['Dik',375]]],['a',[['Dik',20]]]],
+  {mode:'hours',hourMin:240,hourGoal:360,hourMax:390,soft:true,bookOrder:'video'},{},{tyt:{date:start,dk:40}});
+ const r=run();assert(!r.days[start]);assert.equal(r.days[sun].m,375);
+ assert.equal(r.hours.extra[0].date,sun);assert.equal(r.hours.low[0].date,sat2);
+ assert(r.hours.full);for(const d of Object.keys(r.days))assert(r.days[d].m+(r.ex[d]||0)<=390);
+});
+test('calendar forecast is explicitly incomplete when topics have no matching video',()=>{
+ const {run}=setup([['v',[['Dik',60]]],['a',[['Dik',30],['Farklı konu',10]]]],
+  {mode:'hours',hourMin:240,hourGoal:360,hourMax:390,soft:true,bookOrder:'video'});
+ const r=run();assert.equal(r.hours.date,start);assert.equal(r.hours.full,false);assert.equal(r.b[0].unmatched.length,1);
+});
