@@ -1273,11 +1273,15 @@ const DOTS='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r
 function names(t){const its=t.cat==='den'?[]:(t.refs||[]).map(r=>ITEM[r]).filter(Boolean);if(!its.length)return '';
   const short=it=>it.src.type==='sb'?it.ad.replace(/^(\S+)\s+Testi\s+(\d+)(\s*\(çözümlü\))?$/,'$1 $2').replace(/^.*?(Test\s*\d+)$/,'$1'):(/^(Ders|Shorts)\s*\d+\s*-/.test(it.ad)?it.ad.replace(/^(Ders|Shorts)\s*(\d+)\s*-.*$/,(m,a,n)=>(a==='Ders'?'D':'S')+n):(it.ad.split(' – ')[0].length<=18?it.ad.split(' – ')[0]:it.ad.split(' – ')[0].slice(0,16)+'…'));
   const sn=new Set(t.done?[]:(t.seen||[])),sh=its.slice(0,8);return '<span class="chips">'+sh.map(it=>'<i'+(sn.has(it.k)?' class="sn"':'')+'>'+esc(short(it))+'</i>').join('')+(its.length>8?'<i>+'+(its.length-8)+'</i>':'')+'</span>'}
-let _cySel={},_cyDay='',_cyOpen=false;
+let _cySel={},_cyDay='',_cyOpen=false,_cyOlder=false;
 function renderCarry(){const el=$('carry');if(!el)return;let hide='';try{hide=localStorage.getItem('mk-lo-hide')||''}catch(e){}
-  const lo=cur===today&&!edit&&hide!==today?Object.values(T).filter(t=>!t.done&&!t.rid&&t.date<today&&t.date>=addD(today,-7)).sort((a,b)=>a.date<b.date?-1:(a.order??0)-(b.order??0)):[];
-  if(!lo.length){el.innerHTML='';return}
-  if(_cyDay!==today){_cyDay=today;_cySel={}}
+  const backlog=cur===today&&!edit&&hide!==today?Object.values(T).filter(t=>!t.done&&!t.rid&&t.date<today).sort((a,b)=>a.date.localeCompare(b.date)||(a.order??0)-(b.order??0)):[];
+  if(!backlog.length){el.innerHTML='';return}
+  if(_cyDay!==today){_cyDay=today;_cySel={};_cyOlder=false}
+  const cutoff=addD(today,-7),older=backlog.filter(t=>t.date<cutoff),lo=_cyOlder?backlog:backlog.filter(t=>t.date>=cutoff);
+  const olderBtn=older.length?'<button class="btn sm" id="cy-older" aria-expanded="'+_cyOlder+'">'+(_cyOlder?'Son 7 güne dön':'Daha eski '+older.length+' görevi göster')+'</button>':'';
+  if(!lo.length){el.innerHTML='<div class="carry"><span>Son 7 günden önce kalan çalışma · '+esc(fmt(older.reduce((n,t)=>n+remDk(t),0)))+'</span>'+olderBtn+'</div>';
+    $('cy-older').onclick=()=>{_cyOlder=true;renderCarry()};return}
   const by={};lo.forEach(t=>(by[t.date]=by[t.date]||[]).push(t));const ds=Object.keys(by).sort();
   const on=d=>_cySel[d]!==false,sel=lo.filter(t=>on(t.date)),rm=a=>a.reduce((x,t)=>x+remDk(t),0);
   const now=dayTasks(today).reduce((a,t)=>a+remDk(t),0),after=now+rm(sel),goal=S.target*60;
@@ -1287,7 +1291,8 @@ function renderCarry(){const el=$('carry');if(!el)return;let hide='';try{hide=lo
     '<details class="cyl"'+(_cyOpen?' open':'')+'><summary>Hangi görevler kaldı?</summary>'+ds.map(d=>'<div class="cyg"><b>'+esc(nice(d))+' · '+esc(fmt(rm(by[d])))+'</b>'+by[d].map(t=>{const part=+t.pact>0||seenN(t)>0;
       return '<div><span><span class="dsw" style="--dc:'+dcolor(dkey(t))+'"></span><span class="cyt">'+esc(t.title||CATS[t.cat])+' <span class="m">· '+esc(dkey(t)||CATS[t.cat])+'</span></span></span><span class="num">'+esc(fmt(remDk(t)))+(part?' <span class="m">kaldı</span>':'')+'</span></div>'}).join('')+'</div>').join('')+'</details>'+
     '<p class="cyn">'+(sel.length?'Seçtiklerin taşınınca bugün '+esc(fmt(after))+' iş olur'+(goal&&after>goal?' · günlük hedefin '+String(S.target).replace('.',',')+' sa':''):'Taşımak için yukarıdan en az bir gün seç')+'</p>'+
-    '<div class="cyb"><button class="btn sm primary" id="loMove"'+(sel.length?'':' disabled')+'>'+(sel.length===lo.length?'Hepsini bugüne taşı':sel.length+' görevi bugüne taşı')+'</button><button class="btn sm" id="loHide">Gizle</button></div></div>';
+    '<div class="cyb"><button class="btn sm primary" id="loMove"'+(sel.length?'':' disabled')+'>'+(sel.length===lo.length?'Hepsini bugüne taşı':sel.length+' görevi bugüne taşı')+'</button><button class="btn sm" id="loHide">Gizle</button>'+olderBtn+'</div></div>';
+  if($('cy-older'))$('cy-older').onclick=()=>{_cyOlder=!_cyOlder;renderCarry()};
   el.querySelectorAll('.cyc').forEach(b=>b.onclick=()=>{const d=b.dataset.cd;_cySel[d]=!on(d);buzz(6);renderCarry()});
   el.querySelector('.cyl').ontoggle=e=>{_cyOpen=e.target.open};
   $('loMove').onclick=()=>{if(sel.length)askMove(sel,today)};
@@ -1543,8 +1548,8 @@ function bookPace(o) {
    bir test, konusunun videoları (aynı gün ya da bir gün önce) izlenmeden plana girmez; kilitli konular atlanıp
    sonra gelir. Konusu müfredatla eşleşmeyen testler videonun ilerleme oranına göre açılır. */
 let PP=null;
-/* geçmiş 7 günde bitmemiş görevlerdeki video/testler ("Bugüne taşı" ile gelecekler): plana ikinci kez girmesin */
-function staleRefs(){const st=new Set();Object.values(T).forEach(t=>{if(t.done||t.date>=today||t.date<addD(today,-7))return;const sn=new Set(t.seen||[]);(t.refs||[]).forEach(r=>{if(!sn.has(r))st.add(r)})});return st}
+/* Geçmiş görevlerde kalan öğeleri ikinci kez planlama. */
+function staleRefs(){const st=new Set();Object.values(T).forEach(t=>{if(t.done||t.date>=today)return;const sn=new Set(t.seen||[]);(t.refs||[]).forEach(r=>{if(!sn.has(r))st.add(r)})});return st}
 const wdN=d=>(parse(d).getDay()+6)%7;
 const itShort=it=>it.src.type==='sb'?it.ad.replace(/^(\S+)\s+Testi\s+(\d+)(\s*\(çözümlü\))?$/,'$1 $2').replace(/^.*?(Test\s*\d+)$/,'$1'):(/^(Ders|Shorts)\s*\d+\s*-/.test(it.ad)?it.ad.replace(/^(Ders|Shorts)\s*(\d+)\s*-.*$/,(m,a,n)=>(a==='Ders'?'D':'S')+n):(it.ad.split(' – ')[0].length<=22?it.ad.split(' – ')[0]:it.ad.split(' – ')[0].slice(0,20)+'…'));
 const itRange=a=>!a.length?'':a.length===1?itShort(a[0]):itShort(a[0])+' → '+itShort(a[a.length-1]);
@@ -1573,37 +1578,41 @@ function parPlan(){const P=PP,st=itemStatus(),map=MK[P.g]||{},R={days:{},v:null,
   const free=it=>{const x=st[it.k];if(x&&x.done)return false;if(x&&x.plan){R.skip++;return false}if(stale.has(it.k)){R.old++;return false}return true};
   const day=d=>R.days[d]||(R.days[d]={v:[],b:{},m:0});
   /* video: konu (müfredat sırası) → videolarının biteceği gün; '' = zaten izlendi */
-  const vs=SRC.find(s=>s.id===P.v),cov={},vCum=[];let vMin=0,vEnd='';
+  const vs=SRC.find(s=>s.id===P.v),cov={},videoDates=new Map();let vMin=0,vEnd='';
   if(vs){const all=its(vs),fr=all.filter(free),mins=fr.map(it=>itemMin(it,S.speed));vMin=mins.reduce((a,b)=>a+b,0);
-    all.forEach(it=>{const x=st[it.k];if(x&&!x.done&&x.plan)(map[it.konu]||[]).forEach(i=>{if(!cov[i]||x.plan>cov[i])cov[i]=x.plan})});
+    all.forEach(it=>{const x=st[it.k];videoDates.set(it.k,x?.done?'':x?.plan||'bekliyor')});
     const D=daysFor(P.wv),q=vMin/(D.length||1);let cum=0,j=0;
     D.forEach((d,k)=>{const last=k===D.length-1,tgt=q*(k+1);
       while(j<fr.length&&(last||cum+mins[j]/2<=tgt)){const it=fr[j],o=day(d);o.v.push(it);o.m+=mins[j];cum+=mins[j];vEnd=d;
-        (map[it.konu]||[]).forEach(i=>{if(!cov[i]||d>cov[i])cov[i]=d});j++}
-      vCum.push([d,cum])});
+        videoDates.set(it.k,d);j++}});
+    all.forEach(it=>(map[it.konu]||[]).forEach(i=>{const d=videoDates.get(it.k);if(cov[i]===undefined||d>cov[i])cov[i]=d}));
     R.v={s:vs,n:fr.length,min:vMin,end:vEnd,goal:D[D.length-1]||''}}
-  const vFrac=d=>{if(!vMin)return 1;let c=0;for(const [x,cc] of vCum){if(P.lag?x<d:x<=d)c=cc;else break}return d>vEnd&&vEnd?1:c/vMin};
+  const releases=[...videoDates.values()].sort();
   [...P.sb].forEach(id=>{const s=SRC.find(x=>x.id===id);if(!s)return;const fr=its(s).filter(free);
     if(!fr.length){R.b.push({s,n:0,min:0,end:''});return}
     const mins=fr.map(it=>itemMin(it)),tot=mins.reduce((a,b)=>a+b,0),D=daysFor(P.ws),q=tot/(D.length||1),cap=Math.max(q*1.75,1);
-    const ready=(it,pos,d)=>{const ix=map[it.konu];if(ix&&ix.length)return ix.every(i=>!cov[i]||(P.lag?cov[i]<d:cov[i]<=d));return pos/fr.length<=vFrac(d)+1e-9};
+    const unlock=fr.map((it,pos)=>{const ix=map[it.konu];
+      if(ix?.length&&ix.every(i=>cov[i]!==undefined))return ix.map(i=>cov[i]).sort().pop();
+      return releases[Math.ceil((pos+1)*releases.length/fr.length)-1]||''});
+    const ready=(j,d)=>P.lag?unlock[j]<d:unlock[j]<=d;
     const taken=fr.map(()=>false);let cum=0,left=fr.length,end='';
-    const run=(d,tgt)=>{let dm=0;for(let j=0;j<fr.length&&left;j++){if(taken[j]||!ready(fr[j],j,d))continue;
+    const run=(d,tgt)=>{let dm=0;for(let j=0;j<fr.length&&left;j++){if(taken[j]||!ready(j,d))continue;
         if(cum+mins[j]/2>tgt||(dm&&dm+mins[j]>cap))break;
         taken[j]=true;left--;cum+=mins[j];dm+=mins[j];const o=day(d);(o.b[id]||(o.b[id]=[])).push(fr[j]);o.m+=mins[j];end=d}};
     D.forEach((d,k)=>run(d,q*(k+1)));
-    if(left)for(const d of after(D[D.length-1]||addD(P.start,-1),1500)){if(!left)break;run(d,Infinity)}
-    R.b.push({s,n:fr.length,min:tot,end,goal:D[D.length-1]||''})});
+    const blocked=unlock.filter(d=>d==='bekliyor').length;
+    if(left>blocked)for(const d of after(D[D.length-1]||addD(P.start,-1),1500)){if(left<=blocked)break;run(d,Infinity)}
+    R.b.push({s,n:fr.length-left,min:cum,end,waiting:left,goal:D[D.length-1]||''})});
   Object.values(R.days).forEach(o=>{R.cnt+=(o.v.length?1:0)+Object.keys(o.b).length});
   return R}
 function parOut(R){if(R.err)return '<p class="ppwarn">'+esc(R.err)+'</p>';
-  const ds=Object.keys(R.days).sort();if(!ds.length)return '<p class="ppwarn">Seçtiğin kaynaklarda plana girecek video ya da test kalmadı.</p>';
+  const ds=Object.keys(R.days).sort();if(!ds.length)return '<p class="ppwarn">'+(R.b.some(b=>b.waiting)?'Testler videolarını bekliyor. Önce geçmişte kalan videoları takvime taşı.':'Seçtiğin kaynaklarda plana girecek video ya da test kalmadı.')+'</p>';
   const ex={};Object.values(T).forEach(t=>{if(!t.done&&t.date>=today&&R.days[t.date])ex[t.date]=(ex[t.date]||0)+remDk(t)});
   const tot=ds.reduce((a,d)=>a+R.days[d].m,0),mx=Math.max(...ds.map(d=>R.days[d].m+(ex[d]||0))),goal=S.target*60,over=ds.filter(d=>R.days[d].m+(ex[d]||0)>goal).length;
   const late=(end,g)=>end&&g&&end>g?' <span class="late">· hedeften '+Math.round((parse(end)-parse(g))/864e5)+' gün sonra</span>':'';
   let h='<div class="ppsum">';
   if(R.v)h+='<div><span>Video · '+esc(shortSrc(R.v.s))+'</span><b>'+R.v.n+' video · ≈ '+esc(fmt(R.v.min))+'</b><small>'+(R.v.n?'Bitiş '+esc(trDate(R.v.end))+' · '+PP.wv+' hafta':'Hepsi izlendi ya da planlı')+'</small></div>';
-  R.b.forEach(b=>{h+='<div><span>Soru bankası · '+esc(shortSrc(b.s))+'</span><b>'+b.n+' test · ≈ '+esc(fmt(b.min))+'</b><small>'+(b.n?'Bitiş '+esc(trDate(b.end))+' · '+PP.ws+' hafta'+late(b.end,b.goal):'Hepsi çözüldü ya da planlı')+'</small></div>'});
+  R.b.forEach(b=>{h+='<div><span>Soru bankası · '+esc(shortSrc(b.s))+'</span><b>'+b.n+' test · ≈ '+esc(fmt(b.min))+'</b><small>'+(b.n?'Bitiş '+esc(trDate(b.end))+' · '+PP.ws+' hafta'+late(b.end,b.goal):(b.waiting?'Video bekliyor':'Hepsi çözüldü ya da planlı'))+(b.waiting?' · '+b.waiting+' test videolarını bekliyor':'')+'</small></div>'});
   h+='<div><span>Günlük yük (bu plan)</span><b>≈ '+esc(fmt(tot/ds.length))+'</b><small>'+ds.length+' gün · takvimdekilerle en yoğun gün '+esc(fmt(mx))+'</small></div></div>';
   if(over)h+='<p class="ppwarn">'+over+' günde takvimde zaten olanlarla birlikte günlük hedefini ('+S.target+' sa) aşıyor. Haftaları artırabilir ya da çalışma günü ekleyebilirsin.</p>';
   if(R.b.some(b=>b.end&&b.goal&&b.end>b.goal))h+='<p class="hint" style="margin:0">Soru bankası, konusunun videosu izlenmeden test vermediği için hedefin ötesine taşıyor. Videoyu daha kısa sürede bitirmeyi ya da soru bankasına daha çok hafta vermeyi dene.</p>';
@@ -1657,9 +1666,12 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
 }
 function mkSrcTask(d,cat,s,its,pid){const ks=uniq(its.map(it=>it.konu)),kn=ks[0]||'',V=cat==='video';
   const t={id:uid(),date:d,cat,done:false,note:'',order:nextOrder(d),exam:s.exam,ders:s.ders,konu:kn,kaynak:s.name,refs:its.map(it=>it.k),
-    title:ks.length>2?kn+' + '+(ks.length-1)+' konu':ks.length===2?ks.join(' + '):kn,soru:its.reduce((a,it)=>a+(it.soru||0),0),pp:pid,
+    title:ks.length>2?kn+' + '+(ks.length-1)+' konu':ks.length===2?ks.join(' + '):kn,soru:its.reduce((a,it)=>a+(it.soru||0),0),
     dk:Math.round(its.reduce((a,it)=>a+itemMin(it,V?S.speed:0),0)),est:Math.round(its.reduce((a,it)=>a+itemMin(it,V?S.speed:0,true),0))};
-  if(V)t.speed=S.speed;put(t);return t}
+  if(pid)t.pp=pid;
+  if(V)t.speed=S.speed;
+  if(cat==='den'){t.title=its[0].ad;t.dk=itemMinS(its[0]);delete t.est}
+  put(t);return t}
 
 function examCoverage(g) {
   const topics = new Map(MUF[g].map(([k]) => [k,{questions:0, correct:0, extraMisses:0}]));
@@ -3067,7 +3079,7 @@ function renderWeekView(){
   const mx=Math.max(1,...Object.values(by).map(o=>Math.max(o.p,o.d)));
   h+='<div class="box"><h3>Ders bazında</h3>'+(Object.keys(by).length?'<div class="hgrid">'+Object.entries(by).sort((x,y)=>y[1].p-x[1].p).map(([k,o])=>'<div class="hrow"><span><span class="dsw" style="--dc:'+dcolor(k==='Diğer'?'':k)+'"></span>'+esc(k)+'</span><div class="t" title="Çalışılan / planlanan"><i style="width:'+(o.d/mx*100)+'%;background:'+dcolor(k==='Diğer'?'':k)+'"></i><i style="width:'+(Math.max(0,o.p-o.d)/mx*100)+'%;background:var(--line);filter:brightness(.85)"></i></div><span class="v num">'+esc(fmt(o.d))+' / '+esc(fmt(o.p))+'</span></div>').join('')+'</div>':'<p class="hint" style="margin:0">Bu hafta görev yok.</p>')+'</div>';
   h+=weeklyTiming(ts);
-  h+='<div class="box"><h3>Yapay zekâdan program önerisi</h3><p class="hint" style="margin:0">Verilerini ve hazır promptu kopyala, ChatGPT ya da Claude’a yapıştır.</p><button class="btn" id="aixw">Verileri hazırla ve kopyala</button></div>';
+  h+='<div class="box"><h3>Yapay zekâdan program önerisi</h3><p class="hint" style="margin:0">Verilerini ve hazır promptu kopyala, ChatGPT ya da Claude’a yapıştır.</p><button class="btn" id="aixw">Verileri hazırla ve kopyala</button> <button class="btn" id="aix-return-week">AI yanıtını uygula</button></div>';
   // son 8 hafta + tüm zamanlar
   const all=Object.values(T),wsum=w=>all.filter(t=>t.date>=w&&t.date<=addD(w,6)).reduce((a,t)=>a+spent(t),0),weeks=[...Array(8)].map((_,i)=>addD(weekStart,-7*(7-i)));
   h+='<div class="box"><h3>Son 8 hafta (saat)</h3>'+bars(weeks.map(w=>wsum(w)/60),weeks.map(w=>parse(w).getDate()+' '+MN[parse(w).getMonth()].slice(0,3)),0,7,v=>v.toFixed(1))+'</div>';
@@ -3076,7 +3088,7 @@ function renderWeekView(){
   $('weekview').innerHTML=h;
   $('wprev').onclick=()=>{weekStart=addD(weekStart,-7);render()};$('wnext').onclick=()=>{weekStart=addD(weekStart,7);render()};
   if($('tosun'))$('tosun').onclick=()=>askMove(movable,offD,null,true);
-  $('aixw').onclick=openAIX;
+  $('aixw').onclick=openAIX;$('aix-return-week').onclick=resumeAIPlan;
   $('weekview').querySelectorAll('#offd [data-o]').forEach(x=>x.onclick=()=>{S.off=+x.dataset.o;saveSettings();render()});
 }
 
@@ -3116,12 +3128,12 @@ function openSettings(){themeFont('def');themeFont('orm');
     sec('rut','Rutin görevler','Her gün ya da belirli günlerde tekrar eden görevler',rutBox(),1)+
     sec('kay','Kaynaklarım','Kendi eklediğin soru bankaları, video listeleri ve deneme kitapları',kaynakBox(),1)+
     sec('tek','Tekrar aralıkları','Konu bitince kaç gün arayla hatırlatılsın','<div class="box" id="arabox">'+araBox()+'</div>',1)+
-    sec('aix','Yapay zekâdan program','Verilerini hazır promptla kopyala, ChatGPT ya da Claude’dan program al','<div class="box"><p class="hint" style="margin:0">Kaynak ilerlemen, sıradaki video ve testler, planlı ve kalan görevler, son günlerin ve deneme sonuçların hazır bir istek metniyle birlikte kopyalanır.</p><button class="btn primary" id="aixgo">Verileri hazırla</button></div>',1)+
+    sec('aix','Yapay zekâdan program','Verilerini hazır promptla kopyala, ChatGPT ya da Claude’dan program al','<div class="box"><p class="hint" style="margin:0">Kaynak ilerlemen, sıradaki video ve testler, planlı ve kalan görevler, son günlerin ve deneme sonuçların hazır bir istek metniyle birlikte kopyalanır.</p><button class="btn primary" id="aixgo">Verileri hazırla</button> <button class="btn" id="aix-return-settings">AI yanıtını uygula</button></div>',1)+
     sec('hes','Hesap ve yedek',window.PWA?'Google hesabı, eşitleme, yedekler':'Yedekler','<div class="box" id="bkbox"></div>')+
     (window.PWA_BOXES?sec('ai','Yapay zekâ','Karne ve içindekiler okuma anahtarları','',1)+'<div hidden id="pwah">'+PWA_BOXES()+'</div>':'')+'</div>');
   if($('pwah')){const ac=$('acbox'),ai=$('aibox'),ib=$('instbox');if(ac)$('sec-hes').prepend(ac);if(ib)$('sec-hes').prepend(ib);if(ai)$('sec-ai').append(ai);[...$('pwah').children].forEach(x=>$('sec-hes').append(x));$('pwah').remove()}
   $('panel').querySelectorAll('details.sec').forEach(d=>d.ontoggle=()=>{SO[d.dataset.sec]=d.open||undefined;try{localStorage.setItem('mk-sec',JSON.stringify(SO))}catch(e){}});
-  $('aixgo').onclick=openAIX;
+  $('aixgo').onclick=openAIX;$('aix-return-settings').onclick=resumeAIPlan;
   backupBox();wireAra();wireTheme();wireRut();wireKaynak();if(window.PWA_WIRE)PWA_WIRE();
   $('close').onclick=closeSheet;
   $('s-learn').onchange=e=>{S.learn=e.target.checked;saveSettings()};
@@ -3135,23 +3147,47 @@ function openSettings(){themeFont('def');themeFont('orm');
 let AX=null;
 function aixGroups(){const U=usedSrc(),G=new Set();SRC.forEach(s=>{if(!s.hidden&&isMine(s,U))G.add(s.exam+' '+s.ders)});
   Object.values(T).forEach(t=>{const k=dkey(t);if(k&&t.cat!=='gd'&&t.date>=addD(today,-30))G.add(k)});
-  return GORD.filter(g=>G.has(g))}
-function openAIX(){if(!AX)AX={h:7,st:'tom',note:'',sel:null,last:true,den:true};const GA=aixGroups();if(!AX.sel)AX.sel=new Set(GA);drawAIX()}
-function aixText(){const A=AX,st=itemStatus(),old=staleRefs(),dd=doneDates(),RM=resMap(),U=usedSrc(),MM=missMap(),AC=accMap(),L=[],P=x=>L.push(x);
+  return [...GORD.filter(g=>G.has(g)),...[...G].filter(g=>!GORD.includes(g)).sort((a,b)=>a.localeCompare(b,'tr'))]}
+function initAIX(){if(!AX)AX={h:7,st:'tom',note:'',sel:new Set(aixGroups()),last:true,den:true}}
+function openAIX(){initAIX();drawAIX()}
+function rememberAIExport(){
+  try{localStorage.setItem(LS+'-ai-period',JSON.stringify({start:aixStart(),h:AX.h,st:AX.st,groups:[...AX.sel]}))}catch(e){}
+}
+function resumeAIPlan(){
+  initAIX();
+  let start=aixStart();
+  try{
+    const last=JSON.parse(localStorage.getItem(LS+'-ai-period'));
+    if(last&&[7,14,28].includes(last.h)&&['today','tom','mon'].includes(last.st)&&Array.isArray(last.groups)&&/^\d{4}-\d{2}-\d{2}$/.test(last.start)&&addD(last.start,last.h-1)>=today){
+      start=last.start;AX.h=last.h;AX.st=last.st;AX.sel=new Set(last.groups);
+    }
+  }catch(e){}
+  openAIPlan(start);
+}
+function aixStart(){
+  if(AX.st==='today')return today;
+  if(AX.st==='tom')return addD(today,1);
+  return addD(monday(today),7);
+}
+function aixOptions(its,status){
+  return its.filter(it=>!status[it.k]?.done&&!status[it.k]?.plan).slice(0,Math.max(12,AX.h*3));
+}
+function aixInGroup(t){return !dkey(t)||t.cat==='gd'||AX.sel.has(dkey(t))}
+function aixText(){const A=AX,st=itemStatus(),reserved=itemStatus(null,true),dd=doneDates(),RM=resMap(),U=usedSrc(),MM=missMap(),AC=accMap(),L=[],P=x=>L.push(x);
   const DA=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],WD=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
   const dl=d=>{const x=parse(d);return x.getDate()+' '+MN[x.getMonth()]+' '+DA[x.getDay()]};
-  const start=A.st==='today'?today:A.st==='tom'?addD(today,1):(()=>{let d=addD(today,1);while(wdN(d)!==0)d=addD(d,1);return d})();
+  const start=aixStart();
   const end=addD(start,A.h-1),yk=S.yks||YKS0,left=Math.round((parse(yk)-parse(today))/864e5),off=S.off>=0&&S.off<=6?+S.off:6;
-  const GS=aixGroups().filter(g=>A.sel.has(g)),inG=t=>{const k=dkey(t);return !k||t.cat==='gd'||GS.includes(k)};
+  const GS=aixGroups().filter(g=>A.sel.has(g)),inG=aixInGroup;
   const rng=a=>a.length<=3?a.map(it=>it.ad).join('; '):a[0].ad+' … '+a[a.length-1].ad+' ('+a.length+' adet)';
   const tline=t=>{const its=(t.refs||[]).map(r=>ITEM[r]).filter(Boolean),sn=new Set(t.done?[]:(t.seen||[])),rest=its.filter(it=>!sn.has(it.k));
     const what=(t.cat==='video'||t.cat==='sb')&&rest.length?rest.length+' '+(t.cat==='video'?'video':'test')+': '+rng(rest):'';
-    return '- '+[dl(t.date),dkey(t),CATS[t.cat],t.kaynak,t.title,what,(t.date<today?'kalan ':'')+fmt(t.date<today?remDk(t):planMin(t))].filter(Boolean).join(' · ')};
+    return '- '+[t.date,(!t.rid&&inG(t)?'move='+t.id:'sabit'),dkey(t),CATS[t.cat],t.kaynak,t.title,what,'kalan '+fmt(remDk(t))].filter(Boolean).join(' · ')};
   P('Sen deneyimli bir YKS koçusun. Aşağıda "Makoç" adlı çalışma takvimi uygulamamdan aktarılmış gerçek verilerim var. Bu verilere dayanarak '+dl(start)+' – '+dl(end)+' arası ('+A.h+' gün) için bana gün gün çalışma programı hazırla.');
   P('');P('Kurallar:');
   const R=['Günlük toplam çalışma hedefim '+String(S.target).replace('.',',')+' saat. Bir günün toplamı bunu aşmasın; takvimde zaten planlı görevlerin süresini de say.',
     WD[off]+' telafi günüm: o güne yeni iş koyma; hafta içinde yetişmeyenler oraya kalsın.',
-    'Yalnızca aşağıda listelediğim kaynakları kullan. Kaynak adını ve video/test adını verideki gibi aynen yaz; programı uygulamaya bu adlarla gireceğim.',
+    'Yalnızca aşağıda listelediğim kaynakları kullan. Yeni görevlerde aşağıda verilen ref kodlarını, taşınacak görevlerde move kodlarını aynen kullan.',
     'Her kaynakta sırayı bozma: "Sıradakiler" listesinin başından başla, atlama yapma.',
     'Video ve soru bankasını paralel götür: bir konunun testlerine o konunun videosu izlendikten sonra geç.',
     'Süreleri verideki tahminlerden al (benim hızıma göre ayarlı); kendi tahminini uydurma.',
@@ -3160,7 +3196,8 @@ function aixText(){const A=AX,st=itemStatus(),old=staleRefs(),dd=doneDates(),RM=
     'Sınava kalan süreyi düşünerek her kaynağın en geç hangi tarihte bitmesi gerektiğini söyle.'];
   if(A.note.trim())R.push('Benim notum: '+A.note.trim());
   R.forEach((x,i)=>P((i+1)+'. '+x));
-  P('');P('Cevap biçimi: önce 3–5 maddelik kısa bir değerlendirme; sonra her gün için tarih ve gün adıyla bir başlık, altında tablo (Ders | Kaynak | Video/Test | Süre) ve günün toplamı; en sonda haftalık toplam süre ve kaynakların bitiş tarihleri.');
+  P('');P('Önce kısa değerlendirmeyi, günlük programı ve toplam süreleri yaz. Sonuna tek bir json kod bloğu ekle. Tarih aralığı: '+start+' / '+end+'.');
+  P('JSON biçimi: {"version":1,"tasks":[{"date":"YYYY-MM-DD","ref":"listedeki kaynak öğesinin kodu"},{"date":"YYYY-MM-DD","from":"mevcut görev tarihi","move":"listedeki görev kodu"}]}. Örnek değerleri gerçek tarih ve kodlarla değiştir. Her video, test veya deneme için ayrı ref satırı kullan. Taşınan görev için yalnızca move satırı yaz. Sabit veya yerinde kalan görevleri JSON’a ekleme.');
   P('');P('=== VERİLERİM ===');
   P('Bugün: '+dl(today)+' '+parse(today).getFullYear());
   P('YKS (TYT): '+dl(yk)+' '+parse(yk).getFullYear()+' · '+left+' gün kaldı. AYT ertesi gün.');
@@ -3176,6 +3213,8 @@ function aixText(){const A=AX,st=itemStatus(),old=staleRefs(),dd=doneDates(),RM=
   P('');P('## Geçmiş günlerden kalan bitmemiş görevler');lo.length?lo.forEach(t=>P(tline(t))):P('Yok.');
   const up=Object.values(T).filter(t=>!t.done&&t.date>=today&&t.date<=end&&inG(t)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.order??0)-(b.order??0));
   P('');P('## Takvimde zaten planlı görevler (bugün – '+dl(end)+')');up.length?up.forEach(t=>P(tline(t))):P('Yok.');
+  P('');P('## Takvimdeki toplam yük (tüm dersler, tamamlanan süre dahil)');
+  for(let i=0;i<A.h;i++){const d=addD(start,i);P(d+': '+fmt(dayTasks(d).reduce((sum,t)=>sum+spent(t)+remDk(t),0)))}
   P('');P('## Dersler, kaynaklar ve sıradakiler');
   GS.forEach(g=>{P('');P('### '+g+(QN[g]?' (sınavda '+QN[g]+' soru)':''));
     if(MUF[g]){const KS=konuStat(g,dd),done=MUF[g].filter((x,i)=>KS[i]?.t.on).map(x=>x[0]);
@@ -3188,8 +3227,8 @@ function aixText(){const A=AX,st=itemStatus(),old=staleRefs(),dd=doneDates(),RM=
     if(!ss.length){P('Bu derste kitaplığımda kaynak yok.');return}
     ss.forEach(o=>{const s=o.s,wk=(S.bookWeeks||{})[s.id];
       P('- '+TYPEL[s.type]+': '+s.name+' — '+srcLine(o).replace(/<[^>]+>/g,'')+(o.nd<o.n?' · kalan ≈ '+fmt(o.rem):' · bitti')+(o.np?' · '+o.np+' '+o.unit+' zaten planlı':'')+(wk&&o.nd<o.n?' · hedefim '+wk+' haftada bitirmek':''));
-      if(o.nd<o.n){const nx=o.its.filter(it=>{const x=st[it.k]||{};return !x.done&&!x.plan&&!old.has(it.k)}).slice(0,s.type==='den'?4:12);
-        if(nx.length)P('  Sıradakiler: '+nx.map(it=>it.konu+' › '+it.ad+' ('+(s.type==='video'?Math.round(itemMin(it))+' dk':(it.soru?it.soru+' soru, ':'')+Math.round(itemMinS(it))+' dk')+')').join(' | '))}})});
+      if(o.nd<o.n){const nx=aixOptions(o.its,reserved);
+        if(nx.length)P('  Sıradakiler: '+nx.map(it=>'ref='+it.k+' · '+it.konu+' › '+it.ad+' ('+(s.type==='video'?Math.round(itemMin(it))+' dk':(it.soru?it.soru+' soru, ':'')+Math.round(itemMinS(it))+' dk')+')').join(' | '))}})});
   if(A.den){const X=Object.values(D).filter(x=>x&&x.date).sort((a,b)=>a.date<b.date?1:-1).slice(0,6);
     if(X.length){P('');P('## Son genel denemeler');X.forEach(x=>{const e=Object.entries(x.g||{}).map(([g,o])=>[g,netOf(o)]).filter(z=>z[1]!=null);
       P('- '+dl(x.date)+' · '+(x.exam||'')+' · '+(x.ad||'Deneme')+': toplam '+nfmt(e.reduce((a,z)=>a+z[1],0))+' net ('+e.map(([g,n])=>g.replace(/^(TYT-AYT|TYT|AYT) /,'')+' '+nfmt(n)).join(', ')+')')})}
@@ -3200,7 +3239,7 @@ function aixText(){const A=AX,st=itemStatus(),old=staleRefs(),dd=doneDates(),RM=
 function drawAIX(){const A=AX,GA=aixGroups();
   const seg=(id,opts,val)=>'<div class="seg" id="'+id+'">'+opts.map(([v,l])=>'<button type="button" data-v="'+v+'" aria-pressed="'+(String(v)===String(val))+'">'+l+'</button>').join('')+'</div>';
   openSheet('<div class="ph"><h2>Yapay zekâdan program al</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="pb">'+
-    '<p class="hint" style="margin:0">Verilerin ve hazır bir istek metni (prompt) tek parça hâlinde hazırlanır. Kopyalayıp ChatGPT, Claude ya da Gemini’ye yapıştır; kaynak ve test adlarıyla gün gün program önerir.</p>'+
+    '<p class="hint" style="margin:0">Verilerin ve hazır bir istek metni (prompt) tek parça hâlinde hazırlanır. Metni ChatGPT, Claude veya Gemini’ye yapıştır. Yanıtı buraya getirip programı takvimine uygulayabilirsin.</p>'+
     '<div class="f"><label>Kaç günlük program?</label>'+seg('axh',[[7,'1 hafta'],[14,'2 hafta'],[28,'4 hafta']],A.h)+'</div>'+
     '<div class="f"><label>Başlangıç</label>'+seg('axs',[['today','Bugün'],['tom','Yarın'],['mon','Pazartesi']],A.st)+'</div>'+
     '<div class="f"><label>Dersler</label>'+(GA.length?'<div class="axg" id="axg">'+GA.map(g=>'<button type="button" data-g="'+esc(g)+'" aria-pressed="'+A.sel.has(g)+'"><span class="dsw" style="--dc:'+dcolor(g)+'"></span>'+esc(g)+'</button>').join('')+'</div>':'<p class="hint" style="margin:0">Kitaplığında kaynak yok; önce kaynak ekle ya da görev planla.</p>')+'</div>'+
@@ -3208,7 +3247,7 @@ function drawAIX(){const A=AX,GA=aixGroups();
     '<label class="axchk"><input type="checkbox" id="axl"'+(A.last?' checked':'')+'> Son 14 günün çalışma kaydı</label>'+
     '<label class="axchk"><input type="checkbox" id="axd"'+(A.den?' checked':'')+'> Deneme sonuçları</label>'+
     '<div class="f"><label for="axt">Kopyalanacak metin <span class="m" id="axc"></span></label><textarea id="axt" class="axt" readonly></textarea></div></div>'+
-    '<div class="pf"><button class="btn primary" id="axcopy">Kopyala</button>'+(navigator.share?'<button class="btn" id="axshare">Paylaş (ör. ChatGPT uygulamasına)</button>':'')+'</div>');
+    '<div class="pf"><button class="btn primary" id="axcopy">Kopyala</button><button class="btn" id="aximport">AI yanıtını uygula</button>'+(navigator.share?'<button class="btn" id="axshare">Paylaş (ör. ChatGPT uygulamasına)</button>':'')+'</div>');
   const upd=()=>{const t=aixText();$('axt').value=t;$('axc').textContent='· '+t.length.toLocaleString('tr-TR')+' karakter'};upd();
   $('close').onclick=closeSheet;
   const sg=(id,k,num)=>$('panel').querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{A[k]=num?+b.dataset.v:b.dataset.v;$('panel').querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b));upd()});
@@ -3216,10 +3255,99 @@ function drawAIX(){const A=AX,GA=aixGroups();
   $('panel').querySelectorAll('#axg button').forEach(b=>b.onclick=()=>{const g=b.dataset.g;if(A.sel.has(g))A.sel.delete(g);else A.sel.add(g);b.setAttribute('aria-pressed',A.sel.has(g));upd()});
   $('axn').oninput=e=>{A.note=e.target.value;upd()};
   $('axl').onchange=e=>{A.last=e.target.checked;upd()};$('axd').onchange=e=>{A.den=e.target.checked;upd()};
-  $('axcopy').onclick=async()=>{const t=aixText();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
+  $('aximport').onclick=()=>openAIPlan(aixStart());
+  $('axcopy').onclick=async()=>{rememberAIExport();const t=aixText();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
     if(!ok){const x=$('axt');x.removeAttribute('readonly');x.select();try{ok=document.execCommand('copy')}catch(e){}x.setAttribute('readonly','');x.setSelectionRange(0,0)}
     buzz(10);toast(ok?'Kopyalandı · yapay zekâ sohbetine yapıştır':'Kopyalanamadı; metne uzun basıp seç')};
-  if($('axshare'))$('axshare').onclick=()=>{navigator.share({title:'Makoç verilerim',text:aixText()}).catch(()=>{})};
+  if($('axshare'))$('axshare').onclick=()=>{rememberAIExport();navigator.share({title:'Makoç verilerim',text:aixText()}).catch(()=>{})};
+}
+
+/* AI yanıtında sadece dışa aktarılan kaynak öğeleri ve takvim görevleri kullanılabilir. */
+function readAIPlan(text,start){
+  const fail=msg=>{throw new Error(msg)};
+  if(text.length>400000)fail('Yanıt çok uzun. Yalnızca JSON bölümünü yapıştır.');
+  const blocks=[...text.matchAll(/```(?:json)?[ \t]*\r?\n([\s\S]*?)```/gi)];
+  if(blocks.length>1)fail('Programı içeren tek JSON bloğunu yapıştır.');
+  let plan;
+  try{plan=JSON.parse(blocks.length?blocks[0][1]:text.trim())}catch(e){fail('JSON okunamadı. Yanıttaki JSON bloğunu başından sonuna kadar kopyala.')}
+  if(plan?.version!==1||!Array.isArray(plan.tasks)||plan.tasks.length>1000)fail('Makoç program biçimi bekleniyor (version 1, en fazla 1000 görev).');
+  const end=addD(start,AX.h-1),off=S.off>=0&&S.off<=6?+S.off:6;
+  const status=itemStatus(null,true),used=usedSrc(),allowed=new Map(),seen=new Set(),actions=[];
+  let unchanged=0;
+  for(const [i,row] of plan.tasks.entries()){
+    const bad=msg=>fail((i+1)+'. satır · '+msg);
+    if(!row||typeof row!=='object')bad('Görev okunamadı.');
+    const {date,ref,move,from}=row;
+    if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||iso(parse(date))!==date||date<today||date<start||date>end)bad('Tarih '+start+' ile '+end+' arasında olmalı.');
+    if(('ref' in row)===('move' in row))bad('Bir ref veya move kodu gerekiyor.');
+    const key=ref??move;
+    if(typeof key!=='string'||!key.trim()||seen.has(key))bad('Eksik veya tekrarlanan kod.');
+    seen.add(key);
+    if('ref' in row){
+      const it=Object.hasOwn(ITEM,ref)&&ITEM[ref],s=it?.src;
+      if(!s||s.hidden||!AX.sel.has(s.exam+' '+s.ders)||!isMine(s,used))bad('Kaynak kodu seçili kitaplıkta bulunamadı.');
+      const x=status[ref];
+      if(!x?.done&&x?.plan===date){unchanged++;continue}
+      if(x?.done||x?.plan)bad('Bu video, test veya deneme zaten tamamlanmış ya da takvimde. Güncel verilerle yeni öneri al.');
+      if(!allowed.has(s.id))allowed.set(s.id,new Set(aixOptions(s.items.map((_,j)=>ITEM[s.id+'#'+j]).filter(Boolean),status).map(v=>v.k)));
+      if(!allowed.get(s.id).has(ref))bad('Bu öğe kaynağın sıradakiler listesinde bulunmuyor.');
+      actions.push({ref,date,label:s.name+' · '+it.ad,minutes:Math.round(itemMinS(it))});
+    }else{
+      const t=Object.hasOwn(T,move)&&T[move];
+      if(!t||t.done||t.rid||!aixInGroup(t)||t.date<addD(today,-14)||t.date>end)bad('Görev artık taşınabilir durumda değil.');
+      if(t.date===date){unchanged++;continue}
+      if(from!==t.date)bad('Görevin tarihi değişmiş. Güncel verilerle yeni öneri al.');
+      actions.push({move,date,from,label:t.title||CATS[t.cat],minutes:remDk(t),updated:t.u||0});
+    }
+    if(wdN(date)===off)bad('Telafi gününe yeni görev konamaz.');
+  }
+  const moved=new Set(actions.filter(a=>a.move).map(a=>a.move));
+  const loads={};
+  for(const a of actions){
+    if(!(a.date in loads))loads[a.date]=dayTasks(a.date).reduce((n,t)=>n+spent(t)+(moved.has(t.id)?0:remDk(t)),0);
+    loads[a.date]+=a.minutes;
+  }
+  return {actions,unchanged,loads};
+}
+function openAIPlan(start){
+  const end=addD(start,AX.h-1);
+  openSheet('<div class="ph"><h2>AI programını takvime al</h2><button class="x" id="close" aria-label="Kapat">×</button></div>'+
+    '<div class="pb"><p class="hint">'+esc(nice(start))+' – '+esc(nice(end))+' için aldığın yanıtı veya JSON bölümünü yapıştır.</p>'+
+    '<div class="f"><label for="ai-answer">Yapay zekânın yanıtı</label><textarea id="ai-answer" class="axt"></textarea></div>'+
+    '<div id="ai-preview" aria-live="polite"></div></div><div class="pf"><button class="btn" id="ai-back">Verilere dön</button>'+
+    '<button class="btn primary" id="ai-check">Önizle</button><button class="btn primary" id="ai-apply" hidden>Takvime uygula</button></div>');
+  const input=$('ai-answer'),preview=$('ai-preview'),apply=$('ai-apply'),check=$('ai-check');
+  let signature='';
+  const reset=()=>{signature='';preview.textContent='';apply.hidden=true;check.hidden=false};
+  const inspect=()=>{
+    reset();
+    const result=readAIPlan(input.value,start);
+    const days=new Map();
+    for(const a of result.actions){if(!days.has(a.date))days.set(a.date,[]);days.get(a.date).push(a)}
+    preview.innerHTML=[...days.keys()].sort().map(d=>{
+      const entries=days.get(d);
+      const minutes=result.loads[d];
+      return '<h3>'+esc(nice(d))+' · '+esc(fmt(minutes))+'</h3>'+(minutes>S.target*60?'<p class="ppwarn">Günlük hedef aşılıyor.</p>':'')+
+        '<ul>'+entries.map(a=>'<li>'+esc((a.move?nice(a.from)+' gününden taşınacak':'Eklenecek')+' · '+a.label+' · '+fmt(a.minutes))+'</li>').join('')+'</ul>';
+    }).join('')+(result.unchanged?'<p>'+result.unchanged+' görev zaten önerilen günde.</p>':'');
+    if(!result.actions.length){if(!result.unchanged)preview.textContent='Öneride takvime işlenecek görev yok.';return}
+    signature=JSON.stringify(result);apply.hidden=false;check.hidden=true;
+  };
+  input.value=AX.answer||'';
+  input.oninput=()=>{AX.answer=input.value;reset()};
+  const error=e=>{reset();preview.textContent=e.message};
+  $('close').onclick=closeSheet;$('ai-back').onclick=drawAIX;
+  check.onclick=()=>{try{inspect()}catch(e){error(e)}};
+  apply.onclick=()=>{
+    let result;
+    try{result=readAIPlan(input.value,start);if(JSON.stringify(result)!==signature)throw new Error('Takvim değişti. Programı yeniden önizle.')}catch(e){error(e);return}
+    apply.disabled=true;
+    for(const a of result.actions){
+      if(a.move)moveTo(T[a.move],a.date);
+      else{const it=ITEM[a.ref];mkSrcTask(a.date,it.src.type,it.src,[it])}
+    }
+    AX.answer='';closeSheet();render();buzz(12);toast(result.actions.length+' görev takvime işlendi');
+  };
 }
 
 /* ---------- tekrar ---------- */
