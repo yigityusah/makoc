@@ -87,3 +87,34 @@ test('missing matching primary topic stays in the preview; cycles fail safely',(
  assert.match(r.b.find(x=>x.s.id==='b').why,/eşleşen/);
  assert.match(setup(list,{follow:{a:{from:'b',days:2},b:{from:'a',days:2}}}).run().err,/birbirini/);
 });
+test('warning mode keeps oversized days in the plan and reports dated totals; capped mode remains available',()=>{
+ const sources=[['v',[['Dik',100]]],['a',[['Dik',50]]]];
+ const {run,PP}=setup(sources,{wv:1,ws:1,days:new Set([5]),soft:true,bookOrder:'video'},{},{mock:{date:start,dk:400}});
+ let r=run();
+ assert.equal(r.cnt,2);assert.deepEqual(r.overflow,[{date:start,total:550,over:70}]);
+ PP.soft=false;r=run();assert.equal(r.cnt,0);assert.deepEqual(r.overflow,[]);
+});
+test('a mixed test with no matching video does not block the book in video order',()=>{
+ const {run,PP}=setup([['v',[['Dik',60],['Açı',60]]],['a',[['Açı',15],['Sarmal Testler',15],['Dik',12],['Dik',11]]]],
+  {wv:1,ws:1,days:new Set([5]),soft:true,bookOrder:'video'});
+ let r=run();assert.deepEqual(r.days[start].b.a.map(x=>x.k),['a#2','a#3','a#0']);
+ assert.deepEqual(r.b[0].unmatched.map(x=>x.name),['a#1']);assert.equal(r.b[0].waiting,0);
+ PP.bookOrder='book';r=run();assert.deepEqual(r.days[start].b.a.map(x=>x.k),['a#0']);assert.equal(r.b[0].waiting,3);
+});
+test('the actual Kenan Kara + Bilgi Sarmal + Orijinal catalog keeps tests scheduled in early February',()=>{
+ const all=JSON.parse(fs.readFileSync(path.join(__dirname,'../sources_all.json'),'utf8'));
+ const ids={v:'geo-v',a:'geo-bs-2027',b:'geo-or-2027'};
+ const list=Object.entries(ids).map(([id,key])=>[id,all.find(s=>s.id===key).items.map(row=>[row[0],id==='v'?row[3]/60:row[3]*1.4])]);
+ const done=Object.fromEntries(Array.from({length:10},(_,i)=>['done'+i,{date:'2026-12-10',done:true,dk:1,refs:['v#'+i]}]));
+ const {run,ctx,PP}=setup(list,{wv:16,ws:16,bookOrder:'book',soft:false},{},{...done,mock:{date:start,dk:165}});
+ const map=vm.runInNewContext(html.slice(html.indexOf('const MUF='),html.indexOf('const GORD='))+';MUF["TYT-AYT Geometri"]');
+ ctx.MK.g={};map.forEach(([name,aliases],i)=>[name,...(aliases||[])].forEach(n=>(ctx.MK.g[n]||=[]).push(i)));
+ const keys=['2027-02-06','2027-02-07','2027-02-13','2027-02-14'];
+ const count=(r,k)=>Object.values(r.days[k]?.b||{}).flat().length;
+ const old=run();
+ PP.bookOrder='video';PP.soft=true;const r=run();
+ assert(r.b.every(x=>x.n>100));assert(r.b.some(x=>x.unmatched.some(y=>y.topic==='Sarmal Testler')));
+ assert(keys.every(k=>count(r,k)>0),keys.map(k=>[k,count(r,k)]));
+ assert(keys.reduce((sum,k)=>sum+count(r,k),0)>keys.reduce((sum,k)=>sum+count(old,k),0));
+ assert(r.overflow.every(x=>x.total>480));
+});
