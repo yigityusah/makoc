@@ -1940,7 +1940,8 @@ function parPlan(){
       unmatched,next:next?.it.ad||'',why:waiting?(barrier&&reason(L,barrier,L.goal||last))||'Seçili günlerde süre yetmedi':''}
   };
   R.v=result(V);R.b=B.map(result);
-  R.fallback=Object.values(R.days).reduce((n,o)=>n+o.v.filter(it=>it.src.id===GEO_FALLBACK_ID).length,0);
+  const fallback=Object.values(R.days).flatMap(o=>o.v.filter(it=>it.src.id===GEO_FALLBACK_ID));
+  R.fallback=fallback.length;R.fallbackTopics=[...new Set(fallback.map(it=>it.konu))];
   Object.entries(R.days).forEach(([d,o])=>{
     R.cnt+=(o.v.length?1:0)+Object.keys(o.b).length;
     const total=o.m+(R.ex[d]||0);if(total>R.limit)R.overflow.push({date:d,total,over:total-R.limit});
@@ -2006,7 +2007,7 @@ function parOut(R){if(R.err)return '<p class="ppwarn">'+esc(R.err)+'</p>';
   if(unm.length)h+='<details class="ppdd"><summary>Konu eşleşmesi olmayan '+unm.reduce((n,b)=>n+b.unmatched.length,0)+' test</summary><div class="ppdays">'+
     unm.map(b=>'<div><b>'+esc(shortSrc(b.s))+'</b>'+b.unmatched.map(x=>'<span>'+esc(x.topic+' · '+x.name)+' <span class="m">('+esc(x.why)+')</span></span>').join('')+'</div>').join('')+
     '</div><p class="hint">Bu testler ayrı kaldı; diğer konular engellenmedi. Devam eden kamplarda henüz yayımlanmayan dersler ve eşleşmeyen karma testler burada görünebilir.</p></details>';
-  if(R.fallback)h+='<p class="hint" style="margin:0">Yeni kampın henüz başlamadığı konular için '+R.fallback+' tamamlayıcı ders kullanıldı.</p>';
+  if(R.fallback)h+='<p class="ppwarn">'+esc(R.fallbackTopics.join(', '))+': 2027 kampında bu konu henüz başlamadığı için 2026 kampından '+R.fallback+' ders ve bunların süreleri kullanıldı. Yeni dersler yayımlandığında sonraki planın süreleri farklı olabilir.</p>';
   if(R.skip)h+='<p class="hint" style="margin:0">Başka günlerde zaten planlı '+R.skip+' video/test plana katılmadı.</p>';
   if(R.old)h+='<p class="hint" style="margin:0">Önceki günlerde bitmeyen görevlerdeki '+R.old+' video/test de plana katılmadı; onları takvimdeki “Bugüne taşı” ile taşıyabilirsin.</p>';
   if(!ds.length)return h;
