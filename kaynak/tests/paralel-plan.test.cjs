@@ -160,3 +160,15 @@ test('the completed playlist archive contains only the 16 missing solids lessons
  assert.equal(old.items.length,16);
  assert(old.items.every(r=>r[0]==='Katı Cisimler'&&r[3]>0&&!main.items.some(x=>x[4]===r[4])));
 });
+test('new-plan scope adds five hours even with a full existing day while total-day scope preserves old behavior',()=>{
+ const list=[['v',Array.from({length:5},()=>['Dik',75])],['a',[['Dik',30]]]];
+ const {run,PP}=setup(list,{start:sun,days:new Set([6]),mode:'hours',hourScope:'added',hourMin:300,hourGoal:300,hourMax:300,soft:false,bookOrder:'video'},
+  {},{already:{date:sun,dk:285}});
+ let r=run();
+ assert.equal(r.hours.scope,'added');assert.equal(r.days[sun].m,300);
+ assert.deepEqual(r.overflow[0],{date:sun,total:585,over:105});
+ PP.hourScope='total';Object.assign(PP,{hourMin:360,hourGoal:360,hourMax:360});r=run();
+ assert.equal(r.hours.scope,'total');assert.equal(r.days[sun].m,75);assert.equal(r.overflow.length,0);
+ PP.hourScope='added';r=run();
+ assert(r.days[sun].m<=360);assert(r.days[sun].m>75);
+});

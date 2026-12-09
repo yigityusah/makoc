@@ -1738,7 +1738,7 @@ function openPar(g,pre){
   const v=pre&&pre.v||(V[0].nd<V[0].n?V[0].s.id:'');
   const sb=pre&&pre.sb?[pre.sb]:(B[0].nd<B[0].n?[B[0].s.id]:[]);
   const off=S.off>=0&&S.off<=6?+S.off:6,wk=id=>+((S.bookWeeks||{})[id])||0,wv=wk(v)||6;
-  PP={g,V,B,v,sb:new Set(sb),wv,ws:wk(sb[0])||wv+2,days:new Set([0,1,2,3,4,5,6].filter(i=>i!==off)),start:today,lag:0,mv:false,mb:false,byDay:{},follow:{},bookOrder:"video",soft:true,mode:"weeks",hourMin:240,hourGoal:360,hourMax:390};
+  PP={g,V,B,v,sb:new Set(sb),wv,ws:wk(sb[0])||wv+2,days:new Set([0,1,2,3,4,5,6].filter(i=>i!==off)),start:today,lag:0,mv:false,mb:false,byDay:{},follow:{},bookOrder:"video",soft:true,mode:"weeks",hourScope:"added",hourMin:240,hourGoal:360,hourMax:390};
   drawPar();
 }
 /* Paralel planda takvim yükü, tamamlananlar ve henüz üretilmemiş rutinler dahil. */
@@ -1783,12 +1783,12 @@ function parPlan(){
   if(!books.length){R.err='En az bir soru bankası seç';return R}
   const sources=[vs,...books];
   if(sources.some(s=>!parDays(P,s.id).size)){R.err='Her seçili kaynak için en az bir çalışma günü seç';return R}
-  const hourly=P.mode==='hours',limitWeeks=104;
+  const hourly=P.mode==='hours',addedOnly=hourly&&P.hourScope==='added',limitWeeks=104;
   const min=P.hourMin??240,normal=P.hourGoal??360,max=P.hourMax??390;
   if(hourly&&(![min,normal,max].every(Number.isInteger)||min<15||min>normal||normal>max||max>960)){
     R.err='Saat sırası: alt hedef ≤ normal üst hedef ≤ esnek üst sınır (15 dk–16 sa).';return R
   }
-  if(hourly)R.hours={min,normal,max,limitWeeks};
+  if(hourly)R.hours={min,normal,max,limitWeeks,scope:addedOnly?'added':'total'};
   const stale=staleRefs(),last=addD(P.start,(hourly?limitWeeks:Math.max(P.wv,P.ws))*7-1);
   let dayLimit=R.limit;
   R.ex=parExisting(P,last);
@@ -1887,7 +1887,7 @@ function parPlan(){
       if(row.plan){L.i++;continue}
       if(!hourly&&!first&&k<L.D.length-1&&L.min+row.min/2>L.budget*(k+1)/L.D.length)return false;
       const o=R.days[d],prev=o?.raw[L.s.id]||0,next=prev+row.min,delta=Math.round(next)-Math.round(prev);
-      if((hourly||!P.soft)&&(R.ex[d]||0)+(o?.m||0)+delta>dayLimit)return false;
+      if((hourly||!P.soft)&&(addedOnly?0:(R.ex[d]||0))+(o?.m||0)+delta>dayLimit)return false;
       const dest=day(d);dest.raw[L.s.id]=next;dest.m+=delta;
       (L.video?dest.v:(dest.b[L.s.id]||(dest.b[L.s.id]=[]))).push(row.it);
       L.i++;L.count++;L.min+=row.min;L.end=d;
@@ -1898,10 +1898,10 @@ function parPlan(){
   }
   const allLanes=[V,...B],pending=L=>L.n-L.count-(L.unmatched?.length||0);
   if(hourly){
-    const hard=P.soft?max:Math.min(max,R.limit);
+    const hard=addedOnly||P.soft?max:Math.min(max,R.limit);
     for(let d=P.start;d<=last&&allLanes.some(pending);d=addD(d,1)){
       if(!allLanes.some(L=>pending(L)&&L.slots.has(d)))continue;
-      const todayLoad=()=>(R.ex[d]||0)+(R.days[d]?.m||0);
+      const todayLoad=()=>(addedOnly?0:(R.ex[d]||0))+(R.days[d]?.m||0);
       dayLimit=Math.min(normal,hard);
       /* Bir turda her kitaptan bir test ve bir video: yeni video hazır testleri süpürmez. */
       for(let moved=true;moved;){
@@ -1952,7 +1952,7 @@ function parPlan(){
     const full=results.every(b=>!b.waiting&&!b.unmatched.length);
     const low=[],extra=[];
     Object.entries(R.days).sort(([a],[b])=>a.localeCompare(b)).forEach(([d,o])=>{
-      const total=o.m+(R.ex[d]||0);
+      const total=o.m+(addedOnly?0:(R.ex[d]||0));
       if(total<min)low.push({date:d,total});if(total>normal)extra.push({date:d,total});
     });
     const weeks=end=>end?Math.max(1,Math.floor((Date.parse(end+'T00:00:00Z')-Date.parse(P.start+'T00:00:00Z'))/604800000)+1):0;
@@ -1986,7 +1986,7 @@ function parOut(R){if(R.err)return '<p class="ppwarn">'+esc(R.err)+'</p>';
   if(R.hours){
     const x=R.hours;
     h+='<div class="box"><h3>Saatten bitiş hesabı</h3><b>'+(x.date?(x.full?'Tahmini bitiş: ':'Planlanabilen bölümün son günü: ')+when(x.date,x.weeks):(x.full?'Kalan görev yok':'Bitiş hesaplanamadı'))+'</b>'+
-      '<p class="hint">Takvimdekiler dahil normal üst hedef '+esc(fmt(x.normal))+' · esnek üst sınır '+esc(fmt(x.max))+
+      '<p class="hint">'+(x.scope==='added'?'Yalnızca bu plan için':'Takvimdekiler dahil')+' normal üst hedef '+esc(fmt(x.normal))+' · esnek üst sınır '+esc(fmt(x.max))+
       (x.full?'':' · Yerleşmeyen işler bu tarihe dahil değil.')+'</p></div>';
   }
   h+='<div class="ppsum">';
@@ -2023,6 +2023,9 @@ function parOut(R){if(R.err)return '<p class="ppwarn">'+esc(R.err)+'</p>';
       Object.entries(o.b).map(([id,a])=>'<span>'+esc(sname(id))+': '+a.length+' test · '+esc(itRange(a))+' <span class="m">('+esc(konuRange(a))+')</span></span>').join('')+'</div>'}).join('')+'</div></details>';
   return h}
 const parAddLabel=R=>R.cnt?(R.overflow.length?'Uyarılara rağmen ekle':'Takvime ekle')+' · '+R.cnt+' görev':'Takvime ekle';
+const parScopeHint=P=>P.hourScope==='added'
+  ?'Mevcut görevlerin süresi bu plandan düşülmez; günlük toplam aşılırsa uyarı gösterilir.'
+  :'Mevcut ve tamamlanan görevler bu süreye dahil edilir; yalnızca kalan boşluğa yeni görev konur.';
 function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollTop:0;
   const row=(o,on,attr)=>'<button type="button" class="ppk" '+attr+'="'+esc(o.s.id)+'" aria-pressed="'+on+'"><span class="ppc">'+(on?CHECK:'')+'</span><span class="ppn"><b>'+esc(o.s.name)+'</b><small>'+esc(srcLine(o).replace(/<[^>]+>/g,''))+(o.nd<o.n?' · kalan ≈ '+esc(fmt(o.rem)):' · bitti')+'</small></span></button>';
   const list=(L,isOn,attr,more,key)=>{const sh=more?L:L.filter((o,i)=>i<3||isOn(o));
@@ -2044,14 +2047,15 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
     '<div class="f"><label>Soru bankası (birden fazla seçebilirsin)</label><div class="ppl" id="ppb">'+list(P.B,o=>P.sb.has(o.s.id),'data-pb',P.mb,'b')+'</div></div>'+
     '<div class="f"><label for="ppmode">Planı nasıl hesaplayalım?</label><select id="ppmode"><option value="weeks"'+(P.mode==='weeks'?' selected':'')+'>Haftadan günlük çalışma yükü</option><option value="hours"'+(P.mode==='hours'?' selected':'')+'>Günlük saatten bitiş tarihi</option></select></div>'+
     (P.mode==='hours'?'<div class="g3">'+
-      [['pphmin','Alt hedef (sa)',P.hourMin],['pphgoal','Normal üst hedef (sa)',P.hourGoal],['pphmax','Esnek üst sınır (sa)',P.hourMax]].map(([id,label,v])=>'<div class="f"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" inputmode="decimal" min="0.25" max="16" step="0.25" value="'+(v/60)+'"></div>').join('')+'</div><p class="hint">Sabit süre için üç alana da aynı saati yaz. Örneğin 4 / 6 / 6,5: normalde 4–6 saat; bütün görevi sığdırmak gerekirse en fazla 6,5 saat. Takvimdeki görevler de bu süreye dahil.</p>':
+      [['pphmin','Alt hedef (sa)',P.hourMin],['pphgoal','Normal üst hedef (sa)',P.hourGoal],['pphmax','Esnek üst sınır (sa)',P.hourMax]].map(([id,label,v])=>'<div class="f"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" inputmode="decimal" min="0.25" max="16" step="0.25" value="'+(v/60)+'"></div>').join('')+'</div><p class="hint">Sabit süre için üç alana da aynı saati yaz. Örneğin 4 / 6 / 6,5: normalde 4–6 saat; bütün görevi sığdırmak gerekirse en fazla 6,5 saat.</p>':
       '<div class="g2"><div class="f"><label for="ppwv">Video kaç haftada?</label><input id="ppwv" type="number" inputmode="numeric" min="1" max="104" value="'+P.wv+'"></div>'+
     '<div class="f"><label for="ppws">Soru bankası kaç haftada?</label><input id="ppws" type="number" inputmode="numeric" min="1" max="104" value="'+P.ws+'"></div></div>')+
+    (P.mode==='hours'?'<div class="f"><label for="pphscope">Bu süre neyi kapsıyor?</label><select id="pphscope"><option value="added"'+(P.hourScope==='added'?' selected':'')+'>Yalnızca bu planın yeni görevleri</option><option value="total"'+(P.hourScope==='total'?' selected':'')+'>Günün toplamı · mevcut görevler dahil</option></select><p class="hint" id="ppscopehint">'+parScopeHint(P)+'</p></div>':'')+
     '<div class="f"><label>Çalışma günleri</label><div class="dchips" id="ppd">'+DN.map((n,i)=>'<button type="button" data-d="'+i+'" aria-pressed="'+P.days.has(i)+'">'+n+'</button>').join('')+'</div></div>'+
     '<details id="ppsource"'+(P.sourceOpen?' open':'')+'><summary>Kaynaklara ayrı çalışma günleri ver</summary><p class="hint">Örneğin video ve ilk kitap cumartesi, ikinci kitap pazar. Ayrı gün seçmeyen kaynaklar ortak günleri kullanır.</p>'+schedule+'</details>'+
     (undo?'<div class="ppold"><span>Son planın '+undo+' başlanmamış görevi var.</span><button type="button" class="btn sm" id="ppundo">Son eklenen planı geri al</button></div>':'')+
     '<div class="f"><label for="pporder">Testlerin sırası</label><select id="pporder"><option value="video"'+(P.bookOrder==='video'?' selected':'')+'>Video konularını izle (önerilen)</option><option value="book"'+(P.bookOrder==='book'?' selected':'')+'>Kitabın sırasını aynen koru</option></select><p class="hint">Video sırası, her konunun kendi test sırasını korur. Eşleşmeyen testleri ayrı gösterir.</p></div>'+
-    '<div class="f"><label for="ppcap">Günlük hedef aşılırsa</label><select id="ppcap"><option value="warn"'+(P.soft?' selected':'')+'>Günleri göster, yine de eklenebilsin</option><option value="cap"'+(!P.soft?' selected':'')+'>Sığmayanı sonraki uygun güne bırak</option></select></div>'+
+    (!(P.mode==='hours'&&P.hourScope==='added')?'<div class="f"><label for="ppcap">Günlük hedef aşılırsa</label><select id="ppcap"><option value="warn"'+(P.soft?' selected':'')+'>Günleri göster, yine de eklenebilsin</option><option value="cap"'+(!P.soft?' selected':'')+'>Sığmayanı sonraki uygun güne bırak</option></select></div>':'')+
     (selected.length>1?'<details id="pprepeat"'+(P.repeatOpen?' open':'')+'><summary>Tekrar için geriden gelen kaynak</summary><p class="hint">Bir kitabı başka bir kitaba bağla. Tekrar, aynı konudaki önceki kitap testlerinin son planlanan (veya tamamlanan) gününden sonra başlar. Bekleme takvim günüdür; test ilk uygun çalışma gününe yerleşir.</p>'+repeats+'</details>':'')+
     '<div class="f"><label for="ppst">Başlangıç</label><input id="ppst" type="date" min="'+today+'" value="'+P.start+'"></div>'+
     '<div class="f"><label>Testler ne zaman gelsin?</label><div class="seg" id="ppl"><button type="button" data-l="0" aria-pressed="'+!P.lag+'">Videoyla aynı gün</button><button type="button" data-l="1" aria-pressed="'+!!P.lag+'">Videodan sonraki gün</button></div></div>'+
@@ -2086,11 +2090,12 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
   P2.querySelectorAll('#ppl [data-l]').forEach(b=>b.onclick=()=>{P.lag=+b.dataset.l;drawPar()});
   function refreshParPreview(){const R2=parPlan();$('ppout').innerHTML=parOut(R2);const g=$('ppgo');g.disabled=!R2.cnt;g.textContent=parAddLabel(R2)}
   $('ppmode').onchange=e=>{P.mode=e.target.value;drawPar()};
+  if($('pphscope'))$('pphscope').onchange=e=>{P.hourScope=e.target.value;$('ppscopehint').textContent=parScopeHint(P);refreshParPreview()};
   for(const [id,k] of [['pphmin','hourMin'],['pphgoal','hourGoal'],['pphmax','hourMax']]){
     const el=$(id);if(el)el.oninput=()=>{const x=el.valueAsNumber;P[k]=Number.isFinite(x)?Math.round(x*60):NaN;refreshParPreview()}
   }
   $('pporder').onchange=e=>{P.bookOrder=e.target.value;refreshParPreview()};
-  $('ppcap').onchange=e=>{P.soft=e.target.value==='warn';refreshParPreview()};
+  if($('ppcap'))$('ppcap').onchange=e=>{P.soft=e.target.value==='warn';refreshParPreview()};
   const num=(id,k)=>{const i=$(id);if(!i)return;i.oninput=()=>{const n=parseInt(i.value,10);if(n>=1&&n<=104){P[k]=n;refreshParPreview()}}};
   num('ppwv','wv');num('ppws','ws');
   $('ppst').onchange=e=>{const v=e.target.value;P.start=/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>=today?v:today;drawPar()};
