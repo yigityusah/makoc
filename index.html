@@ -1042,6 +1042,7 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
 .ppold{display:flex;flex-direction:column;gap:8px;font-size:.8rem;background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.ppold .btn{align-self:flex-start}
 .ppgo{align-self:flex-start}
 .bdet .box .btn.sm{align-self:flex-start}
+.bdet .box .bplans{display:flex;flex-wrap:wrap;gap:8px}
 /* yapay zekâya aktar */
 .axg{display:flex;flex-wrap:wrap;gap:6px}.axg button{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);color:var(--muted);border-radius:999px;padding:6px 10px;font:inherit;font-size:.8rem;font-weight:600}
 .axg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
@@ -1717,7 +1718,8 @@ function bookPace(o) {
     '<p class="hint">Son 28 günde görevlerle biten '+count+' '+o.unit+' üzerinden hesaplanır.</p>'+
     '<label>Kaç haftada bitirmek istiyorsun? <input id="pace-weeks" class="pace-input" type="number" min="1" max="520" step="1" value="'+weeks+'"></label>'+
     '<output id="pace-goal" for="pace-weeks" data-left="'+left+'" data-unit="'+o.unit+'" data-rem="'+Math.round(o.rem||0)+'">'+esc(paceTxt(left,o.unit,o.rem,weeks))+'</output>'+
-    (canPar ? '<button class="btn sm" id="bpar">'+(o.isV ? 'Soru bankasıyla' : 'Videoyla')+' paralel plan yap</button>' : '')+'</div>';
+    '<div class="bplans">'+(canPar ? '<button class="btn sm" id="bpar">'+(o.isV ? 'Soru bankasıyla' : 'Videoyla')+' paralel plan yap</button>' : '')+
+    '<button class="btn sm" id="bsolo">Günlük plan yap</button></div></div>';
 }
 
 /* ---------- video + soru bankası paralel plan: kaynak sırası, konu önkoşulu ve günlük sınır ---------- */
@@ -2120,6 +2122,116 @@ function mkSrcTask(d,cat,s,its,pid,videoSpeed){const ks=uniq(its.map(it=>it.konu
   if(cat==='den'){t.title=its[0].ad;t.dk=itemMinS(its[0]);delete t.est}
   put(t);return t}
 
+/* ---------- tek kaynak günlük plan: günde X saat / test / soru → bitiş günü (paralel planın videosuz hâli) ---------- */
+let SP=null;
+const SOLO_MODES={video:[['hours','Saat'],['count','Video']],den:[['count','Deneme'],['hours','Saat']],sb:[['hours','Saat'],['count','Test'],['q','Soru']]};
+const soloModes=s=>SOLO_MODES[s.type]||SOLO_MODES.sb;
+const SOLO_DEF={hours:120,count:2,q:40};
+/* gün başına sınırlar: saat dakikadır */
+const SOLO_LIM={hours:[15,960],count:[1,200],q:[1,2000]};
+function soloAmtOk(mode,v){const [a,b]=SOLO_LIM[mode];return Number.isFinite(v)&&v>=a&&v<=b&&(mode==='hours'||Number.isInteger(v))}
+function openSolo(id){
+  const s=SRC.find(x=>x.id===id);if(!s)return;
+  const saved=(S.solo||{})[id]||{},modes=soloModes(s).map(x=>x[0]),off=S.off>=0&&S.off<=6?+S.off:6;
+  const amt={...SOLO_DEF};Object.entries(saved.amt||{}).forEach(([k,v])=>{if(k in SOLO_LIM&&soloAmtOk(k,+v))amt[k]=+v});
+  const days=Array.isArray(saved.days)?saved.days.filter(i=>Number.isInteger(i)&&i>=0&&i<=6):[];
+  SP={s,mode:modes.includes(saved.mode)?saved.mode:modes[0],amt,days:new Set(days.length?days:[0,1,2,3,4,5,6].filter(i=>i!==off)),start:today,speed:saved.speed||S.speed};
+  drawSolo()
+}
+function soloPlan(){
+  const P=SP,s=P.s,V=s.type==='video',Dn=s.type==='den',st=itemStatus(),stale=staleRefs();
+  const R={days:{},n:0,min:0,q:0,skip:0,old:0,left:0,end:'',weeks:0,cnt:0,ex:{},overflow:[],limit:Math.round((+S.target||8)*60),speed:V?parVideoSpeed(P.speed):0};
+  if(!P.days.size){R.err='En az bir çalışma günü seç';return R}
+  const amt=+P.amt[P.mode];
+  if(!soloAmtOk(P.mode,amt)){const [a,b]=SOLO_LIM[P.mode];R.err=P.mode==='hours'?'Günlük süre 15 dk ile 16 saat arasında olmalı':'Günlük sayı '+a+' ile '+b+' arasında tam sayı olmalı';return R}
+  const all=V?parVideoItems(s):s.items.map((_,i)=>ITEM[s.id+'#'+i]).filter(Boolean);
+  const items=all.filter(it=>{const x=st[it.k];if(x?.done)return false;if(x?.plan){R.skip++;return false}if(stale.has(it.k)){R.old++;return false}return true});
+  const mins=it=>Math.max(0,V?itemMin(it,R.speed):Dn?itemMinS(it):itemMin(it));
+  const size=it=>P.mode==='count'?1:P.mode==='q'?Math.max(0,+it.soru||0):mins(it);
+  const last=addD(P.start,104*7-1);let i=0;
+  for(let d=P.start;d<=last&&i<items.length;d=addD(d,1)){
+    if(!P.days.has(wdN(d)))continue;
+    const a=[];let used=0;
+    /* Görev bölünmez: sıradaki öğe hedefi yarısından fazla aşacaksa ertesi çalışma gününe kalır (günün ilk öğesi hariç). */
+    while(i<items.length){const it=items[i],z=size(it);
+      if(a.length&&(P.mode==='count'?used+z>amt:used+z/2>amt))break;
+      a.push(it);used+=z;i++;
+      if(P.mode==='count'&&used>=amt)break}
+    const m=a.reduce((x,it)=>x+mins(it),0),q=a.reduce((x,it)=>x+(+it.soru||0),0);
+    R.days[d]={its:a,m,q};R.n+=a.length;R.min+=m;R.q+=q;R.end=d;R.cnt+=Dn?a.length:1;
+  }
+  R.left=items.length-i;
+  if(R.end){
+    R.weeks=Math.floor((Date.parse(R.end+'T00:00:00Z')-Date.parse(P.start+'T00:00:00Z'))/604800000)+1;
+    R.ex=parExisting(P,R.end);
+    Object.entries(R.days).forEach(([d,o])=>{const total=o.m+(R.ex[d]||0);if(total>R.limit)R.overflow.push({date:d,total,over:total-R.limit})});
+    R.overflow.sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  return R
+}
+function soloOut(R){if(R.err)return '<p class="ppwarn">'+esc(R.err)+'</p>';
+  const P=SP,s=P.s,V=s.type==='video',Dn=s.type==='den',U=V?'video':Dn?'deneme':'test',ds=Object.keys(R.days).sort();
+  let h='';
+  if(!ds.length)h+='<p class="ppwarn">Bu kaynakta plana girecek '+U+' kalmadı.</p>';
+  else{
+    const long=d=>esc(parse(d).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long'}));
+    h+='<div class="box"><h3>'+(R.left?'Planlanabilen bölümün son günü':'Bitiş')+'</h3><b>'+long(R.end)+' · '+R.weeks+'. hafta</b>'+
+      '<p class="hint">'+ds.length+' çalışma günü · '+R.n+' '+U+(!V&&!Dn&&R.q?' · '+ntr(R.q)+' soru':'')+' · toplam ≈ '+esc(fmt(R.min))+' · günde ortalama ≈ '+esc(fmt(R.min/ds.length))+'</p></div>';
+  }
+  if(R.left)h+='<p class="ppwarn">'+R.left+' '+U+' iki yıl içine sığmadı. Günlük miktarı artır ya da daha fazla gün seç.</p>';
+  if(R.overflow.length)h+='<details class="ppdd"><summary>Takvimdekilerle günlük hedefini ('+esc(fmt(R.limit))+') aşan '+R.overflow.length+' gün</summary><div class="ppdays">'+
+    R.overflow.map(x=>'<div><b>'+esc(nice(x.date))+'</b><span>Toplam '+esc(fmt(x.total))+' · hedefin '+esc(fmt(x.over))+' üstünde</span></div>').join('')+
+    '</div><p class="hint">Bu günlerde başka görevlerin ve rutinlerin de var. İstersen yine ekleyebilir ya da miktarı/günleri değiştirebilirsin.</p></details>';
+  if(R.skip)h+='<p class="hint" style="margin:0">Başka günlerde zaten planlı '+R.skip+' '+U+' plana katılmadı.</p>';
+  if(R.old)h+='<p class="hint" style="margin:0">Önceki günlerde bitmeyen görevlerdeki '+R.old+' '+U+' de plana katılmadı; onları takvimdeki “Bugüne taşı” ile taşıyabilirsin.</p>';
+  if(!ds.length)return h;
+  const W={};ds.forEach(d=>{const w=monday(d),o=W[w]||(W[w]={d,its:[],q:0,m:0,n:0});o.its.push(...R.days[d].its);o.q+=R.days[d].q;o.m+=R.days[d].m;o.n++});
+  const qcol=!V&&!Dn;
+  h+='<div class="ntbl"><table><thead><tr><th>Hafta</th><th>'+(V?'Video':Dn?'Deneme':'Test')+'</th>'+(qcol?'<th>Soru</th>':'')+'<th>Günde</th></tr></thead><tbody>'+Object.values(W).map(o=>{const a=parse(o.d);
+    return '<tr><td>'+a.getDate()+' '+MN[a.getMonth()].slice(0,3)+'</td><td>'+o.its.length+' <span class="m">· '+esc(konuRange(o.its))+'</span></td>'+(qcol?'<td class="num">'+(o.q?ntr(o.q):'–')+'</td>':'')+'<td class="num">'+esc(fmt(o.m/o.n))+'</td></tr>'}).join('')+'</tbody></table></div>';
+  h+='<details class="ppdd"><summary>Gün gün dağılım ('+ds.length+' gün)</summary><div class="ppdays">'+ds.map(d=>{const o=R.days[d],e=R.ex[d]||0;
+    return '<div><b>'+esc(nice(d))+' <span class="m num">· '+esc(fmt(o.m))+(e?' + planlı '+esc(fmt(e)):'')+'</span>'+(o.m+e>R.limit?' <span class="ov">hedef üstü</span>':'')+'</b>'+
+      '<span>'+o.its.length+' '+U+(qcol&&o.q?' · '+o.q+' soru':'')+' · '+esc(itRange(o.its))+' <span class="m">('+esc(konuRange(o.its))+')</span></span></div>'}).join('')+'</div></details>';
+  return h}
+const soloAddLabel=R=>R.cnt?(R.overflow.length?'Uyarılara rağmen ekle':'Takvime ekle')+' · '+R.cnt+' görev':'Takvime ekle';
+function drawSolo(){const P=SP,s=P.s,V=s.type==='video',R=soloPlan(),pb=$('pb'),y=pb&&$('spout')?pb.scrollTop:0;
+  const unitWord={hours:'saat',count:V?'video':s.type==='den'?'deneme':'test',q:'soru'}[P.mode];
+  const raw=P.amt[P.mode],val=Number.isFinite(raw)?(P.mode==='hours'?raw/60:raw):'';
+  const input=P.mode==='hours'?'type="number" inputmode="decimal" min="0.25" max="16" step="0.25"':P.mode==='count'?'type="number" inputmode="numeric" min="1" max="200" step="1"':'type="number" inputmode="numeric" min="1" max="2000" step="5"';
+  const old=Object.values(T).filter(t=>t.pp&&parUntouched(t)&&t.date>=today&&(t.refs||[]).some(r=>{const sid=r.slice(0,r.lastIndexOf('#'));return sid===s.id||(s.id==='geo-v'&&sid===GEO_FALLBACK_ID)}));
+  openSheet('<div class="ph"><h2>Günlük plan · '+esc(shortSrc(s))+'</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="pb">'+
+    '<p class="hint" style="margin:0">Günde ne kadar çalışacağını yaz: kalan '+(V?'videolar':s.type==='den'?'denemeler':'testler')+' sırayla seçtiğin günlere dağıtılır ve ne zaman biteceği hesaplanır. Görevler bölünmez.</p>'+
+    '<div class="f"><label>Günlük miktarı neyle belirleyelim?</label><div class="seg" id="spm">'+soloModes(s).map(([m,l])=>'<button type="button" data-m="'+m+'" aria-pressed="'+(P.mode===m)+'">'+l+'</button>').join('')+'</div></div>'+
+    '<div class="f"><label for="spa">Günde kaç '+unitWord+'?</label><input id="spa" '+input+' value="'+esc(String(val))+'">'+
+      (P.mode==='hours'?'<p class="hint">Örneğin 1,5 = 1 saat 30 dk. Bir '+(V?'video':s.type==='den'?'deneme':'test')+' günü yarısından fazla aşacaksa ertesi çalışma gününe kalır.</p>':P.mode==='q'?'<p class="hint">Testler bölünmez; gün, hedefe en yakın soru sayısıyla kapanır.</p>':'')+'</div>'+
+    (V?'<div class="f"><label for="spsp">Video hızı</label><select id="spsp">'+SPEEDS.map(v=>'<option value="'+v+'"'+(v===parVideoSpeed(P.speed)?' selected':'')+'>'+String(v).replace('.',',')+'×</option>').join('')+'</select></div>':'')+
+    '<div class="f"><label>Çalışma günleri</label><div class="dchips" id="spd">'+DN.map((n,i)=>'<button type="button" data-d="'+i+'" aria-pressed="'+P.days.has(i)+'">'+n+'</button>').join('')+'</div></div>'+
+    '<div class="f"><label for="spst">Başlangıç</label><input id="spst" type="date" min="'+today+'" value="'+P.start+'"></div>'+
+    (old.length?'<div class="ppold"><span>Bu kaynaktan önceki planlardan kalan '+old.length+' başlanmamış görev var; onlardaki '+(V?'videolar':'testler')+' yeni plana girmez.</span><button type="button" class="btn sm" id="spdel">Önceki planı kaldır</button></div>':'')+
+    '<div id="spout">'+soloOut(R)+'</div></div>'+
+    '<div class="pf"><button class="btn primary" id="spgo"'+(R.cnt?'':' disabled')+'>'+soloAddLabel(R)+'</button></div>');
+  if(y&&$('pb'))$('pb').scrollTop=y;
+  $('close').onclick=()=>{SP=null;closeSheet()};
+  const refresh=()=>{const R2=soloPlan();$('spout').innerHTML=soloOut(R2);const g=$('spgo');g.disabled=!R2.cnt;g.textContent=soloAddLabel(R2)};
+  $('panel').querySelectorAll('#spm [data-m]').forEach(b=>b.onclick=()=>{P.mode=b.dataset.m;drawSolo()});
+  $('spa').oninput=()=>{const x=$('spa').valueAsNumber;P.amt[P.mode]=P.mode==='hours'?(Number.isFinite(x)?Math.round(x*60):NaN):x;refresh()};
+  if($('spsp'))$('spsp').onchange=e=>{P.speed=+e.target.value;refresh()};
+  $('panel').querySelectorAll('#spd [data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;if(P.days.has(i))P.days.delete(i);else P.days.add(i);b.setAttribute('aria-pressed',P.days.has(i));refresh()});
+  $('spst').onchange=e=>{const v=e.target.value;P.start=/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>=today?v:today;refresh()};
+  if($('spdel'))$('spdel').onclick=()=>{const gone=old.map(t=>del(t.id));drawSolo();toast(gone.length+' görev kaldırıldı',()=>{gone.forEach(t=>t&&put(t));if(SP===P)drawSolo();else render()})};
+  $('spgo').onclick=()=>{const R2=soloPlan();if(!R2.cnt)return;const pid='pp'+Date.now().toString(36),made=[];
+    Object.keys(R2.days).sort().forEach(d=>{const a=R2.days[d].its;
+      if(s.type==='den')a.forEach(it=>made.push(mkSrcTask(d,'den',s,[it],pid)));
+      else made.push(mkSrcTask(d,s.type,s,a,pid,R2.speed))});
+    const BW={...(S.bookWeeks||{})},prev={[s.id]:BW[s.id]??null},goals={};
+    if(!R2.left){goals[s.id]=BW[s.id]=Math.min(520,R2.weeks);S.bookWeeks=BW}
+    S.ppLast={id:pid,prev,goals};
+    const keep={mode:P.mode,amt:Object.fromEntries(Object.entries(P.amt).filter(([k,v])=>soloAmtOk(k,v))),days:[...P.days].sort()};if(V)keep.speed=R2.speed;
+    S.solo={...(S.solo||{}),[s.id]:keep};
+    saveSettings();SP=null;closeSheet();render();buzz(12);
+    toast(made.length+' görev takvime eklendi · bitiş '+trDate(R2.end),()=>{if(S.ppLast?.id===pid)parUndo()})};
+}
+
 function examCoverage(g) {
   const topics = new Map(MUF[g].map(([k]) => [k,{questions:0, correct:0, extraMisses:0}]));
   let detailed = 0, partial = 0;
@@ -2315,6 +2427,7 @@ function renderSrcDet(s,st,dd){const RM=resMap(),o=srcStat(s,st,dd,RM),g=s.exam+
   if(weeks)weeks.onchange=()=>{const n=weeks.valueAsNumber;if(Number.isInteger(n)&&n>=1&&n<=520){S.bookWeeks={...S.bookWeeks,[s.id]:n};saveSettings()}};
   $('bback').onclick=()=>{PV.src=null;_bMark=null;render();scrollTo({top:0})};
   if($('bpar'))$('bpar').onclick=()=>openPar(g,isV?{v:s.id}:{sb:s.id});
+  if($('bsolo'))$('bsolo').onclick=()=>openSolo(s.id);
   $('bkit').onclick=()=>{const b=$('bkit'),on=b.getAttribute('aria-pressed')!=='true';kitSet(s.id,on);b.setAttribute('aria-pressed',on);b.querySelector('span').textContent=on?'Kitaplığımda':'Kitaplığıma ekle';toast(on?'Kitaplığına eklendi':'Kitaplığından çıkarıldı')};
   if($('bfix'))$('bfix').onclick=()=>openFix(s);
   const keep=f=>{const y=scrollY;f();renderProg();scrollTo({top:y})};
