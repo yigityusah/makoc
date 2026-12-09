@@ -1687,10 +1687,7 @@ function bookPace(o) {
     (canPar ? '<button class="btn sm" id="bpar">'+(o.isV ? 'Soru bankasıyla' : 'Videoyla')+' paralel plan yap</button>' : '')+'</div>';
 }
 
-/* ---------- video + soru bankası paralel plan ----------
-   Video listesi seçilen haftalara eşit günlük süreyle dağıtılır. Soru bankası testleri kitap sırasıyla gelir ama
-   bir test, konusunun videoları (aynı gün ya da bir gün önce) izlenmeden plana girmez; kilitli konular atlanıp
-   sonra gelir. Konusu müfredatla eşleşmeyen testler videonun ilerleme oranına göre açılır. */
+/* ---------- video + soru bankası paralel plan: kaynak sırası, konu önkoşulu ve günlük sınır ---------- */
 let PP=null;
 /* Geçmiş görevlerde kalan öğeleri ikinci kez planlama. */
 function staleRefs(){const st=new Set();Object.values(T).forEach(t=>{if(t.done||t.date>=today)return;const sn=new Set(t.seen||[]);(t.refs||[]).forEach(r=>{if(!sn.has(r))st.add(r)})});return st}
@@ -1708,60 +1705,137 @@ function openPar(g,pre){
   const v=pre&&pre.v||(V[0].nd<V[0].n?V[0].s.id:'');
   const sb=pre&&pre.sb?[pre.sb]:(B[0].nd<B[0].n?[B[0].s.id]:[]);
   const off=S.off>=0&&S.off<=6?+S.off:6,wk=id=>+((S.bookWeeks||{})[id])||0,wv=wk(v)||6;
-  PP={g,V,B,v,sb:new Set(sb),wv,ws:wk(sb[0])||wv+2,days:new Set([0,1,2,3,4,5,6].filter(i=>i!==off)),start:today,lag:0,mv:false,mb:false};
+  PP={g,V,B,v,sb:new Set(sb),wv,ws:wk(sb[0])||wv+2,days:new Set([0,1,2,3,4,5,6].filter(i=>i!==off)),start:today,lag:0,mv:false,mb:false,byDay:{}};
   drawPar();
 }
-function parPlan(){const P=PP,st=itemStatus(),map=MK[P.g]||{},R={days:{},v:null,b:[],skip:0,old:0,cnt:0};
-  const stale=staleRefs();
-  if(!P.v){R.err='Bir video listesi seç';return R}
-  if(!P.sb.size){R.err='En az bir soru bankası seç';return R}
-  if(!P.days.size){R.err='En az bir çalışma günü seç';return R}
-  const daysFor=w=>{const a=[];for(let d=P.start,e=addD(P.start,w*7-1);d<=e;d=addD(d,1))if(P.days.has(wdN(d)))a.push(d);return a};
-  const after=(d,n)=>{const a=[];for(let i=0;a.length<n&&i<3000;i++){d=addD(d,1);if(P.days.has(wdN(d)))a.push(d)}return a};
-  const its=s=>s.items.map((r,i)=>ITEM[s.id+'#'+i]).filter(Boolean);
-  const free=it=>{const x=st[it.k];if(x&&x.done)return false;if(x&&x.plan){R.skip++;return false}if(stale.has(it.k)){R.old++;return false}return true};
-  const day=d=>R.days[d]||(R.days[d]={v:[],b:{},m:0});
-  /* video: konu (müfredat sırası) → videolarının biteceği gün; '' = zaten izlendi */
-  const vs=SRC.find(s=>s.id===P.v),cov={},videoDates=new Map();let vMin=0,vEnd='';
-  if(vs){const all=its(vs),fr=all.filter(free),mins=fr.map(it=>itemMin(it,S.speed));vMin=mins.reduce((a,b)=>a+b,0);
-    all.forEach(it=>{const x=st[it.k];videoDates.set(it.k,x?.done?'':x?.plan||'bekliyor')});
-    const D=daysFor(P.wv),q=vMin/(D.length||1);let cum=0,j=0;
-    D.forEach((d,k)=>{const last=k===D.length-1,tgt=q*(k+1);
-      while(j<fr.length&&(last||cum+mins[j]/2<=tgt)){const it=fr[j],o=day(d);o.v.push(it);o.m+=mins[j];cum+=mins[j];vEnd=d;
-        videoDates.set(it.k,d);j++}});
-    all.forEach(it=>(map[it.konu]||[]).forEach(i=>{const d=videoDates.get(it.k);if(cov[i]===undefined||d>cov[i])cov[i]=d}));
-    R.v={s:vs,n:fr.length,min:vMin,end:vEnd,goal:D[D.length-1]||''}}
-  const releases=[...videoDates.values()].sort();
-  [...P.sb].forEach(id=>{const s=SRC.find(x=>x.id===id);if(!s)return;const fr=its(s).filter(free);
-    if(!fr.length){R.b.push({s,n:0,min:0,end:''});return}
-    const mins=fr.map(it=>itemMin(it)),tot=mins.reduce((a,b)=>a+b,0),D=daysFor(P.ws),q=tot/(D.length||1),cap=Math.max(q*1.75,1);
-    const unlock=fr.map((it,pos)=>{const ix=map[it.konu];
-      if(ix?.length&&ix.every(i=>cov[i]!==undefined))return ix.map(i=>cov[i]).sort().pop();
-      return releases[Math.ceil((pos+1)*releases.length/fr.length)-1]||''});
-    const ready=(j,d)=>P.lag?unlock[j]<d:unlock[j]<=d;
-    const taken=fr.map(()=>false);let cum=0,left=fr.length,end='';
-    const run=(d,tgt)=>{let dm=0;for(let j=0;j<fr.length&&left;j++){if(taken[j]||!ready(j,d))continue;
-        if(cum+mins[j]/2>tgt||(dm&&dm+mins[j]>cap))break;
-        taken[j]=true;left--;cum+=mins[j];dm+=mins[j];const o=day(d);(o.b[id]||(o.b[id]=[])).push(fr[j]);o.m+=mins[j];end=d}};
-    D.forEach((d,k)=>run(d,q*(k+1)));
-    const blocked=unlock.filter(d=>d==='bekliyor').length;
-    if(left>blocked)for(const d of after(D[D.length-1]||addD(P.start,-1),1500)){if(left<=blocked)break;run(d,Infinity)}
-    R.b.push({s,n:fr.length-left,min:cum,end,waiting:left,goal:D[D.length-1]||''})});
-  Object.values(R.days).forEach(o=>{R.cnt+=(o.v.length?1:0)+Object.keys(o.b).length});
-  return R}
+/* Paralel planda takvim yükü, tamamlananlar ve henüz üretilmemiş rutinler dahil. */
+function parExisting(P,end){
+  const ex={};
+  Object.values(T).forEach(t=>{if(t.date<P.start||t.date>end)return;
+    const m=t.done?(t.actual??t.dk):Math.max(+t.dk||0,(+t.pact||0)+remDk(t));
+    ex[t.date]=(ex[t.date]||0)+Math.max(0,+m||0)});
+  const rut=Object.values(S.rut||{}),skip=S.rskip||{};
+  if(!rut.length)return ex;
+  for(const r of rut){
+    let m=+r.dk||0;
+    if(!m&&r.cat==='den'&&r.kaynak){
+      const s=SRC.find(s=>s.type==='den'&&s.name===r.kaynak&&s.exam===r.exam&&s.ders===r.ders);
+      if(s)m=Math.max(0,...s.items.map((_,i)=>ITEM[s.id+'#'+i]).filter(Boolean).map(itemMinS));
+    }
+    if(!m)continue;
+    for(let d=P.start;d<=end;d=addD(d,1)){
+      if(d>=r.from&&r.days?.includes(wdN(d))&&!skip[r.id]?.[d]&&!T['r'+r.id+'d'+d])ex[d]=(ex[d]||0)+m;
+    }
+  }
+  return ex
+}
+const parDays=(P,id)=>P.byDay?.[id]??P.days;
+function parPlan(){
+  const P=PP,st=itemStatus(),map=MK[P.g]||{},R={days:{},v:null,b:[],skip:0,old:0,cnt:0,ex:{},limit:Math.round((+S.target||8)*60)};
+  const vs=SRC.find(s=>s.id===P.v),books=[...P.sb].map(id=>SRC.find(s=>s.id===id)).filter(Boolean);
+  if(!vs){R.err='Bir video listesi seç';return R}
+  if(!books.length){R.err='En az bir soru bankası seç';return R}
+  const sources=[vs,...books];
+  if(sources.some(s=>!parDays(P,s.id).size)){R.err='Her seçili kaynak için en az bir çalışma günü seç';return R}
+  const stale=staleRefs(),last=addD(P.start,Math.max(P.wv,P.ws)*7-1);
+  R.ex=parExisting(P,last);
+  /* Hedef içinde kalır; dolu ya da kilitli görev başka bir kaynağın sırasını bozmaz. */
+  const lane=(s,weeks,video)=>{
+    const D=[];for(let d=P.start,z=addD(P.start,weeks*7-1);d<=z;d=addD(d,1))if(parDays(P,s.id).has(wdN(d)))D.push(d);
+    let budget=0,n=0;
+    const items=s.items.map((_,i)=>ITEM[s.id+'#'+i]).filter(Boolean).map(it=>{
+      const x=st[it.k],old=!x?.done&&!x?.plan&&stale.has(it.k);
+      const min=Math.max(0,itemMin(it,video?S.speed:0));
+      if(!x?.done){if(x?.plan)R.skip++;else if(old)R.old++;else{budget+=min;n++}}
+      return {it,min,done:!!x?.done,plan:x?.plan,old}
+    });
+    return {s,video,items,budget,n,D,slots:new Map(D.map((d,i)=>[d,i])),goal:D.at(-1)||'',i:0,count:0,min:0,end:''};
+  };
+  const V=lane(vs,P.wv,true),B=books.map(s=>lane(s,P.ws,false));
+  const dates=new Map(),byTopic=new Map(),byIndex=new Map();
+  function add(map,k,row){if(!map.has(k))map.set(k,[]);map.get(k).push(row)}
+  V.items.forEach(row=>{
+    const it=row.it;dates.set(it.k,row.done?'':row.plan??null);
+    add(byTopic,trN(it.konu),row);
+    (map[it.konu]||[]).forEach(i=>add(byIndex,i,row))
+  });
+  const prerequisite=it=>{
+    const ix=map[it.konu]||[];
+    if(ix.length&&ix.every(i=>byIndex.has(i)))return [...new Set(ix.flatMap(i=>byIndex.get(i)))];
+    return byTopic.get(trN(it.konu))||null
+  };
+  B.forEach(L=>L.items.forEach(row=>row.req=prerequisite(row.it)));
+  const day=d=>R.days[d]||(R.days[d]={v:[],b:{},m:0,raw:{}});
+  function reason(L,row,d){
+    if(row.old)return 'Geçmiş görevi taşı';
+    if(row.plan)return row.plan>d?'Önceki planlı öğeyi bekliyor':'';
+    if(L.video)return '';
+    if(!row.req?.length)return 'Eşleşen konu videosu yok';
+    if(row.req.some(q=>dates.get(q.it.k)===null))return 'Konu videosu henüz planlanmadı';
+    if(row.req.some(q=>{const a=dates.get(q.it.k);return a&&(P.lag?a>=d:a>d)}))return 'Konu videosunu bekliyor';
+    return ''
+  }
+  function step(L,d){
+    const k=L.slots.get(d);if(k===undefined)return false;
+    while(L.i<L.items.length){
+      const row=L.items[L.i];
+      if(row.done){L.i++;continue}
+      if(reason(L,row,d))return false;
+      if(row.plan){L.i++;continue}
+      if(k<L.D.length-1&&L.min+row.min/2>L.budget*(k+1)/L.D.length)return false;
+      const o=R.days[d],prev=o?.raw[L.s.id]||0,next=prev+row.min,delta=Math.round(next)-Math.round(prev);
+      if((R.ex[d]||0)+(o?.m||0)+delta>R.limit)return false;
+      const dest=day(d);dest.raw[L.s.id]=next;dest.m+=delta;
+      (L.video?dest.v:(dest.b[L.s.id]||(dest.b[L.s.id]=[]))).push(row.it);
+      L.i++;L.count++;L.min+=row.min;L.end=d;
+      if(L.video)dates.set(row.it.k,d);
+      return true
+    }
+    return false
+  }
+  for(let d=P.start;d<=last;d=addD(d,1)){
+    while(step(V,d)){}
+    /* Her turda her kitaptan en çok bir test: aynı günü ilk kitap tek başına tüketmez. */
+    for(let advanced=true;advanced;){advanced=false;for(const L of B)if(step(L,d))advanced=true}
+  }
+  const result=L=>{
+    const waiting=L.n-L.count;
+    const next=waiting?L.items.slice(L.i).find(row=>!row.done&&!row.plan&&!row.old):null;
+    const barrier=waiting?L.items.slice(L.i).find(row=>!row.done):null;
+    return {s:L.s,n:L.count,min:L.min,end:L.end,goal:L.goal,waiting,
+      next:next?.it.ad||'',why:waiting?(barrier&&reason(L,barrier,L.goal||last))||'Seçili günlerde süre yetmedi':''}
+  };
+  R.v=result(V);R.b=B.map(result);
+  Object.values(R.days).forEach(o=>R.cnt+=(o.v.length?1:0)+Object.keys(o.b).length);
+  return R
+}
+const parUntouched=t=>!t.done&&!(t.seen||[]).length&&!(+t.pact>0)&&!(+t.actual>0)&&!t.dy&&!t.karne&&!Object.keys(t.res||{}).length;
+function parUndo(){
+  const last=S.ppLast;if(!last)return;
+  const all=Object.values(T).filter(t=>t.pp===last.id),gone=all.filter(parUntouched).map(t=>del(t.id));
+  if(!gone.length){toast('Bu planda kaldırılabilecek başlanmamış görev yok');return}
+  const bw={...(S.bookWeeks||{})};
+  Object.entries(last.goals||{}).forEach(([id,value])=>{if(bw[id]!==value)return;if(last.prev?.[id]===null)delete bw[id];else bw[id]=last.prev[id]});
+  S.bookWeeks=bw;delete S.ppLast;saveSettings();
+  if(PP)drawPar();else render();
+  toast(gone.length+' görev kaldırıldı'+(all.length>gone.length?' · ilerleme kaydedilenler korundu':''))
+}
 function parOut(R){if(R.err)return '<p class="ppwarn">'+esc(R.err)+'</p>';
-  const ds=Object.keys(R.days).sort();if(!ds.length)return '<p class="ppwarn">'+(R.b.some(b=>b.waiting)?'Testler videolarını bekliyor. Önce geçmişte kalan videoları takvime taşı.':'Seçtiğin kaynaklarda plana girecek video ya da test kalmadı.')+'</p>';
-  const ex={};Object.values(T).forEach(t=>{if(!t.done&&t.date>=today&&R.days[t.date])ex[t.date]=(ex[t.date]||0)+remDk(t)});
-  const tot=ds.reduce((a,d)=>a+R.days[d].m,0),mx=Math.max(...ds.map(d=>R.days[d].m+(ex[d]||0))),goal=S.target*60,over=ds.filter(d=>R.days[d].m+(ex[d]||0)>goal).length;
-  const late=(end,g)=>end&&g&&end>g?' <span class="late">· hedeften '+Math.round((parse(end)-parse(g))/864e5)+' gün sonra</span>':'';
+  const ds=Object.keys(R.days).sort();
+  const wait=[R.v,...R.b].filter(b=>b?.waiting);
+  const why=b=>b.waiting?' · '+b.waiting+' öğe kaldı: '+esc(b.why)+(b.next?' ('+esc(b.next)+')':''):'';
+  if(!ds.length&&!wait.length)return '<p class="ppwarn">Seçtiğin kaynaklarda plana girecek video ya da test kalmadı.</p>';
+  const ex=R.ex,goal=R.limit;
+  const tot=ds.reduce((a,d)=>a+R.days[d].m,0),mx=Math.max(0,...ds.map(d=>R.days[d].m+(ex[d]||0)));
   let h='<div class="ppsum">';
-  if(R.v)h+='<div><span>Video · '+esc(shortSrc(R.v.s))+'</span><b>'+R.v.n+' video · ≈ '+esc(fmt(R.v.min))+'</b><small>'+(R.v.n?'Bitiş '+esc(trDate(R.v.end))+' · '+PP.wv+' hafta':'Hepsi izlendi ya da planlı')+'</small></div>';
-  R.b.forEach(b=>{h+='<div><span>Soru bankası · '+esc(shortSrc(b.s))+'</span><b>'+b.n+' test · ≈ '+esc(fmt(b.min))+'</b><small>'+(b.n?'Bitiş '+esc(trDate(b.end))+' · '+PP.ws+' hafta'+late(b.end,b.goal):(b.waiting?'Video bekliyor':'Hepsi çözüldü ya da planlı'))+(b.waiting?' · '+b.waiting+' test videolarını bekliyor':'')+'</small></div>'});
-  h+='<div><span>Günlük yük (bu plan)</span><b>≈ '+esc(fmt(tot/ds.length))+'</b><small>'+ds.length+' gün · takvimdekilerle en yoğun gün '+esc(fmt(mx))+'</small></div></div>';
-  if(over)h+='<p class="ppwarn">'+over+' günde takvimde zaten olanlarla birlikte günlük hedefini ('+S.target+' sa) aşıyor. Haftaları artırabilir ya da çalışma günü ekleyebilirsin.</p>';
-  if(R.b.some(b=>b.end&&b.goal&&b.end>b.goal))h+='<p class="hint" style="margin:0">Soru bankası, konusunun videosu izlenmeden test vermediği için hedefin ötesine taşıyor. Videoyu daha kısa sürede bitirmeyi ya da soru bankasına daha çok hafta vermeyi dene.</p>';
+  if(R.v)h+='<div><span>Video · '+esc(shortSrc(R.v.s))+'</span><b>'+R.v.n+' video · ≈ '+esc(fmt(R.v.min))+'</b><small>'+(R.v.end?'Son eklenen '+esc(trDate(R.v.end)):'Bu planda video yok')+why(R.v)+'</small></div>';
+  R.b.forEach(b=>{h+='<div><span>Soru bankası · '+esc(shortSrc(b.s))+'</span><b>'+b.n+' test · ≈ '+esc(fmt(b.min))+'</b><small>'+(b.end?'Son eklenen '+esc(trDate(b.end)):'Bu planda test yok')+why(b)+'</small></div>'});
+  if(ds.length)h+='<div><span>Günlük yük (bu plan)</span><b>≈ '+esc(fmt(tot/ds.length))+'</b><small>'+ds.length+' gün · takvimdekilerle en yoğun gün '+esc(fmt(mx))+' / '+esc(fmt(goal))+'</small></div>';
+  h+='</div>';
+  if(wait.length)h+='<p class="hint" style="margin:0">Sığmayan veya videosu hazır olmayan görevler eklenmez. Süreyi, çalışma günlerini ve bekleyen konu eşleşmelerini kontrol edebilirsin.</p>';
   if(R.skip)h+='<p class="hint" style="margin:0">Başka günlerde zaten planlı '+R.skip+' video/test plana katılmadı.</p>';
   if(R.old)h+='<p class="hint" style="margin:0">Önceki günlerde bitmeyen görevlerdeki '+R.old+' video/test de plana katılmadı; onları takvimdeki “Bugüne taşı” ile taşıyabilirsin.</p>';
+  if(!ds.length)return h;
   /* haftalık tablo */
   const W={};ds.forEach(d=>{const w=monday(d),o=W[w]||(W[w]={d,v:[],b:0,m:0,n:0});o.v.push(...R.days[d].v);Object.values(R.days[d].b).forEach(a=>o.b+=a.length);o.m+=R.days[d].m;o.n++});
   h+='<div class="ntbl"><table><thead><tr><th>Hafta</th><th>Video</th><th>Test</th><th>Günde</th></tr></thead><tbody>'+Object.values(W).map(o=>{const a=parse(o.d);
@@ -1777,7 +1851,9 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
   const row=(o,on,attr)=>'<button type="button" class="ppk" '+attr+'="'+esc(o.s.id)+'" aria-pressed="'+on+'"><span class="ppc">'+(on?CHECK:'')+'</span><span class="ppn"><b>'+esc(o.s.name)+'</b><small>'+esc(srcLine(o).replace(/<[^>]+>/g,''))+(o.nd<o.n?' · kalan ≈ '+esc(fmt(o.rem)):' · bitti')+'</small></span></button>';
   const list=(L,isOn,attr,more,key)=>{const sh=more?L:L.filter((o,i)=>i<3||isOn(o));
     return sh.map(o=>row(o,isOn(o),attr)).join('')+(L.length>sh.length?'<button type="button" class="ppmore" data-more="'+key+'">Tümünü göster ('+L.length+')</button>':'')};
-  const old=Object.values(T).filter(t=>t.pp&&!t.done&&t.date>=today&&!(t.seen||[]).length&&!(+t.pact>0)&&(t.refs||[]).some(r=>{const sid=r.slice(0,r.lastIndexOf('#'));return sid===P.v||P.sb.has(sid)}));
+  const old=Object.values(T).filter(t=>t.pp&&t.pp!==S.ppLast?.id&&parUntouched(t)&&t.date>=today&&(t.refs||[]).some(r=>{const sid=r.slice(0,r.lastIndexOf('#'));return sid===P.v||P.sb.has(sid)}));
+  const undo=Object.values(T).filter(t=>t.pp&&t.pp===S.ppLast?.id&&parUntouched(t)).length;
+  const schedule=SRC.filter(s=>s.id===P.v||P.sb.has(s.id)).map(s=>'<div class="f" data-ps="'+esc(s.id)+'"><label>'+esc(shortSrc(s))+'</label><div class="dchips">'+DN.map((n,i)=>'<button type="button" data-sd="'+i+'" aria-pressed="'+parDays(P,s.id).has(i)+'">'+n+'</button>').join('')+'</div>'+(P.byDay[s.id]?'<button type="button" class="btn sm" data-psreset>Ortak günleri kullan</button>':'')+'</div>').join('');
   openSheet('<div class="ph"><h2>Paralel plan · '+esc(P.g)+'</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="pb">'+
     '<p class="hint" style="margin:0">Video listesi ve soru bankası birlikte ilerler: bir konunun testleri, o konunun videoları izlendikten sonra gelir.</p>'+
     '<div class="f"><label>Video listesi</label><div class="ppl" id="ppv">'+list(P.V,o=>o.s.id===P.v,'data-pv',P.mv,'v')+'</div></div>'+
@@ -1785,6 +1861,8 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
     '<div class="g2"><div class="f"><label for="ppwv">Video kaç haftada?</label><input id="ppwv" type="number" inputmode="numeric" min="1" max="104" value="'+P.wv+'"></div>'+
     '<div class="f"><label for="ppws">Soru bankası kaç haftada?</label><input id="ppws" type="number" inputmode="numeric" min="1" max="104" value="'+P.ws+'"></div></div>'+
     '<div class="f"><label>Çalışma günleri</label><div class="dchips" id="ppd">'+DN.map((n,i)=>'<button type="button" data-d="'+i+'" aria-pressed="'+P.days.has(i)+'">'+n+'</button>').join('')+'</div></div>'+
+    '<details id="ppsource"'+(P.sourceOpen?' open':'')+'><summary>Kaynaklara ayrı çalışma günleri ver</summary><p class="hint">Örneğin video ve ilk kitap cumartesi, ikinci kitap pazar. Ayrı gün seçmeyen kaynaklar ortak günleri kullanır.</p>'+schedule+'</details>'+
+    (undo?'<div class="ppold"><span>Son planın '+undo+' başlanmamış görevi var.</span><button type="button" class="btn sm" id="ppundo">Son eklenen planı geri al</button></div>':'')+
     '<div class="f"><label for="ppst">Başlangıç</label><input id="ppst" type="date" min="'+today+'" value="'+P.start+'"></div>'+
     '<div class="f"><label>Testler ne zaman gelsin?</label><div class="seg" id="ppl"><button type="button" data-l="0" aria-pressed="'+!P.lag+'">Videoyla aynı gün</button><button type="button" data-l="1" aria-pressed="'+!!P.lag+'">Videodan sonraki gün</button></div></div>'+
     (old.length?'<div class="ppold"><span>Bu kaynaklardan önceki paralel plandan kalan '+old.length+' görev var; onlardaki video/testler yeni plana girmez.</span><button type="button" class="btn sm" id="ppdel">Önceki planı kaldır</button></div>':'')+
@@ -1797,6 +1875,13 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
   P2.querySelectorAll('[data-pb]').forEach(b=>b.onclick=()=>{const id=b.dataset.pb;if(P.sb.has(id))P.sb.delete(id);else P.sb.add(id);drawPar()});
   P2.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{if(b.dataset.more==='v')P.mv=true;else P.mb=true;drawPar()});
   P2.querySelectorAll('#ppd [data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;if(P.days.has(i))P.days.delete(i);else P.days.add(i);drawPar()});
+  $('ppsource').ontoggle=e=>{P.sourceOpen=e.target.open};
+  P2.querySelectorAll('[data-ps] [data-sd]').forEach(b=>b.onclick=()=>{
+    const id=b.closest('[data-ps]').dataset.ps,d=+b.dataset.sd,D=new Set(parDays(P,id));
+    if(D.has(d))D.delete(d);else D.add(d);P.byDay[id]=D;P.sourceOpen=true;drawPar()
+  });
+  P2.querySelectorAll('[data-psreset]').forEach(b=>b.onclick=()=>{delete P.byDay[b.closest('[data-ps]').dataset.ps];P.sourceOpen=true;drawPar()});
+  if($('ppundo'))$('ppundo').onclick=()=>{if(confirm('Son planın '+undo+' başlanmamış görevi kaldırılsın mı? Başladığın görevler korunur.'))parUndo()};
   P2.querySelectorAll('#ppl [data-l]').forEach(b=>b.onclick=()=>{P.lag=+b.dataset.l;drawPar()});
   const num=(id,k)=>{const i=$(id);i.oninput=()=>{const n=parseInt(i.value,10);if(n>=1&&n<=104){P[k]=n;const R2=parPlan();$('ppout').innerHTML=parOut(R2);const g=$('ppgo');g.disabled=!R2.cnt;g.textContent=R2.cnt?'Takvime ekle · '+R2.cnt+' görev':'Takvime ekle'}}};
   num('ppwv','wv');num('ppws','ws');
@@ -1805,8 +1890,10 @@ function drawPar(){const P=PP,R=parPlan(),pb=$('pb'),y=pb&&$('ppout')?pb.scrollT
   $('ppgo').onclick=()=>{const R2=parPlan();if(!R2.cnt)return;const pid='pp'+Date.now().toString(36),made=[];
     Object.keys(R2.days).sort().forEach(d=>{const o=R2.days[d];if(o.v.length)made.push(mkSrcTask(d,'video',R2.v.s,o.v,pid));
       Object.entries(o.b).forEach(([id,a])=>made.push(mkSrcTask(d,'sb',SRC.find(s=>s.id===id),a,pid)))});
-    const BW={...(S.bookWeeks||{})};BW[P.v]=P.wv;P.sb.forEach(id=>BW[id]=P.ws);S.bookWeeks=BW;saveSettings();
-    PP=null;closeSheet();render();buzz(12);toast(made.length+' görev takvime eklendi',()=>{made.forEach(t=>del(t.id));render()})};
+    const BW={...(S.bookWeeks||{})},prev={},goals={};
+    const remember=(id,w)=>{prev[id]=BW[id]??null;goals[id]=BW[id]=w};
+    remember(P.v,P.wv);P.sb.forEach(id=>remember(id,P.ws));S.bookWeeks=BW;S.ppLast={id:pid,prev,goals};saveSettings();
+    PP=null;closeSheet();render();buzz(12);toast(made.length+' görev takvime eklendi',()=>{if(S.ppLast?.id===pid)parUndo()})};
 }
 function mkSrcTask(d,cat,s,its,pid){const ks=uniq(its.map(it=>it.konu)),kn=ks[0]||'',V=cat==='video';
   const t={id:uid(),date:d,cat,done:false,note:'',order:nextOrder(d),exam:s.exam,ders:s.ders,konu:kn,kaynak:s.name,refs:its.map(it=>it.k),
