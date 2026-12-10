@@ -1036,6 +1036,8 @@ html .tabbar .fab:active{transform:scale(.92)}
 .toast{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
 
+.src-actions{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.src-actions .psec{margin:0}
 /* paralel plan */
 .ppl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .ppk{display:flex;gap:10px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);background:var(--paper);color:var(--ink);padding:10px 12px;font:inherit;width:100%}
@@ -1512,14 +1514,25 @@ function renderSrcList(st,dd){const RM=resMap(),gi=g=>{const i=GORD.indexOf(g);r
   if(fin.length)h+='<h3 class="psec">Bitenler <span class="m">'+fin.length+'</span></h3><div class="bks2">'+fin.map(card).join('')+'</div>';
   const U=usedSrc(),mineI=idle.filter(o=>isMine(o.s,U)),othI=idle.filter(o=>!isMine(o.s,U)),kitM=mineI.length>0&&othI.length>0,anyKit=Object.values(S.kit||{}).some(v=>v===1)||U.size>0;
   const idRow=o=>{const s=o.s,g=s.exam+' '+s.ders,mn=isMine(s,U);return '<div class="bkrw'+(mn?' mine':'')+'" data-q="'+esc(srcHay(s))+'">'+kstBtn(s,mn)+'<button class="bkr" data-src="'+esc(s.id)+'" style="--dc:'+dcolor(g)+'"><span class="pn"><b>'+esc(s.name)+'</b><span class="m"><span class="dsw"></span>'+esc(TYPEL[s.type]+' · '+g)+'</span></span><span class="m num">'+o.n+' '+o.unit+'</span><span class="chev" aria-hidden="true">›</span></button></div>'};
-  if(idle.length)h+='<h3 class="psec">Başlanmamış <span class="m num" id="idn">'+idle.length+'</span></h3>'+
+  h+='<div class="src-actions">'+(idle.length?'<h3 class="psec">Başlanmamış <span class="m num" id="idn">'+idle.length+'</span></h3>':'')+
+    '<button type="button" class="btn sm" id="library-add">+ Kaynak ekle</button></div>';
+  if(idle.length)h+=
     '<div class="srch" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="idq" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Kitap, yayın ya da ders ara" aria-label="Başlanmamış kaynaklarda ara" value="'+esc(idQ)+'"><button id="idx" type="button" aria-label="Aramayı temizle" hidden>×</button></div>'+
     (anyKit?'':'<p class="hint kittip">Sahip olduğun kitapları <span class="kstar">'+STAR+'</span> ile işaretle: burada ve görev eklerken önce onlar çıkar.</p>')+
-    '<p class="hint idnone" id="idnone" hidden></p>'+
+    '<p class="hint idnone" id="idnone" hidden></p><button class="btn sm" id="library-add-query" type="button" hidden>Bu kaynağı ekle</button>'+
     '<div class="box bidle" id="idl" data-kit="'+(kitM?1:0)+'">'+(kitM?'<div class="bkh" id="idmh">Kitaplığım</div>':'')+mineI.map(idRow).join('')+(kitM?'<div class="bkh" id="idoh">Diğer kitaplar</div>':'')+othI.map(idRow).join('')+'</div>'+
     (kitM?'<button type="button" class="kpmore" id="idmore">Tüm kitapları göster <span class="num">('+othI.length+')</span></button>':'');
+  h+=customSourcesBox();
   h+='<p class="hint psrc">Soru bankasında yüzde, çözülen soru sayısına; video listesinde izlenen süreye göre hesaplanır. Çubuktaki açık renkli kısım planlanmış ama henüz yapılmamış kısımdır.</p></div>';
   $('progview').innerHTML=h;wireHead();
+  const addSource=name=>{
+    const type=PV.ft==='video'||PV.ft==='den'?PV.ft:'sb';
+    const last=S.last[type]||{},g=last.exam===PV.ex&&MUF[last.exam+' '+last.ders]?last.exam+' '+last.ders:GORD.find(g=>g.startsWith(PV.ex+' ')&&MUF[g]);
+    openSrcWiz({type,g,name});
+  };
+  $('library-add').onclick=()=>addSource('');
+  if($('library-add-query'))$('library-add-query').onclick=()=>addSource(idQ.trim());
+  wireCustomSources();
   $('pft').onclick=e=>{const b=e.target.closest('button');if(!b)return;PV.ft=b.dataset.f;pvSave();renderProg()};
   $('progview').querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{PV.src=b.dataset.src;render();scrollTo({top:0})});
   if($('idq')){$('idq').oninput=()=>{idQ=$('idq').value;idFilter()};$('idq').onkeydown=e=>{if(e.key==='Enter')$('idq').blur();if(e.key==='Escape'&&idQ){idQ='';$('idq').value='';idFilter()}};
@@ -1538,7 +1551,7 @@ function idFilter(){const L=$('idl');if(!L)return;const qs=trN(idQ).split(' ').f
   if(first&&(qs.length||!mh))first.classList.add('fv');
   if($('idmore'))$('idmore').hidden=!kitM||idAll||!!qs.length;
   $('idn').textContent=qs.length?n+' / '+bs.length:String(n);
-  $('idx').hidden=!idQ;L.hidden=!n;const no2=$('idnone');no2.hidden=!!n;if(!n){const ex=PV.ex==='AYT'?'AYT':'TYT',ot=ex==='AYT'?'TYT':'AYT';
+  $('idx').hidden=!idQ;L.hidden=!n;const no2=$('idnone');no2.hidden=!!n;$('library-add-query').hidden=!!n||!qs.length;if(!n){const ex=PV.ex==='AYT'?'AYT':'TYT',ot=ex==='AYT'?'TYT':'AYT';
     no2.textContent='“'+idQ.trim()+'” için sonuç yok. '+(qs.includes(trN(ot))?'Şu an '+ex+' kaynakları gösteriliyor; '+ot+' kitapları için üstten '+ot+'’yi seç.':(PV.ft&&PV.ft!=='all'?'Üstteki tür seçimini Tümü yapmayı ya da yazımı değiştirmeyi dene.':'Yazımı değiştirmeyi ya da üstten '+ot+'’yi seçmeyi dene.'))}}
 /* ---------- Kitaplığım: S.kit[id] 1 = eklendi, 0 = çıkarıldı; görevde kullanılan kitaplar kendiliğinden sayılır ---------- */
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.62l-5.1 2.68.97-5.68L3.75 9.6l5.7-.83z"/></svg>';
@@ -2632,14 +2645,21 @@ function openVid(t0){const id=t0.id,g=()=>T[id]||t0;
 
 /* ---------- kaynak ekleme sihirbazı ---------- */
 let W=null;
-function kaynakBox(){const L=SRC.filter(x=>x.user);
-  return '<div class="box" id="kbox"><h3>Kaynaklarım</h3><p class="hint" style="margin:0">Uygulamada olmayan bir soru bankası, video listesi ya da branş deneme kitabı ekle. Soru bankasında içindekiler sayfasının fotoğrafını, video listesinde oynatma listesinin CSV dosyasını, deneme kitabında kitabın PDF’ini yapay zekâ okur; deneme kitabında PDF seçmezsen deneme ve soru sayısını yazman yeter.</p>'+
-    (L.length?'<div class="dl">'+L.map(x=>'<div><span>'+esc(x.name)+' <span class="m">· '+esc(x.exam+' '+x.ders)+' · '+x.items.length+(x.type==='video'?' video':x.type==='den'?' deneme':' test')+'</span></span><button class="btn sm" data-kdel="'+esc(x.id)+'">Sil</button></div>').join('')+'</div>':'')+
-    '<div class="row"><button class="btn sm" id="kaddsb">+ Soru bankası</button><button class="btn sm" id="kaddv">+ Video listesi</button><button class="btn sm" id="kaddd">+ Deneme kitabı</button></div></div>'}
-function wireKaynak(){const P=$('panel');
-  P.querySelectorAll('[data-kdel]').forEach(b=>b.onclick=()=>{if(!armDel(b))return;const id=b.dataset.kdel,n=Object.values(T).filter(t=>(t.refs||[]).some(r=>r.startsWith(id+'#'))).length;
-    kDelete(id);toast('Kaynak silindi'+(n?' · '+n+' görevde test/video adları artık görünmez':''));$('kbox').outerHTML=kaynakBox();wireKaynak();render0()});
-  if($('kaddsb'))$('kaddsb').onclick=()=>openSrcWiz({type:'sb'});if($('kaddv'))$('kaddv').onclick=()=>openSrcWiz({type:'video'});if($('kaddd'))$('kaddd').onclick=()=>openSrcWiz({type:'den'})}
+function customSourcesBox(){
+  const sources=SRC.filter(s=>s.user);
+  if(!sources.length)return '';
+  return '<details class="box" id="custom-sources"><summary>Eklediğim kaynaklar · '+sources.length+'</summary><div class="dl">'+sources.map(s=>
+    '<div><span>'+esc(s.name)+' <span class="m">· '+esc(s.exam+' '+s.ders)+'</span></span><button class="btn sm" data-kdel="'+esc(s.id)+'">Sil</button></div>').join('')+'</div></details>';
+}
+function wireCustomSources(){
+  $('progview').querySelectorAll('[data-kdel]').forEach(b=>b.onclick=()=>{
+    if(!armDel(b))return;
+    const id=b.dataset.kdel,n=Object.values(T).filter(t=>(t.refs||[]).some(r=>r.startsWith(id+'#'))).length;
+    kDelete(id);renderProg();
+    if($('custom-sources'))$('custom-sources').open=true;
+    toast('Kaynak silindi'+(n?' · '+n+' görevde test/video adları artık görünmez':''));
+  });
+}
 const trn=x=>String(x||'').toLocaleLowerCase('tr').replace(/[^a-zçğıöşüâîû0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
 function parseCSV(t){t=String(t).replace(/^﻿/,'');const first=t.split(/\r?\n/,1)[0]||'',del=[',',';','\t'].sort((a,b)=>first.split(b).length-first.split(a).length)[0],rows=[];let row=[],f='',q=false;
   for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
@@ -2674,7 +2694,7 @@ const vPrompt=(g,M,ts,prevK)=>'Aşağıda YKS '+g+' dersine ait bir YouTube oyna
 function tlab(l){l=String(l||'').trim();if(!l)return {tur:'Konu Testi'};const lv=Object.keys(S.lv||{}).find(k=>trn(k)===trn(l)),ty=Object.keys(S.ty||{}).find(k=>trn(k)===trn(l));
   return lv?{tur:'Konu Testi',lv}:ty?{tur:ty}:{tur:l.slice(0,40)}}
 function openSrcWiz(o){const L=S.last[o.type]||{},g=o.g&&MUF[o.g]?o.g:L.exam&&MUF[L.exam+' '+L.ders]?L.exam+' '+L.ders:GORD.find(x=>MUF[x]);
-  W={step:1,type:o.type==='video'||o.type==='den'?o.type:'sb',g,name:'',files:[],qdef:o.type==='den'&&parseInt(QN[g],10)||12,items:[],busy:'',err:'',dn:20,ddk:''};drawWiz()}
+  W={step:1,type:o.type==='video'||o.type==='den'?o.type:'sb',g,name:o.name||'',files:[],qdef:o.type==='den'&&parseInt(QN[g],10)||12,items:[],busy:'',err:'',dn:20,ddk:''};drawWiz()}
 function drawWiz(){const isV=W.type==='video',isD=W.type==='den',M=MUF[W.g]||[];let b='',f='';
   if(W.step===1){
     b='<div class="seg" id="wtype"><button data-t="sb" aria-pressed="'+(W.type==='sb')+'">Soru bankası</button><button data-t="video" aria-pressed="'+isV+'">Video listesi</button><button data-t="den" aria-pressed="'+isD+'">Deneme kitabı</button></div>'+
@@ -3683,7 +3703,6 @@ function openSettings(){themeFont('def');themeFont('orm');
   openSheet('<div class="ph"><h2>Ayarlar</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb setpb">'+
     sec('gor','Görünüm','Tema, karanlık mod, animasyon, titreşim',themeBox(),1)+
     sec('plan','Plan ve süreler','Günlük hedef, video hızı, senin hızın',b)+
-    sec('kay','Kaynaklarım','Kendi eklediğin soru bankaları, video listeleri ve deneme kitapları',kaynakBox(),1)+
     sec('tek','Tekrar aralıkları','Konu bitince kaç gün arayla hatırlatılsın','<div class="box" id="arabox">'+araBox()+'</div>',1)+
     sec('aix','Yapay zekâdan program','Verilerini hazır promptla kopyala, ChatGPT ya da Claude’dan program al','<div class="box"><p class="hint" style="margin:0">Kaynak ilerlemen, sıradaki video ve testler, planlı ve kalan görevler, son günlerin ve deneme sonuçların hazır bir istek metniyle birlikte kopyalanır.</p><button class="btn primary" id="aixgo">Verileri hazırla</button> <button class="btn" id="aix-return-settings">AI yanıtını uygula</button></div>',1)+
     sec('hes','Hesap ve yedek',window.PWA?'Google hesabı, eşitleme, yedekler':'Yedekler','<div class="box" id="bkbox"></div>')+
@@ -3691,7 +3710,7 @@ function openSettings(){themeFont('def');themeFont('orm');
   if($('pwah')){const ac=$('acbox'),ai=$('aibox'),ib=$('instbox');if(ac)$('sec-hes').prepend(ac);if(ib)$('sec-hes').prepend(ib);if(ai)$('sec-ai').append(ai);[...$('pwah').children].forEach(x=>$('sec-hes').append(x));$('pwah').remove()}
   $('panel').querySelectorAll('details.sec').forEach(d=>d.ontoggle=()=>{SO[d.dataset.sec]=d.open||undefined;try{localStorage.setItem('mk-sec',JSON.stringify(SO))}catch(e){}});
   $('aixgo').onclick=openAIX;$('aix-return-settings').onclick=resumeAIPlan;
-  backupBox();wireAra();wireTheme();wireKaynak();if(window.PWA_WIRE)PWA_WIRE();
+  backupBox();wireAra();wireTheme();if(window.PWA_WIRE)PWA_WIRE();
   $('close').onclick=closeSheet;
   $('s-learn').onchange=e=>{S.learn=e.target.checked;saveSettings()};
   $('s-speed').onchange=e=>{S.speed=+e.target.value;saveSettings()};
