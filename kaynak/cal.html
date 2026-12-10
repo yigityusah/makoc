@@ -1397,8 +1397,8 @@ function renderDay(){
   $('tasks').innerHTML=ts.map(t=>'<div class="card cat-'+t.cat+(t.done?' done':((t.cat==='sb'||t.cat==='video')&&seenN(t))||+t.pact>0?' part':'')+(edit?' edit':'')+'" data-id="'+t.id+'" style="--dc:'+dcolor(dkey(t))+'">'+
     (edit?'<button class="handle" aria-label="Sürükle">≡</button>':'')+
     '<button class="main" data-act="open"><span class="ck">'+(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+CATS[t.cat]+(t.rid?' <span class="rk" aria-label="Rutin">↻</span>':'')+(t.ders?' · '+esc(t.exam?t.exam+' '+t.ders:t.ders):'')+'</span><span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t)+'</button>'+
-    '<div class="right"><span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Düzenle">'+DOTS+'</button></div>'+
-    (edit?'<div class="edtools"><button data-act="cpnext">Yarına kopyala</button><button data-act="mvnext">Yarına taşı</button><button data-act="open">Düzenle</button><button data-act="del">Sil</button></div>':'')+'</div>').join('');
+    '<div class="right"><span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
+    (edit?'<div class="edtools"><button data-act="cpnext">Yarına kopyala</button><button data-act="mvnext">Yarına taşı</button><button data-act="edit">Düzenle</button><button data-act="del">Sil</button></div>':'')+'</div>').join('');
 }
 /* ---------- İlerleme ---------- */
 /* Konu ağırlıkları: 2018–2026 YKS konu dağılımı tablolarının (unirehberi.com) yıllık ortalaması.
@@ -3052,7 +3052,8 @@ function openQuick(t){const lbl=t.done?'Tamamlanmadı yap':'Tamamla',R=t.rid&&(S
 $('tasks').addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.card').dataset.id,t=T[id];if(!t)return;
   const a=b.dataset.act;
-  if(a==='more'){openAdd(t);return}
+  if(a==='more'){openQuick(t);return}
+  if(a==='edit'){openAdd(t);return}
   if(a==='tick'){if(t.done){const old={actual:t.actual,karne:t.karne};t.done=false;delete t.actual;put(t);buzz(8);
       toast('Tamamlanma kaldırıldı',()=>{t.done=true;if(old.actual!=null)t.actual=old.actual;if(old.karne)t.karne=old.karne;put(t);render()})}else{openDone(t);return}}
   else if(a==='open'){clearTimeout(pendOpen);pendOpen=setTimeout(()=>{if(!drag&&!lp.dbl)(!t.done&&t.cat==='video'&&(t.refs||[]).length?openVid(t):openDone(t))},260);return}
