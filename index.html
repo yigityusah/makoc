@@ -1022,13 +1022,6 @@ html .tabbar .tb svg,html .tabbar .tb span{transition:transform .35s var(--spr),
 html .tabbar .tb.hot svg{transform:scale(1.18)}html .tabbar .tb.hot span{transform:scale(1.08)}
 .tabbar.drag .tbi{transition:width .3s var(--spr),scale .3s var(--spr),background-color .25s,box-shadow .25s}
 html .tabbar .fab{position:relative;right:auto;bottom:auto;flex:none;width:60px;height:60px;border-radius:50%!important;pointer-events:auto;box-shadow:0 12px 28px -10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .3s var(--spr)}
-.routine-shortcut{pointer-events:auto;flex:none;display:grid;justify-items:center;align-content:center;gap:1px;min-width:46px;min-height:48px;border:1px solid var(--line);border-radius:16px;background:var(--sheet);color:var(--ink);font-size:.7rem;font-weight:600}
-.routine-shortcut span{font-size:1.15rem;line-height:1}
-@media(max-width:400px){html .tabbar{gap:4px}html .tabbar .fab{width:48px;height:48px}}
-@media(max-width:350px){
-  html .tabbar{gap:2px;padding-left:max(4px,env(safe-area-inset-left,0px));padding-right:max(4px,env(safe-area-inset-right,0px))}
-  html .tabbar .fab{width:44px;height:44px}.routine-shortcut{padding:2px}
-}
 html .tabbar .fab:active{transform:scale(.92)}
 .tabbar.mini .in{flex-grow:0}
 .tabbar.mini .tb:not([aria-selected="true"]){flex-grow:0;flex-basis:0;opacity:0;padding:0;pointer-events:none}
@@ -1244,7 +1237,7 @@ window.PWA_WIRE=()=>{PWA_INST_FILL();
   <button class="tb" data-v="week" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Hafta</span></button>
   <button class="tb" data-v="prog" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>İlerleme</span></button>
   <button class="tb" data-v="den" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M8 4H6.5A1.5 1.5 0 0 0 5 5.5v14A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-14A1.5 1.5 0 0 0 17.5 4H16"/><rect x="8.5" y="2.5" width="7" height="3.5" rx="1"/><path d="M9 12l2 2 4-4M9 17h6"/></svg><span>Deneme</span></button>
-</div><button class="routine-shortcut" id="calendar-routines" type="button"><span aria-hidden="true">↻</span>Rutinler</button><button class="fab" id="fab" aria-label="Görev ekle"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></nav>
+</div><button class="fab" id="fab" aria-label="Görev ekle"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></nav>
 
 <div id="sheetwrap" hidden><div class="scrim" id="scrim"></div><div class="panel" role="dialog" aria-modal="true" id="panel"></div></div>
 <div class="toast" id="toast" hidden></div>
@@ -2583,7 +2576,6 @@ function animIn(){if(document.documentElement.classList.contains('noanim'))retur
   els.forEach((e,i)=>{e.style.setProperty('--i',i);e.style.setProperty('--sx',sx);e.style.setProperty('--sy',sy);e.classList.add('ain')});setTimeout(()=>els.forEach(e=>e.classList.remove('ain')),1100)}
 function render0(){try{revBadge()}catch(e){}
   document.querySelectorAll('.tb').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));try{window.TBP&&requestAnimationFrame(TBP)}catch(e){}
-  $('calendar-routines').hidden=view!=='cal';
   $('calview').hidden=view!=='cal';$('progview').hidden=view!=='prog';$('weekview').hidden=view!=='week';$('denview').hidden=view!=='den';
   if(view==='prog'){renderProg();return}if(view==='week'){renderWeekView();return}if(view==='den'){renderDen();return}
   renderWeek();renderDay();
@@ -2619,10 +2611,6 @@ function rutTick(){if(!(col||LOCAL_ONLY)||!RUT().length||_genBusy||Date.now()<_g
   if(e>_rutEnd||_rutDay!==today){const e0=_rutEnd,d0=_rutDay;_rutEnd=e;_rutDay=today;_genBusy=true;
     genRut().then(ok=>{_genBusy=false;if(!ok){_rutEnd=e0;_rutDay=d0;_genWait=Date.now()+60000}},()=>{_genBusy=false;_rutEnd=e0;_rutDay=d0;_genWait=Date.now()+60000})}}
 function rutDays(){return F.rmode==='all'?[0,1,2,3,4,5,6]:F.rmode==='wd'?[0,1,2,3,4]:(F.days||[]).slice().sort()}
-function openCalendarRoutines(){
-  openSheet('<div class="ph"><h2>Rutinler</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+rutBox()+'</div>');
-  $('close').onclick=closeSheet;wireRut();
-}
 function rutBox(){const R=RUT();
   return '<div class="box" id="rutbox"><p class="hint" style="margin:0">Seçtiğin günlerde takvimine kendiliğinden eklenen görevler (ör. her gün paragraf, cumartesi branş denemesi).</p>'+
     (R.length?'<div class="dl">'+R.map(r=>'<div><span>'+esc(r.title)+' <span class="m">· '+esc(daysLbl(r.days))+' · '+esc(fmt(+r.dk||0))+(r.cat==='den'?' · '+esc(((r.exam?r.exam+' ':'')+(r.ders||'')).trim()||'Branş')+' denemesi':r.cat==='gd'?' · '+esc(r.exam||'TYT')+' genel deneme':'')+'</span></span><button class="btn sm" data-re="'+esc(r.id)+'">Düzenle</button></div>').join('')+'</div>':'')+
@@ -2726,7 +2714,6 @@ document.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{view=b.dataset.v;rend
   addEventListener('resize',()=>snap());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(snap);setTimeout(snap,60);snap()})();
 
 $('setbtn').onclick=openSettings;$('bellbtn').onclick=openNotif;
-$('calendar-routines').onclick=openCalendarRoutines;
 $('fab').onclick=()=>openAdd();
 /* ---------- bugün butonu, kaydırma, uzun basma ---------- */
 $('month').addEventListener('click',e=>{if(e.target.id==='gotoday'){swipeDir=cur<today?1:-1;cur=today;weekStart=monday(today);monthCur=today.slice(0,7);buzz(6);render()}
@@ -3417,7 +3404,7 @@ function drawForm(){
     b+='<div class="f"><label>Tekrarla</label><div class="seg" id="rseg">'+[['no',F.rutEdit?'Kapat':'Yok'],['all','Her gün'],['wd','Hafta içi'],['sel','Seç']].map(([v,l])=>'<button type="button" data-r="'+v+'" aria-pressed="'+(rm===v)+'">'+l+'</button>').join('')+'</div>'+
       (rm==='sel'?'<div class="dchips" id="rdays">'+DN.map((g,i)=>'<button type="button" data-d="'+i+'" aria-pressed="'+ds.includes(i)+'">'+g+'</button>').join('')+'</div>':'')+
       '<p class="hint" style="margin:0">'+(rm==='no'?(F.rutEdit?'Kapatırsan rutin silinir; geçmiş ve tamamlanmış görevler kalır.':'Her gün ya da belirli günlerde tekrar eden bir görevse seç; takvimine kendiliğinden eklenir.'):
-        (F.rutEdit?'Değişiklik bugünden sonraki, tamamlanmamış görevlere uygulanır.':'Seçtiğin günlerde takvimine kendiliğinden eklenir. Takvim → Rutinler’den değiştirebilirsin.'))+'</p></div>'}
+        (F.rutEdit?'Değişiklik bugünden sonraki, tamamlanmamış görevlere uygulanır.':'Seçtiğin günlerde takvimine kendiliğinden eklenir. Ayarlar → Rutin görevler’den değiştirebilirsin.'))+'</p></div>'}
   if(F.rutEdit)b+='<button class="btn danger" id="rdel">Rutini sil</button>';
   if(F.edit&&T[F.id]?.done)b+='<button class="btn" id="bres">'+(F.cat==='den'?'Sonuç ve karneyi düzenle':F.cat==='gd'?(T[F.id].den&&D[T[F.id].den]?'Süreyi ve karneyi düzenle':'Karne ekle · süreyi düzenle'):'Bitirme süresini düzenle')+'</button>';
   if(F.edit)b+='<div class="row"><button class="btn" id="bcp">Yarına kopyala</button><button class="btn" id="bmv">Yarına taşı</button><button class="btn danger" id="bdel">Sil</button></div>'+
@@ -3848,6 +3835,7 @@ function openSettings(){themeFont('def');themeFont('orm');
   openSheet('<div class="ph"><h2>Ayarlar</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb setpb">'+
     sec('gor','Görünüm','Tema, karanlık mod, animasyon, titreşim',themeBox(),1)+
     sec('plan','Plan ve süreler','Günlük hedef, video hızı, senin hızın',b)+
+    sec('rut','Rutin görevler','Her gün ya da belirli günlerde tekrar eden görevler',rutBox(),1)+
     sec('tek','Tekrar aralıkları','Konu bitince kaç gün arayla hatırlatılsın','<div class="box" id="arabox">'+araBox()+'</div>',1)+
     sec('aix','Yapay zekâdan program','Verilerini hazır promptla kopyala, ChatGPT ya da Claude’dan program al','<div class="box"><p class="hint" style="margin:0">Kaynak ilerlemen, sıradaki video ve testler, planlı ve kalan görevler, son günlerin ve deneme sonuçların hazır bir istek metniyle birlikte kopyalanır.</p><button class="btn primary" id="aixgo">Verileri hazırla</button> <button class="btn" id="aix-return-settings">AI yanıtını uygula</button></div>',1)+
     sec('hes','Hesap ve yedek',window.PWA?'Google hesabı, eşitleme, yedekler':'Yedekler','<div class="box" id="bkbox"></div>')+
@@ -3855,7 +3843,7 @@ function openSettings(){themeFont('def');themeFont('orm');
   if($('pwah')){const ac=$('acbox'),ai=$('aibox'),ib=$('instbox');if(ac)$('sec-hes').prepend(ac);if(ib)$('sec-hes').prepend(ib);if(ai)$('sec-ai').append(ai);[...$('pwah').children].forEach(x=>$('sec-hes').append(x));$('pwah').remove()}
   $('panel').querySelectorAll('details.sec').forEach(d=>d.ontoggle=()=>{SO[d.dataset.sec]=d.open||undefined;try{localStorage.setItem('mk-sec',JSON.stringify(SO))}catch(e){}});
   $('aixgo').onclick=openAIX;$('aix-return-settings').onclick=resumeAIPlan;
-  backupBox();wireAra();wireTheme();if(window.PWA_WIRE)PWA_WIRE();
+  backupBox();wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
   $('close').onclick=closeSheet;
   $('s-learn').onchange=e=>{S.learn=e.target.checked;saveSettings()};
   $('s-speed').onchange=e=>{S.speed=+e.target.value;saveSettings()};
