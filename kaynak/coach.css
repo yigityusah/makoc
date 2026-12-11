@@ -1,0 +1,28 @@
+.coach{min-width:0;overflow-wrap:anywhere}
+details.coach,.coach details{padding:12px 14px;background:var(--sheet);border:1px solid var(--line);border-radius:15px;margin:8px 0}
+.coach summary{font-weight:600;cursor:pointer;padding:3px 0;color:var(--ink)}
+.coach summary::marker{color:var(--dc,var(--mark))}
+.coach-line,.coach-choice{display:flex;gap:5px;flex-direction:column;border-top:1px solid var(--line);padding:11px 0;font-size:.91rem;overflow-wrap:anywhere}
+.coach-line small,.coach-stats span{color:var(--muted)}
+.coach-choice{flex-direction:row;align-items:center;gap:12px;cursor:pointer}
+.coach-choice input{width:20px;height:20px;accent-color:var(--mark);flex:none}
+.coach-grade,#coach-day{margin-top:8px;width:100%}
+.coach-actions,.coach-steps,.coach-stats{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.coach-actions a{text-decoration:none}
+.coach-stats span{padding:10px;background:var(--paper);border-radius:12px;flex:1;font-size:.77rem}
+.coach-stats b{display:block;font:600 1rem var(--display);color:var(--ink);margin-top:5px}
+.coach-steps span,.coach-status{font-size:.76rem;padding:4px 8px;background:var(--paper);border-radius:8px;color:var(--muted)}
+.coach-steps .passed{background:var(--done-soft);color:var(--done)}
+.coach-steps .active{background:var(--mark-soft);color:var(--mark)}
+.coach-meter{height:6px;background:var(--paper);border-radius:6px;overflow:hidden}
+.coach-meter i{display:block;height:100%;background:var(--mark);transform-origin:left}
+.loss-grid{display:grid;grid-template-columns:1fr 22% 22%;gap:10px;align-items:center}
+.loss-grid input{min-width:0;width:100%;padding:10px 6px;background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:10px;font-size:16px}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.noanim) .coach-meter i{animation:coach-fill .38s ease-out}
+  html:not(.noanim) details.coach[open]>:not(summary),html:not(.noanim) #coach-detail{animation:coach-rise .22s ease-out}
+  html:not(.noanim) .coach .btn{transition:transform .15s ease-out}
+  html:not(.noanim) .coach .btn:active{transform:scale(.975)}
+}
+@keyframes coach-fill{from{transform:scaleX(0)}}
+@keyframes coach-rise{from{opacity:.3;transform:translateY(4px)}}
