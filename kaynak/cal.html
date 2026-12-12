@@ -1069,6 +1069,7 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
 .f textarea.axt{min-height:200px;font-size:.74rem;font-family:ui-monospace,Menlo,monospace;line-height:1.4}
 .f label .m{color:var(--muted);font-weight:500;letter-spacing:0}
 /*COACH_CSS*/
+/*YKS_CSS*/
 </style>
 
 <div id="splash" hidden aria-hidden="true"><svg viewBox="0 0 100 100"><defs><clipPath id="spc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="currentColor"/><g clip-path="url(#spc)"><path class="spf" d="M25.20 66.36 C32.02 57.68 40.08 35.98 46.90 26.68 C49.38 24.20 52.48 24.82 54.34 27.92 C56.20 35.36 57.44 44.66 59.92 50.24 C62.40 55.20 64.88 58.30 67.98 60.16 C71.70 61.71 75.42 62.33 78.52 62.64 C73.56 64.19 65.50 65.43 57.44 65.74 C45.04 66.05 33.88 66.23 25.20 66.36 Z"/></g></svg></div>
@@ -1258,12 +1259,18 @@ const km=(g,k)=>(S.km&&S.km[g]&&S.km[g][k])||{};
 function setKM(g,k,f,v){const o={...km(g,k)};if(v)o[f]=v;else delete o[f];S.km={...(S.km||{}),[g]:{...((S.km||{})[g]||{}),[k]:o}};saveSettings()}
 let _ks=null,_ksKey='';
 function doneDates(){const dd={};Object.values(T).forEach(t=>{const rs=t.done?(t.refs||[]):(t.seen||[]),dt=t.done||t.date<=today?t.date:today;rs.forEach(r=>{if(!dd[r]||dt>dd[r])dd[r]=dt})});const P=S.pre||{};Object.keys(P).forEach(k=>{if(!dd[k])dd[k]=P[k]});return dd}
+// Konu eşleşmeleri yalnız kaynak değiştiğinde yenilenir. Bitişler her seferinde yeniden hesaplanır.
+const topicBuckets=new WeakMap();
 function konuStat(g,dd){const map=MK[g];if(!map)return [];dd=dd||doneDates();const ss=SRC.filter(s=>!s.hidden&&s.exam+' '+s.ders===g);
   const grouped=ss.map(s=>{
+    const cached=topicBuckets.get(s);
+    if(cached&&s.id!=='geo-v'&&cached.items===s.items&&cached.length===s.items.length&&cached.g===g)return cached;
     const buckets=MUF[g].map(()=>[]);
     const items=s.type==='video'?parVideoItems(s):s.items.map((_,i)=>ITEM[s.id+'#'+i]);
     for(const it of items)if(it)for(const j of map[it.konu]||[])buckets[j].push(it.k);
-    return {s,buckets};
+    const group={s,buckets,items:s.items,length:s.items.length,g};
+    topicBuckets.set(s,group);
+    return group;
   });
   return MUF[g].map(([k],i)=>{let vNA=true,vAll=true,vD='',sNA=true,sD=null;
     for(const {s,buckets} of grouped){const ks=buckets[i];if(!ks.length)continue;
@@ -1397,6 +1404,7 @@ function renderHead(){const el=$('hchips');if(!el)return;const W=dayWork(),yk=S.
     ch('',IC.w,nf1(wk/60)+' sa','bu hafta','Bu hafta çalıştığın süre')}
 let _dprev=null;
 /*COACH*/
+/*YKS_LAB*/
 function renderDay(){
   renderCarry();try{planBar()}catch(e){}renderHead();try{INSTALL_UI()}catch(e){}
   const ts=viewTasks(cur),dn=ts.reduce((a,t)=>a+spent(t),0),tot=ts.reduce((a,t)=>a+planMin(t),0),goal=S.target*60,sc=Math.max(goal,tot);
@@ -1479,7 +1487,7 @@ function renderProg(){pvInit();const st=itemStatus(),dd=doneDates();
   h+='<div class="phero">'+ring(kn?kd/kn:0,'konu')+'<div class="phs"><div class="phl"><span>Konu</span><b class="num">'+cd+'<small>/'+kn+' bitti</small></b></div>'+
     '<div class="phl"><span>Video</span><b class="num">'+ntr(V[0])+'<small>/'+ntr(V[1])+' · %'+pct(V[0],V[1])+'</small></b></div>'+
     '<div class="phl"><span>Soru</span><b class="num">'+ntr(Q[0])+'<small>/'+ntr(Q[1])+' · %'+pct(Q[0],Q[1])+'</small></b></div></div></div>';
-  h+=plansBox();
+  h+=YksLab.menu(false)+plansBox();
   h+='<div class="box ppri2"><div class="bxh"><h3>Önce bunlar</h3><span class="m">Çok soru çıkan, bitmemiş'+(hasMiss||hasAcc?', zorlandığın':'')+'</span></div>'+
     (PR.length?PR.map(x=>{const on=x.r.K&&x.r.K.t.on;return '<button class="prr2" data-g="'+esc(x.g)+'" data-i="'+x.r.i+'" style="--dc:'+dcolor(x.g)+'"><span class="pn"><b>'+esc(x.r.k)+'</b><span class="m"><span class="dsw"></span>'+esc(x.g)+(on?' · bitti':x.r.p>0?' · %'+Math.round(x.r.p*100)+' bitti':'')+(x.r.miss?' · denemede '+x.r.miss+' Y/B':'')+(accLow(x.r.acc)?' · testlerde %'+Math.round(accR(x.r.acc)*100):'')+'</span></span><span class="kw w'+kwLv(x.r.e)+'">'+kwTxt(x.r.e)+'</span><span class="chev" aria-hidden="true">›</span></button>'}).join('')
       :'<p class="hint" style="margin:0">Ağırlığı yüksek, bitmemiş konu kalmadı.</p>')+'</div>';
@@ -2338,7 +2346,7 @@ function drawExam(){const P=XP,L=examPick(),C=examCalc(L),pb=$('pb'),y=pb?pb.scr
   const selL=L.filter(o=>P.sel.has(o.s.id)),rest=L.filter(o=>!P.sel.has(o.s.id));
   openSheet('<div class="ph"><h2>Sınava kadar planla</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="pb">'+
     '<p class="hint" style="margin:0">Seçtiğin kaynakların hepsi sınavdan önce biter mi, görürsün. İstersen her biri için hedef tarihli canlı bitirme planı kurulur.</p>'+
-    '<div class="f"><label>Sınav</label><div class="seg" id="xex">'+['TYT','AYT','Birlikte'].map(e=>'<button type="button" data-e="'+e+'" aria-pressed="'+(P.ex===e)+'">'+e+' · '+esc(trDate(e==='AYT'?addD(S.yks||YKS0,1):(S.yks||YKS0)))+'</button>').join('')+'</div></div>'+
+    YksLab.launch('sim','Takvimi değiştirmeden senaryo dene')+'<div class="f"><label>Sınav</label><div class="seg" id="xex">'+['TYT','AYT','Birlikte'].map(e=>'<button type="button" data-e="'+e+'" aria-pressed="'+(P.ex===e)+'">'+e+' · '+esc(trDate(e==='AYT'?addD(S.yks||YKS0,1):(S.yks||YKS0)))+'</button>').join('')+'</div></div>'+
     '<div class="g2"><div class="f"><label for="xbuf">Sınavdan önce boş hafta</label><input id="xbuf" type="number" inputmode="numeric" min="0" max="20" step="1" value="'+P.buf+'"><p class="hint">Deneme ve genel tekrar için.</p></div>'+
     '<div class="f"><label for="xhrs">Günlük toplam (sa)</label><input id="xhrs" type="number" inputmode="decimal" min="0.5" max="16" step="0.5" value="'+P.hrs+'"><p class="hint">Mevcut görevler ve rutinler düşülür. Birlikte seçeneğinde TYT tarihi esas alınır.</p></div></div>'+
     '<div class="f"><label>Çalışma günleri</label>'+dayChips('xd',P.days,P.alt)+altBlock('xw',P)+'</div>'+
@@ -2730,7 +2738,7 @@ function delRut(rid){const r=(S.rut||{})[rid];if(!r)return;const sk=(S.rskip||{}
   {const k={...S.rut};delete k[rid];S.rut=k}if(S.rskip){const k={...S.rskip};delete k[rid];S.rskip=k}saveSettings();closeSheet();render();
   toast('Rutin silindi'+(gone.length?' · '+gone.length+' gelecek görev kaldırıldı':''),()=>{S.rut={...(S.rut||{}),[rid]:r};if(sk)S.rskip={...(S.rskip||{}),[rid]:sk};saveSettings();gone.forEach(t=>{T[t.id]=t;saveTask(t)});_rutEnd='';render()})}
 function nextOrder(d){const ts=dayTasks(d);return ts.length?Math.max(...ts.map(t=>t.order??0))+1:0}
-function copyTo(t,d){const n={...t,id:uid(),date:d,done:false,order:nextOrder(d)};delete n.originalDate;delete n.shifts;delete n.loss;delete n.seen;delete n.actual;delete n.karne;delete n.extraRound;delete n.dy;delete n.res;delete n.rid;delete n.rdate;put(n);return n}
+function copyTo(t,d){const n={...t,id:uid(),date:d,done:false,order:nextOrder(d)};delete n.originalDate;delete n.shifts;delete n.loss;delete n.lab;delete n.labTime;delete n.seen;delete n.actual;delete n.karne;delete n.extraRound;delete n.dy;delete n.res;delete n.rid;delete n.rdate;put(n);return n}
 /* yarım görev başka güne taşınınca: yapılan kısım eski günde "tamamlandı" olarak kalır, kalan kısım taşınır */
 const SPLITS={};
 function remFrac(t){const sn=new Set(t.done?[]:(t.seen||[])),R=(t.refs||[]).filter(r=>ITEM[r]);if(!sn.size||!R.length)return 1;
@@ -3608,7 +3616,11 @@ function saveForm(){
   const previous=F.edit&&T[F.id];
   if(previous){
     for(const key of ['originalDate','shifts','finishedOn','grade'])if(previous[key]!=null)t[key]=previous[key];
-    if(previous.loss&&previous.cat===t.cat&&previous.kaynak===t.kaynak)t.loss=previous.loss;
+    if(previous.cat===t.cat&&previous.kaynak===t.kaynak&&(previous.refs?.[0]||'')===(t.refs?.[0]||'')){
+      if(previous.loss)t.loss=previous.loss;
+      if(previous.lab)t.lab=previous.lab;
+      if(previous.labTime)t.labTime=previous.labTime;
+    }
     if(previous.date!==t.date)trackShift(t,previous.date,t.date);
   }
   if(previous&&previous.cat===t.cat&&previous.kaynak===t.kaynak){
@@ -4216,7 +4228,7 @@ function revList(){const dd=doneDates(),out=[],index=coachIndex();
   return out.sort((a,b)=>a.eff<b.eff?-1:1)}
 function rqList(){const o=[];Object.entries(S.rq||{}).forEach(([g,m])=>Object.entries(m||{}).forEach(([k,d])=>{if(d)o.push({g,k,d,plan:Object.values(T).find(t=>!t.done&&t.rev&&t.rev.g===g&&t.rev.k===k&&t.rev.s==='rq')?.date||null})}));return o}
 function setRQ(g,k,v){const m={...((S.rq||{})[g]||{})};if(v)m[k]=v;else delete m[k];S.rq={...(S.rq||{}),[g]:m};saveSettings()}
-let _bn=-1;function revBadge(){const td=iso(new Date()),n=revList().filter(r=>r.eff<=td&&!r.plan).length+rqList().filter(r=>!r.plan).length;const b=$('bellbadge');if(b){b.textContent=n;b.hidden=!n;if(n!==_bn&&_bn>=0&&n>0){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}_bn=n}}
+let _bn=-1;function revBadge(){const td=iso(new Date()),pending=YksLab.reminders(),n=pending.n+pending.z+revList().filter(r=>r.eff<=td&&!r.plan).length+rqList().filter(r=>!r.plan).length;const b=$('bellbadge');if(b){b.textContent=n;b.hidden=!n;if(n!==_bn&&_bn>=0&&n>0){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}_bn=n}}
 function openReviewIntervals(){
   openSheet('<div class="ph"><h2>Tekrar aralıkları</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+araBox()+'</div>'+
     '<div class="pf"><button type="button" class="btn" id="back-to-reviews">Tekrarlara dön</button></div>');
@@ -4231,7 +4243,7 @@ function openNotif(){
   const rqrow=r=>'<div class="nrow" style="--dc:'+dcolor(r.g)+'"><div><span class="ng"><span class="dsw"></span>'+esc(r.g)+'</span><b>'+esc(r.k)+'</b><span class="m">Deneme analizinden eklendi · '+dt(r.d)+'</span>'+(r.plan?'<span class="st p">Programda · '+dt(r.plan)+'</span>':'')+'</div>'+(r.plan?'':acts(r.g,r.k,'rq',true))+'</div>';
   const clr=due.filter(r=>!r.plan).length+RQ.filter(r=>!r.plan).length;
   openSheet('<div class="ph"><h2>Tekrarlar</h2><div class="phb"><button class="btn sm" id="review-intervals" type="button">Tekrar aralıkları</button><button class="x" id="close" aria-label="Kapat">×</button></div></div><div class="pb">'+
-    (clr?'<div class="nclr"><button class="btn sm danger" id="nclr">Bekleyen tekrarları temizle ('+clr+')</button><span class="hint">Silinen konuların tekrarı bugünden itibaren yeniden sayılır, aralık dolunca tekrar hatırlatılır.</span></div>':'')+
+    YksLab.reminders().html+(clr?'<div class="nclr"><button class="btn sm danger" id="nclr">Bekleyen tekrarları temizle ('+clr+')</button><span class="hint">Silinen konuların tekrarı bugünden itibaren yeniden sayılır, aralık dolunca tekrar hatırlatılır.</span></div>':'')+
     '<h4 class="nh">Tekrar zamanı gelenler · '+due.length+'</h4>'+(due.length?due.map(r=>row(r,true)).join(''):'<p class="hint">Şu an zamanı gelen tekrar yok.</p>')+
     (RQ.length?'<h4 class="nh">Denemeden tekrara koyduklarım · '+RQ.length+'</h4>'+RQ.map(rqrow).join(''):'')+
     '<h4 class="nh">Önümüzdeki 7 gün · '+soon.length+'</h4>'+(soon.length?soon.map(r=>row(r,false)).join(''):'<p class="hint">Yakında tekrar yok.</p>')+
@@ -4511,7 +4523,7 @@ function renderDen(){const topics=topicAnalysis(),dt=s=>parse(s).getDate()+' '+M
     const YB=denKind==='g'?Object.values(D).filter(x=>!denEx||x.exam===denEx).reduce((a,x)=>Object.values(x.g||{}).reduce((b,o)=>[b[0]+(+o.y||0),b[1]+(+o.b||0)],a),[0,0]):brDone().reduce((a,t)=>[a[0]+(+t.karne.y||0),a[1]+(+t.karne.b||0)],[0,0]);
     k.push(['Yanlış',String(YB[0])],['Boş',String(YB[1])]);
     h+='<div class="dkpi">'+k.map(x=>'<div><span>'+x[0]+'</span><b class="num">'+esc(x[1])+'</b>'+(x[2]?'<small>'+esc(x[2])+'</small>':'')+'</div>').join('')+'</div>'}
-  h+=netBox();
+  h+=YksLab.menu(true)+netBox();
   h+=topicBox(topics);
   if(denKind==='b')h+=decisionReport(brDone());
   const dens=(denKind==='g'?Object.values(D).filter(x=>!denEx||x.exam===denEx).map(x=>({x,date:x.date})):branchRecords().map(t=>({t,date:t.date}))).sort((a,b)=>a.date<b.date?1:-1);
@@ -4552,14 +4564,14 @@ function openDenEdit(x,isNew){const W=x,fromK=W.src==='ai'||W.src==='pdf',keep=(
     '<div class="seg" id="dexe">'+['TYT','AYT'].map(v=>'<button data-v="'+v+'" aria-pressed="'+(v===W.exam)+'">'+v+'</button>').join('')+'</div>'+
     (W.src==='ai'?'<p class="hint revban" style="margin:0">Karneden yapay zekâ ile okundu — kaydetmeden önce sayıları kontrol et.</p>':W.src==='pdf'?'<p class="hint revban" style="margin:0">'+(W.part?'Karneden yalnız ders toplamları okunabildi; yanlış ve boşların konularını kendin gir.':'Karnenin PDF’inden okundu (yapay zekâ kullanılmadı). Kaydetmeden önce bir göz at.')+'</p>':'')+
     (fromK?'<div class="dwarn" id="dwarn"></div>':'')+
-    '<p class="hint" style="margin:0">Sadece girdiğin dersler kaydedilir. D/Y/B ders toplamları isteğe bağlı (net için); konu satırlarına yanlış (Y) ve boş (B) sayılarını yaz.</p>';
+    '<p class="hint" style="margin:0">Sadece girdiğin dersler kaydedilir. D/Y/B ders toplamları isteğe bağlı (net için); konu satırlarında toplam soru (S), yanlış (Y) ve boş (B) gir. S alanı, net potansiyelini hesaplamak için kullanılır.</p>';
     gs.forEach(g=>{const o=W.g[g]||{},K=o.k||{},has=Object.keys(K).length||o.d!=null,all=[...MUF[g].map(m=>m[0]),'Diğer'],Q=o.q&&Object.keys(o.q).length?o.q:null,val=k=>K[k]&&(+K[k][0]||+K[k][1]);
       /* karneden geldiyse yalnız denemede sorulan (ya da yanlış/boş olan) konular; gerisi "Diğer konular" altında */
       const vis=!fromK||allG.has(g)?all:Q?all.filter(k=>Q[k]||val(k)):Object.keys(K).length?all.filter(val):all,hid=all.length-vis.length,ks=vis;
       const sy=Object.values(K).reduce((s,v)=>[s[0]+(+v[0]||0),s[1]+(+v[1]||0)],[0,0]);
       b+='<details class="dg"'+(has&&fromK?' open':'')+' style="--dc:'+dcolor(g)+'"><summary><span><span class="dsw"></span>'+esc(g)+'</span><span class="m num" data-sum="'+esc(g)+'">'+(sy[0]+sy[1]?sy[0]+' Y · '+sy[1]+' B':'')+'</span></summary>'+
         '<div class="dyb">'+['d','y','b'].map(f=>'<label>'+({d:'Doğru',y:'Yanlış',b:'Boş'})[f]+'<input type="text" inputmode="numeric" data-g="'+esc(g)+'" data-f="'+f+'" value="'+(o[f]??'')+'"></label>').join('')+'</div>'+
-        '<div class="kin">'+ks.map(k=>{const v=K[k]||[];return '<div><span>'+esc(k)+(Q&&Q[k]?' <small class="m">· '+Q[k]+' soru</small>':'')+'</span><input type="text" inputmode="numeric" aria-label="'+esc(k)+' yanlış" placeholder="Y" data-g="'+esc(g)+'" data-k="'+esc(k)+'" data-i="0" value="'+(v[0]||'')+'"><input type="text" inputmode="numeric" aria-label="'+esc(k)+' boş" placeholder="B" data-g="'+esc(g)+'" data-k="'+esc(k)+'" data-i="1" value="'+(v[1]||'')+'"></div>'}).join('')+'</div>'+(hid?'<button type="button" class="linkbtn kmore" data-allg="'+esc(g)+'">+ Denemede olmayan konular ('+hid+')</button>':fromK&&allG.has(g)&&(Q||Object.keys(K).length)?'<button type="button" class="linkbtn kmore" data-allg="'+esc(g)+'">Yalnız denemedeki konuları göster</button>':'')+'</details>'});
+        '<div class="kin yl-count"><div><span>Konu</span><b>S</b><b>Y</b><b>B</b></div>'+ks.map(k=>{const v=K[k]||[];return '<div><span>'+esc(k)+'</span><input type="text" inputmode="numeric" aria-label="'+esc(k)+' toplam soru" placeholder="S" data-g="'+esc(g)+'" data-k="'+esc(k)+'" data-i="q" value="'+(+Q?.[k]||'')+'"><input type="text" inputmode="numeric" aria-label="'+esc(k)+' yanlış" placeholder="Y" data-g="'+esc(g)+'" data-k="'+esc(k)+'" data-i="0" value="'+(v[0]||'')+'"><input type="text" inputmode="numeric" aria-label="'+esc(k)+' boş" placeholder="B" data-g="'+esc(g)+'" data-k="'+esc(k)+'" data-i="1" value="'+(v[1]||'')+'"></div>'}).join('')+'</div>'+(hid?'<button type="button" class="linkbtn kmore" data-allg="'+esc(g)+'">+ Denemede olmayan konular ('+hid+')</button>':fromK&&allG.has(g)&&(Q||Object.keys(K).length)?'<button type="button" class="linkbtn kmore" data-allg="'+esc(g)+'">Yalnız denemedeki konuları göster</button>':'')+'</details>'});
     b+='<label class="chk"><input type="checkbox" id="after-round"> Kaydedince ikinci turu aç</label>';
     return '<div class="ph"><h2>Deneme karnesi</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+b+'</div><div class="pf"><div class="row">'+(isNew?'':'<button class="btn danger" id="ddel">Sil</button>')+'<button class="btn primary" id="dsave">Kaydet</button></div></div>'};
   const n=v=>{v=String(v).replace(/[^0-9]/g,'');return v===''?null:+v};
@@ -4571,12 +4583,18 @@ function openDenEdit(x,isNew){const W=x,fromK=W.src==='ai'||W.src==='pdf',keep=(
     if($('dkd'))$('dkd').onclick=e=>{W.date=e.currentTarget.dataset.d;keep();const y=$('panel').querySelector('.pb')?.scrollTop||0;$('panel').innerHTML=draw();wire();const pb=$('panel').querySelector('.pb');if(pb)pb.scrollTop=y};
     $('panel').querySelectorAll('#dexe button').forEach(b=>b.onclick=()=>{W.exam=b.dataset.v;keep();$('panel').innerHTML=draw();wire()});
     $('panel').querySelectorAll('.dyb input').forEach(i=>i.oninput=()=>{const o=W.g[i.dataset.g]||(W.g[i.dataset.g]={k:{}});o[i.dataset.f]=n(i.value);keep();warn()});
-    $('panel').querySelectorAll('.kin input').forEach(i=>i.oninput=()=>{const g=i.dataset.g,o=W.g[g]||(W.g[g]={k:{}});o.k=o.k||{};const a=o.k[i.dataset.k]||[0,0];a[+i.dataset.i]=n(i.value)||0;if(a[0]||a[1])o.k[i.dataset.k]=a;else delete o.k[i.dataset.k];
+    $('panel').querySelectorAll('.kin input').forEach(i=>i.oninput=()=>{const g=i.dataset.g,o=W.g[g]||(W.g[g]={k:{}});o.k=o.k||{};
+      if(i.dataset.i==='q'){o.q=o.q||{};const q=n(i.value);if(q)o.q[i.dataset.k]=q;else delete o.q[i.dataset.k];keep();warn();return}
+      const a=o.k[i.dataset.k]||[0,0];a[+i.dataset.i]=n(i.value)||0;if(a[0]||a[1])o.k[i.dataset.k]=a;else delete o.k[i.dataset.k];
       const sy=Object.values(o.k).reduce((s,v)=>[s[0]+v[0],s[1]+v[1]],[0,0]);const el=$('panel').querySelector('[data-sum="'+CSS.escape(g)+'"]');if(el)el.textContent=sy[0]+sy[1]?sy[0]+' Y · '+sy[1]+' B':'';keep();warn()});
     $('dsave').onclick=()=>{const g={};EXG[W.exam].forEach(k=>{const o=W.g[k];if(!o)return;const kk=Object.fromEntries(Object.entries(o.k||{}).filter(([,v])=>v[0]||v[1]));
         if(Object.keys(kk).length||Object.keys(o.q||{}).length||o.d!=null||o.y!=null||o.b!=null)g[k]={d:o.d??null,y:o.y??null,b:o.b??null,k:kk,...(o.q?{q:o.q}:{})}});
       if(!Object.keys(g).length){toast('En az bir derse yanlış/boş ya da D/Y/B gir');return}
-      const sv={...W,ad:(W.ad||'').trim()||W.exam+' deneme',g};delete sv.un;delete sv.t;delete sv.part;if(D[sv.id]?.loss)sv.loss=D[sv.id].loss;if(D[sv.id]?.extraRound)sv.extraRound=D[sv.id].extraRound;saveDen(sv);if(W.tid&&T[W.tid]&&T[W.tid].den!==W.id){T[W.tid].den=W.id;put(T[W.tid])}const launch=$('after-round').checked;
+      for(const [subject,o] of Object.entries(g))for(const [topic,count] of Object.entries(o.q||{})){
+        const [y,b]=o.k?.[topic]||[0,0];
+        if(+count>0&&+count<+y+ +b){toast(subject+' · '+topic+' için soru sayısı yanlış ve boşlardan az.');return}
+      }
+      const sv={...W,ad:(W.ad||'').trim()||W.exam+' deneme',g};delete sv.un;delete sv.t;delete sv.part;if(D[sv.id]?.lab)sv.lab=D[sv.id].lab;if(D[sv.id]?.loss)sv.loss=D[sv.id].loss;if(D[sv.id]?.extraRound)sv.extraRound=D[sv.id].extraRound;saveDen(sv);if(W.tid&&T[W.tid]&&T[W.tid].den!==W.id){T[W.tid].den=W.id;put(T[W.tid])}const launch=$('after-round').checked;
       kdDel(W.id);closeSheet();toast('Deneme kaydedildi');view='den';render();if(launch)openSecondRound(sv.id,false)};
     if($('ddel'))$('ddel').onclick=e=>{const b=e.target;if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Emin misin?';return}delDen(W.id);const tk=W.tid&&T[W.tid];if(tk&&tk.den===W.id){delete tk.den;put(tk)}closeSheet();toast('Deneme silindi');render()};
   };

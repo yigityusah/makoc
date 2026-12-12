@@ -77,6 +77,10 @@ T['AYT Biyoloji']={
  'Üreme Sistemi ve Embriyonik Gelişim':'1,1,-,-,1,-,-,-,-','Komünite ve Popülasyon Ekolojisi':'2,1,2,2,2,2,2,-,2','Genden Proteine':'2,2,2,1,2,2,3,2,3',
  'Canlılık ve Enerji':'-,-,1,1,1,-,-,-,-','Fotosentez ve Kemosentez':'1,1,1,-,1,1,1,1,1','Hücresel Solunum':'1,1,-,1,-,1,1,1,-','Bitki Biyolojisi':'2,2,2,-,2,2,-,3,2',
  'Canlılar ve Çevre':'-,1,-,1,-,1,-,1,1'}
+# Yıl ve konu bazında çalışma ekranının çevrimdışı verisi.
+from pathlib import Path
+past={'years':Y,'topics':{g:{k:row(v) for k,v in t.items()} for g,t in T.items()}}
+Path(__file__).with_name('past.json').write_text(json.dumps(past, ensure_ascii=False, separators=(',',':'))+'\n')
 EXP={'TYT Türkçe':40,'TYT Matematik':30,'TYT Geometri':10,'AYT Geometri':None,'TYT Fizik':7,'TYT Kimya':7,'TYT Biyoloji':6,'TYT Tarih':5,'TYT Coğrafya':5,'TYT Felsefe':5,'TYT Din Kültürü':5,'AYT Matematik':None,'AYT Fizik':14,'AYT Kimya':13,'AYT Biyoloji':13}
 for k,t in T.items():
     sums=[sum(row(v)[i] for v in t.values()) for i in range(9)]

@@ -24,3 +24,13 @@ Paralel Plan, 2027 kampının henüz hiç başlamadığı Katı Cisimler için K
 - Makonu bağlantısı, seçilen konu adıyla arama veya soru ekleme sayfasını açar. Fotoğraf ve yanlış kayıtları Makoç'a kopyalanmaz.
 
 Testler için depo kökünde `node --test kaynak/tests/*.test.cjs` ve `python3 -m unittest discover -s kaynak/tests` çalıştırılır.
+
+## YKS araçları
+
+`kaynak/yks.js` ve `kaynak/yks.css` derlemede uygulamaya gömülür. Çıkmış soruların yaklaşık konu dağılımı `kaynak/agirlik/build_kw.py` içindeki 2018–2026 tablosundan üretilen `past.json` dosyasındadır. ÖSYM kitapçıklarının metni ve cevapları bu dosyada yer almaz.
+
+- **Denemeler → YKS · Deneme araçları** menüsünde net potansiyeli, çözme sırası, yorgunluk, iki günlük prova ve soru etiketleri bulunur. Net potansiyeli deneme tarihine kadar tamamladığın konuları dikkate alır. Karne toplamları yeterli değilse soru dağılımını elle girebilirsin. Yorgunluk için soruları çözdüğün sıraya göre üç bölümün sonuçlarını gir.
+- **İlerleme → Konular → YKS · Çalışma araçları** menüsünden kalıcılık, kaynak verimi, senaryo, çıkmış sorular, ilk hamle ve soru arşivi açılır. Simülasyonun sonuçları yaklaşık değerlerdir ve takvime yazılmaz.
+- Kalıcılık sınavları varsayılan olarak konu bitişinden 14, 30 ve 60 gün sonradır. Soruları kitaptan çöz. Cevap anahtarı olan sorular otomatik kontrol edilir. Diğerleri için sonucu sen işaretlersin. Çan simgesi bekleyen sınavları ve tamamlanan konulara ait 0 bilgi sorularını da gösterir.
+- 0 bilgi sayılarını belirli bir soruyla eşleştirmek için **Denemeler → Net kaybı → 0 bilgi · Soru eşleştir** düğmesini kullan.
+- İlk hamle antrenmanı aynı tarayıcı profilinde, aynı site kökeninde Makonu’nun sakladığı geometri görsellerini seçtiğinde salt okunur açar. Makonu'nun bulutuna bağlanmaz. Örnek çizimler ve cihazdan seçtiğin fotoğraflar da kullanılabilir. Antrenman sayacı bu cihazda tutulur.

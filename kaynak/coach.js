@@ -319,7 +319,7 @@ function lossSummary(dens){
   return '<div class="box coach"><h3>Net kaybı · '+nfmt(sum)+' net</h3><p class="hint">'+graded+'/'+dens.length+' deneme sınıflandırıldı. Her yanlış doğruya dönerse +1,25, her boş doğruya dönerse +1 net.</p>'+
     totals.map(([y,b],i)=>'<div class="coach-line"><span>'+lossReasons[i]+' · '+y+' Y / '+b+' B · <b>'+nfmt(values[i])+'</b></span><div class="coach-meter"><i style="width:'+100*values[i]/(sum||1)+'%"></i></div></div>').join('')+
     '<p class="hint">İkinci turda doğru çözülen '+recovered+' boş var. Bu sonuç ilk turun teorik kaybına eklenmez.</p>'+
-    '<div class="f"><label for="loss-exam">Deneme seç</label><select id="loss-exam">'+dens.map(({x,t,date},i)=>'<option value="'+i+'">'+esc(date+' · '+(t?denT(t):x.ad))+((x||t).loss?validLoss(x||t,!!t)?' ✓':' · yeniden sınıflandır':'')+'</option>').join('')+'</select></div><button id="loss-edit" class="btn sm">Nedenleri gir / düzenle</button></div>';
+    '<div class="f"><label for="loss-exam">Deneme seç</label><select id="loss-exam">'+dens.map(({x,t,date},i)=>'<option value="'+i+'">'+esc(date+' · '+(t?denT(t):x.ad))+((x||t).loss?validLoss(x||t,!!t)?' ✓':' · yeniden sınıflandır':'')+'</option>').join('')+'</select></div><div class="coach-actions"><button id="loss-edit" class="btn sm">Nedenleri gir / düzenle</button><button id="loss-zero" class="btn sm">0 bilgi · Soru eşleştir</button></div></div>';
 }
 function editLoss({x,t}){
   const record=x||t,limits=lossLimits(record,!!t);
@@ -339,6 +339,8 @@ function editLoss({x,t}){
   $('loss-save').onclick=()=>{
     const rows=read();if(!rows)return;
     if((t?T:D)[record.id]!==record)return toast('Deneme değişti. Yeniden aç.');
+    const tagged=YksLab.zeroCounts(record.lab?.questions);
+    if(rows[0][0]<tagged.y||rows[0][1]<tagged.b)return toast('Önce arşivde eşleştirilen 0 bilgi sorularını düzenle.');
     record.loss={rows:rows.map(([y,b])=>({y,b})),pub:$('coach-pub').value.trim()};
     if(t)put(record);else saveDen(record);
     closeSheet();renderDen();
@@ -368,6 +370,9 @@ function stability(series){
     [...publishers].map(([name,a])=>'<div class="coach-line">'+esc(name)+' · '+a.length+' deneme · ort. '+nfmt(avg(a))+'</div>').join('')+'</details>';
 }
 function wireScores(dens){
+  if($('loss-zero'))$('loss-zero').onclick=()=>{
+    const {t,x}=dens[+$('loss-exam').value];YksLab.tagQuestion((t?'b:':'g:')+(t||x).id,null,true);
+  };
   if($('loss-edit'))$('loss-edit').onclick=()=>editLoss(dens[+$('loss-exam').value]);
   if($('net-goal'))$('net-goal').onchange=e=>{
     const a=e.target;

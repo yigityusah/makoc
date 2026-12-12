@@ -1,0 +1,40 @@
+.yl,.yl-menu{min-width:0;overflow-wrap:anywhere;color:var(--ink)}
+.yl{display:flex;flex-direction:column;gap:13px}
+.yl h3{font-size:1rem;margin:7px 0 0}
+.yl .hint,.yl .f,.yl .coach-stats,.yl .coach-actions{margin:0}
+.yl small,.yl-menu small{display:block;color:var(--muted);font-size:.8rem;font-weight:400}
+.yl-menu>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin-top:12px}
+.yl-menu button,.yl-item,.yl-tile,.yl-hero,.yl details{display:block;width:100%;text-align:left;min-width:0;white-space:normal;padding:12px;border-radius:15px;background:var(--paper);color:var(--ink);border:1px solid var(--line);font:inherit}
+.yl-item+.yl-item,.yl-tile+.yl-tile,.yl-tile .coach-stats,.yl-tile .f,.yl details[open]>summary{margin-top:7px}
+.yl summary{font-weight:600;cursor:pointer}
+.yl details[open]>summary{margin:0 0 10px}
+.yl details>*+*,#yl-challenge>*+*,#yl-report>*+*,#yl-local>*+*,#yl-solution>*+*{margin-top:10px}
+.yl .btn{white-space:normal;max-width:100%;height:auto;min-height:38px}
+.yl .btn:not(.primary){align-self:flex-start}
+.yl-menu button b,.yl-item b{font-size:.92rem;font-weight:650}
+.yl-menu button:hover,.yl-item:hover,.yl-menu button:focus-visible{border-color:var(--mark)}
+.yl .coach-stats span{min-width:78px;overflow-wrap:normal;border:1px solid var(--line)}
+.yl-hero{background:linear-gradient(110deg,var(--mark-soft),var(--sheet))}
+.yl-hero h2{font:700 1.65rem var(--display);margin:4px 0;color:var(--mark)}
+.yl-row{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:10px;padding:10px 0;font-size:.88rem}
+.yl-row strong{flex:none;max-width:43%;text-align:right;font-variant-numeric:tabular-nums}
+.yl-nums,.yl-parts,.yl-past{display:grid;align-items:center;font-size:.82rem;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.yl-parts{grid-template-columns:40px repeat(4,minmax(0,1fr))}
+.yl-past{grid-template-columns:minmax(0,1fr) repeat(3,minmax(36px,15%))}
+.yl input[type=number]{width:100%;min-width:0;background:var(--sheet);color:var(--ink);border-radius:9px;border:1px solid var(--line);padding:10px 5px;font:inherit;font-size:16px;appearance:textfield;-moz-appearance:textfield}
+.yl input::-webkit-inner-spin-button,.yl input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.yl select,.yl input{max-width:100%;min-width:0;text-overflow:ellipsis}
+.yl .f{min-width:0}
+.yl .yl-options{max-height:34vh;overflow-y:auto}
+.yl [role=alert]{color:var(--mark);margin:0}
+.yl :is([role=alert],#yl-local,#yl-report):empty{display:none}
+.yl-canvas{position:relative;overflow:hidden;border:1px solid var(--line);background:#fff;border-radius:14px}
+.yl-canvas canvas{display:block;width:100%;height:auto}
+#yl-pen{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.kin.yl-count>div{grid-template-columns:minmax(0,1fr) repeat(3,minmax(38px,15%));gap:4px;padding-inline:6px}
+.yl-count input{padding-inline:2px}
+.yl-count b{text-align:center}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.noanim) .yl-menu[open] button,html:not(.noanim) .yl-hero{animation:coach-rise .24s ease-out}
+ html:not(.noanim) .yl-menu button:active,html:not(.noanim) .yl-item:active{transform:scale(.985)}
+}

@@ -2,6 +2,9 @@ import json,sys,os
 fb=sys.argv[1] if len(sys.argv)>1 else None
 cal=open('cal.html').read()
 cal=cal.replace('/*COACH*/',open('coach.js').read()).replace('/*COACH_CSS*/',open('coach.css').read())
+past=open('agirlik/past.json').read().replace('<',r'\u003c')
+lab=open('yks.js').read().replace('/*PAST_YKS*/null',past)
+cal=cal.replace('/*YKS_LAB*/',lab).replace('/*YKS_CSS*/',open('yks.css').read())
 data=open('sources_all.json').read().replace('<','\\u003c')
 cal=cal.replace('/*DATA*/',data).replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
 i=cal.index('</style>')+len('</style>')
