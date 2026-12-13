@@ -1,0 +1,232 @@
+/* İki yeni tema. Renkler takvim, analizler ve formlar tarafından paylaşılır. */
+html.t-oky.m-l{
+  --paper:#f0f6fc;--sheet:#fff;--ink:#102d4e;--muted:#506b86;--line:#d6e3f1;--on:#fff;
+  --mark:#115ac4;--mark-soft:#e1eeff;--done:#00786d;--done-soft:#e1f7f1;
+  --c-video:#604ab9;--c-den:#ac5417;--mtx:#fff;color-scheme:light}
+html.t-oky.m-d{
+  --paper:#081522;--sheet:#10243a;--ink:#ecf6ff;--muted:#a0b9d2;--line:#243f59;--on:#061829;
+  --mark:#80bcff;--mark-soft:#193757;--done:#5de1cc;--done-soft:#103939;
+  --c-video:#b8acff;--c-den:#ffb882;--mtx:#071927;color-scheme:dark}
+html.t-gun.m-l{
+  --paper:#fdf5f2;--sheet:#fffcfb;--ink:#3d2039;--muted:#795c6e;--line:#efdbda;--on:#fff;
+  --mark:#b43155;--mark-soft:#ffe2e4;--done:#7e4798;--done-soft:#f3e7f9;
+  --c-video:#6943ad;--c-den:#a75617;--mtx:#fff;color-scheme:light}
+html.t-gun.m-d{
+  --paper:#1b101e;--sheet:#2a192b;--ink:#fff1eb;--muted:#d0aec1;--line:#492f46;--on:#2d1124;
+  --mark:#ff92a4;--mark-soft:#512339;--done:#d5abff;--done-soft:#402453;
+  --c-video:#c3a3ff;--c-den:#ffb276;--mtx:#2e1222;color-scheme:dark}
+html:is(.t-oky,.t-gun){
+  --body:system-ui,-apple-system,"Segoe UI",sans-serif;--display:var(--body);--r:18px;--rc:12px;--rs:9px;
+  --viz:var(--mark);--c-ser:var(--muted);--c-sb:var(--mark);--c-sb-s:var(--mark-soft);
+  --c-video-s:color-mix(in srgb,var(--c-video) 12%,var(--sheet));--c-den-s:color-mix(in srgb,var(--c-den) 12%,var(--sheet));
+  --c-ser-s:color-mix(in srgb,var(--muted) 10%,var(--sheet));--shadow:0 6px 24px -14px color-mix(in srgb,var(--ink) 26%,transparent)}
+html:is(.t-oky,.t-gun).m-d{--shadow:none}
+html:is(.t-oky,.t-gun) body{background-image:radial-gradient(ellipse at 90% 0%,var(--mark-soft),transparent 63%);background-size:100% 480px;background-repeat:no-repeat}
+html:is(.t-oky,.t-gun) .brand .wm{color:var(--mark)}
+html:is(.t-oky,.t-gun) :is(.btn.primary,.seg button[aria-pressed=true]){background:var(--mark);border-color:var(--mark);color:var(--on)}
+.th-oky{--tp:#eff6ff;--ti:#102d4e;--t1:#185dc2;--t2:#059c99;--t3:#6aaff9}
+.th-gun{--tp:#fff2ed;--ti:#45233d;--t1:#b63255;--t2:#874a99;--t3:#fc9a53}
+html.m-d .th-oky{--tp:#10243a;--ti:#ecf6ff;--t1:#80bcff;--t2:#5de1cc}
+html.m-d .th-gun{--tp:#2a192b;--ti:#fff1eb;--t1:#ff92a4;--t2:#d5abff}
+.thc .vpreview{position:absolute;bottom:0;left:0;width:100%;height:43%}
+.thc .thn{display:flex;align-items:center;justify-content:space-between;width:100%}
+.thc[aria-pressed=true] .thn:after{content:'✓';font-size:.8rem;text-align:center;border-radius:50%;background:var(--mark);color:var(--on);width:19px;height:19px}
+html{--sky:#171b23;--dusk:#424856;--sun:#fff;--trend:#767b86;--gi:var(--mark-soft);--gl:color-mix(in srgb,var(--sheet) 88%,transparent)}
+html.t-oky{--sky:#0a2857;--dusk:#1158a7;--sun:#6ef2de;--trend:var(--done)}
+html.t-gun{--sky:#471c46;--dusk:#ae405d;--sun:#ffc47a;--trend:var(--done)}
+html.t-pas{--sky:#583665;--dusk:#a9457b;--sun:#ffd1e4;--trend:var(--c-video)}
+html.t-orm{--sky:#103d32;--dusk:#34644b;--sun:#cdf6a3;--trend:var(--c-video)}
+html.t-def{--sky:#482923;--dusk:#95422b;--sun:#ffcf8e;--trend:var(--done)}
+html.m-d{--gl:color-mix(in srgb,var(--sheet) 90%,transparent);--gi:color-mix(in srgb,var(--mark) 15%,transparent)}
+html.m-d.t-mono{--trend:#acafb6}
+html .vi{width:20px;height:20px;display:inline-block;vertical-align:-.24em;flex:none;stroke:currentColor;stroke-width:1.85;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+/* İstatistik ve ilerleme */
+:is(.kpi,.dkpi>div,.phl)>span .vi,h3 .vi{width:17px;height:17px;color:var(--viz);vertical-align:-.28em}
+:is(.kpi,.dkpi>div)>span{font:600 .76rem/1.4 var(--body)}
+#weekview .kpi b,#denview .dkpi b{display:block;font:750 1.35rem/1.3 var(--body);letter-spacing:-.035em;margin-top:4px}
+#weekview .kpi:nth-child(2),#denview .dkpi>div:nth-child(2){background:var(--mark-soft);border-color:transparent}
+#weekview .kpi:nth-child(2) span,#denview .dkpi>div:nth-child(2) :is(span,small){color:var(--ink)}
+#progview .phero{gap:16px;padding:16px;background:linear-gradient(115deg,var(--mark-soft),var(--sheet) 60%)}
+.phs{gap:9px}
+.phl{position:relative;padding-bottom:8px;border:0}
+.phl:last-child{padding-bottom:8px}
+.phl:after{content:"";height:4px;position:absolute;inset:auto 0 0;border-radius:6px;background:linear-gradient(90deg,var(--viz) var(--pc),var(--line) var(--pc))}
+.phl:nth-child(2){--viz:var(--c-video)}.phl:nth-child(3){--viz:var(--done)}
+.pdr .sbar{height:8px;margin-top:3px}
+#weekview .box,#denview .box,#progview .box{min-width:0;border-radius:var(--r)}
+.vchart h3 .vi,.vsubjects h3 .vi{margin-right:6px;width:19px;height:19px}
+.vkey{display:flex;flex-wrap:wrap;gap:5px 14px;align-items:center;color:var(--muted);font-size:.74rem}
+.vkey span{display:inline-flex;align-items:center;gap:5px}
+.vkey span:before{content:"";width:10px;height:10px;border-radius:3px;background:var(--viz)}
+.vkey .vplan:before,.vplot .vplan{background:color-mix(in srgb,var(--viz) 24%,var(--sheet))}
+.vkey .vgoal:before,.vkey .vmean:before{border-top:2px dashed var(--ink);width:15px;height:0;background:none;border-radius:0}
+.vkey .vmean:before{border-color:var(--trend)}
+.vplot{position:relative;display:grid;grid-template-columns:repeat(var(--count),1fr);height:155px;margin:13px 0 22px 41px}
+.vplot .vrule,.vplot .vtarget{position:absolute;width:100%;border-top:1px solid var(--line);pointer-events:none}
+.vplot .vtarget{border-top:1.25px dashed var(--ink);opacity:.8}
+.vrule span{position:absolute;right:calc(100% + 7px);transform:translateY(-50%);font-size:.68rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.vplot button{position:relative;display:flex;align-items:end;justify-content:center;gap:5%;padding:0 2px;min-width:0;background:none;border:0;border-radius:7px 7px 0 0}
+.vplot button[aria-pressed=true]{background:color-mix(in srgb,var(--viz) 6%,transparent)}
+.vplot button i{display:block;border-radius:5px 5px 0 0;width:32%;max-width:21px;transform-origin:bottom}
+.vplot .vactual{background:linear-gradient(var(--viz),color-mix(in srgb,var(--viz) 72%,var(--sheet)))}
+.vplot button span{color:var(--muted);position:absolute;top:calc(100% + 5px);font-size:.7rem;line-height:1.3}
+.vplot button[aria-pressed=true] span{color:var(--viz);font-weight:750}
+#vweeks .vplot{margin-bottom:36px}
+#vweeks .vplot i{width:61%;max-width:32px}
+#vweeks .vplot span:not(.vrule span){max-width:26px}
+.vinspect{border-radius:var(--rc);background:color-mix(in srgb,var(--viz) 6%,var(--sheet));padding:11px 12px;font-size:.79rem;line-height:1.45;font-variant-numeric:tabular-nums}
+.vsplit{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}
+.vdonut{display:flex;align-items:center;justify-content:center;flex-direction:column;width:138px;height:138px;position:relative;font-size:.89rem}
+.vdonut svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.vdonut span,.vdata small,.vrowhead{font-size:.73rem;color:var(--muted)}
+.vdata{flex:1 1 320px;min-width:0;font-size:.8rem}
+.vdata>div{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:4px;padding:9px 0;align-items:center;overflow-wrap:anywhere}
+.vdata>div+div{border-top:1px solid var(--line)}
+.vdata>div>:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+#nchart .vkey{margin-bottom:7px}
+#nchart .nline{stroke-width:2.6}
+#ntip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;margin-top:10px}
+#ntip span{overflow-wrap:anywhere}
+#ntip b{font-size:.96rem;color:var(--viz)}
+#ntip small{grid-column:1/-1;color:var(--muted);font-size:.76rem}
+@media(min-width:720px){
+  #weekview .kpis,#denview .dkpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #denview .dkpi{grid-column:1/-1}
+  .vplot{height:200px}
+  .vdata>div{grid-template-columns:2fr 1fr 1fr}
+  .vsky{padding:19px 23px}
+  .vsky .vgauge{width:110px}
+  #tasks .card{padding:16px 15px 16px 21px}
+  #tasks .card .right{gap:15px}
+}
+@media(min-width:900px) and (min-height:560px) and (orientation:landscape){
+  .vw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .vw>*{grid-column:1/-1}
+  #vdaily,#vweeks{grid-column:auto;grid-row:3}
+  #vweeks .vplot{height:186px}
+  .vw .vsubjects,.vw .vchart+.box{grid-column:auto}
+  .wrap{gap:22px}
+  body{padding-top:26px}
+  #calview .calgrid{column-gap:30px}
+  #lh{font-size:1.32rem}
+  #calview .listh{margin:5px 0}
+  .vempty{min-height:415px;justify-content:center}
+  .vempty>svg{width:195px}
+}
+@media(max-width:420px){
+  #weekview .kpi{padding:11px}
+  .phl{gap:4px}
+  #progview .phero{gap:11px;padding:13px}
+  .phero .vgauge{width:79px}
+  .phl .vi{display:none}
+  .vsky{padding-left:16px}
+  .vsky .vgauge{width:91px}
+  #sum .velapsed strong{font-size:1.52rem}
+}
+@media(max-width:374px){
+  #hchips .hc{gap:4px}
+  #hchips .hc .vi{width:15px}
+  #hchips .hc b{font-size:.93rem}
+  #days .day .dd{width:25px;height:25px}
+  #days .day .dm{font-size:.59rem}
+  #days{gap:1px}
+  #calview .week .nav{width:21px}
+  #sum .vstrip{padding:11px 10px;font-size:.73rem;gap:4px}
+  #sum .vstrip b{font-size:.78rem}
+  #sum .vstrip .vi{display:none}
+  .vsky{padding:13px}
+  .vsky .vgauge{width:79px}
+  .vgauge b,#sum .vgauge b{font-size:1.12rem}
+  .phl small{font-size:.65rem}
+  .phl b{font-size:.88rem}
+  .phero .vgauge{width:67px}
+  #weekview .kpi span{font-size:.7rem}
+  #weekview .kpi span .vi{display:none}
+  #weekview .kpi b{font-size:1.07rem}
+  .vplot button span,.vrule span{font-size:.64rem}
+  .vdata{font-size:.73rem}
+  #tasks .dur{font-size:.8rem}
+}
+@keyframes vfill{from{stroke-dashoffset:var(--start)}to{stroke-dashoffset:var(--offset)}}
+@keyframes vgrow{from{transform:scaleY(0)}}
+@keyframes vtrace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes vfade{from{opacity:0;translate:0 5px}}
+@keyframes vtab{0%{scale:.85}55%{scale:1.13}100%{scale:1}}
+@media(prefers-reduced-motion:no-preference){
+  .vfill{animation:vfill .79s var(--ease) both}
+  .vplot button i{animation:vgrow .5s var(--ease) var(--delay) both}
+  #nsvg .nline{stroke-dasharray:1;animation:vtrace .7s var(--ease) both}
+  #nsvg .varea,#nsvg .ndot,.vempty>svg,.ain .vhorizon{animation:vfade .5s var(--ease) both}
+  .ain{animation-duration:.32s;animation-delay:calc(var(--i,0)*25ms)}
+  #tbin .tb[aria-selected=true] .vi{animation:vtab .37s var(--ease)}
+  #days .day,.vplot button,.top .gear,#tasks .card{transition:background-color .2s,border-color .2s,box-shadow .2s}
+  @media(hover:hover){
+    .vplot button:hover,#days .day:not(.cur):hover,.week .nav:hover{background:var(--mark-soft)}
+    #tasks .card:hover{border-color:color-mix(in srgb,var(--dc) 50%,var(--line));box-shadow:0 8px 20px -12px color-mix(in srgb,var(--dc) 35%,transparent)}
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  html *,html *:before,html *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* Makonu ve cihaz içi kota göstergesi */
+.mk-active{padding-block:0;overflow:hidden}
+.mk-active .wrap{height:calc(100vh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));gap:8px;padding-top:8px}
+.mk-active .top .wm svg{height:20px}
+.mk-active .brand>div{gap:3px}
+#makonuview{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+#mk-frame{border:0;width:100%;flex:1;min-height:0;background:var(--paper);border-radius:var(--r)}
+#mk-loading{font-size:.86rem;align-self:center;margin:12px}
+#mk-tools{display:flex;gap:4px;padding:4px;border:1px solid var(--line);background:var(--sheet);border-radius:var(--r)}
+#mk-tools button{flex:1;min-width:0;background:none;font-size:.84rem;font-weight:650;border:0;border-radius:var(--rc);padding:8px 2px}
+#mk-tools button[aria-label]{flex:.64}
+#mk-tools button[aria-pressed=true]{background:var(--mark-soft);color:var(--viz)}
+#mk-tools #mk-plan{display:flex;align-items:center;justify-content:center;gap:5px;flex:1.18;background:var(--viz);color:var(--on)}
+#mk-plan .vi{width:17px;height:17px}
+#mq-reviews:empty{display:none}
+.mq-due summary{font-weight:650;cursor:pointer;font-size:.9rem}
+.mq-due summary::marker{color:var(--viz)}
+.mq-due[open]>summary,.mq-due .coach-actions{margin:0 0 9px}
+.mq-choice,.mq-line{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:11px 0;font-size:.89rem;cursor:pointer}
+.mq-choice input,#mq-due{flex:none;accent-color:var(--mark);width:19px;height:19px;vertical-align:middle}
+.mq-choice:has(input:checked){background:var(--mark-soft)}
+.mq-line button:first-child{text-align:left;border:none;background:none;padding:4px 0}
+.mq-choice span,.mq-line button:first-child{flex:1;overflow-wrap:anywhere;font-weight:550}
+:is(.mq-choice,.mq-line) small{display:block;margin-top:3px;color:var(--muted);font-weight:400}
+.mq-fields{display:grid;grid-template-columns:1.65fr 1fr 1fr;gap:9px}
+.mq-fields .f,.mq-fields input{min-width:0;width:100%}
+.mq-fields .f label{font-size:.76rem}
+#mq-foot{align-items:center}
+#mq-foot .hint{flex:1}
+#mq-foot .btn{flex:none}
+#mq-choose .hint{margin:0}
+#mk-quota progress{width:100%;height:10px;accent-color:var(--viz)}
+#mk-quota .high progress{accent-color:var(--c-den)}
+#mk-quota label span{display:flex;justify-content:space-between;font-size:.83rem;gap:6px;flex-wrap:wrap}
+#mk-quota .hint{margin:0}
+#mk-quota a{color:var(--viz);font-weight:650;font-size:.88rem}
+@media(max-width:480px){
+  .mk-active #mk-frame{width:calc(100% + 24px);margin-inline:-12px}
+  #mk-tools button{font-size:.78rem}
+  .mq-fields{grid-template-columns:1fr 1fr}
+  .mq-fields .f:first-child{grid-column:1/-1}
+}
+@media(max-width:359px){
+  #mk-tools{gap:1px}
+  #mk-tools button{font-size:.73rem}
+  #mk-plan .vi{display:none}
+}
+
+.classic :is(#tasks .ck,#coach-day,.setpb .sec>summary,.kpi,.dkpi,.phl) .vi{display:none}
+.classic #sum .pring{--sz:72px}
+.classic #sum .sumk{column-gap:10px}
+@media(max-width:420px){
+  .classic #sum .sumk{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .classic #sum .sumk b{font:700 .78rem var(--body)}
+}
+
+.mq-choice img{width:56px;height:46px;object-fit:contain;background:#fff;border-radius:7px;border:1px solid var(--line)}
+#mk-quota progress{appearance:none;border:none;height:6px;border-radius:8px;overflow:hidden;background:var(--line)}
+#mk-quota progress::-webkit-progress-bar{background:var(--line)}
+#mk-quota progress::-webkit-progress-value{background:var(--viz)}
+#mk-quota .high progress::-webkit-progress-value{background:var(--c-den)}

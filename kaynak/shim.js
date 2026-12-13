@@ -2,6 +2,7 @@
 window.PWA=true;
 const FB_EMBED=/*FBCFG*/null;
 let cfg=FB_EMBED;try{cfg=cfg||JSON.parse(localStorage.getItem('fb-config')||'null')}catch(e){}
+/*METER*/
 let fbP=null;
 function fb(){if(!cfg)return Promise.resolve(null);if(fbP)return fbP;
   fbP=(async()=>{const B='https://www.gstatic.com/firebasejs/10.12.2/';
@@ -35,9 +36,9 @@ const getKeys=()=>{try{return JSON.parse(localStorage.getItem(KEYS)||'{}')||{}}c
 const KT='ai-keys-t',keysT=()=>{try{return +(localStorage.getItem(KT)||0)}catch(e){return 0}};
 const setLocal=(k,t)=>{try{localStorage.setItem(KEYS,JSON.stringify(k));localStorage.setItem(KT,String(t))}catch(e){}};
 async function keyDoc(){const f=await (window.FB||fb)();if(!f||!f.user)return null;return {f,ref:f.F.doc(f.db,'users',f.user.uid,'gizli','ai')}}
-async function pushKeys(){try{const d=await keyDoc();if(!d)return false;await d.f.F.setDoc(d.ref,{k:getKeys(),t:keysT()||Date.now()});return true}catch(e){console.warn('ai-keys push',e);return false}}
+async function pushKeys(){try{const d=await keyDoc();if(!d)return false;await Meter.write(d.f.F.setDoc(d.ref,{k:getKeys(),t:keysT()||Date.now()}));return true}catch(e){console.warn('ai-keys push',e);return false}}
 const full=o=>Object.fromEntries(Object.entries(o||{}).filter(([,v])=>v));
-async function pullKeys(){try{const d=await keyDoc();if(!d)return;const s=await d.f.F.getDoc(d.ref),L=getKeys(),lt=keysT(),R=s.exists()?(s.data()||{}):null,rt=R?+R.t||0:0;
+async function pullKeys(){try{const d=await keyDoc();if(!d)return;const s=await Meter.read(d.f.F.getDoc(d.ref)),L=getKeys(),lt=keysT(),R=s.exists()?(s.data()||{}):null,rt=R?+R.t||0:0;
     let next=null;
     if(!R){if(Object.keys(full(L)).length){if(!lt)setLocal(L,Date.now());await pushKeys()}return}
     if(!lt){next={...full(R.k),...Object.fromEntries(Object.entries(full(L)).filter(([p])=>!(R.k||{})[p]))}}
@@ -111,12 +112,12 @@ window.claude={use:async n=>{
   if(n==='db'){const f=await fb();if(!f||!f.user)return null;const {F,db}=f;
     return {collection:p=>{const pr=p.split('/'),uid=pr[2],sub=pr[3]==='_y'?'yedek':pr[3]==='_d'?'deneme':pr[3]==='_k'?'kaynak':'gorevler',c=F.collection(db,'users',uid,sub);
       const wrap=s=>({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()}))});
-      return {get:async()=>wrap(await F.getDocs(c)),
+      return {get:async()=>wrap(await Meter.read(F.getDocs(c))),
         /* yalnızca belirli bir zamandan sonra değişen görevler (uygulamaya geri dönünce hafif yenileme) */
-        since:async u=>wrap(await F.getDocs(F.query(c,F.where('u','>',u)))),
-        doc:id=>{const r=F.doc(c,id);return {set:v=>F.setDoc(r,v),delete:()=>F.deleteDoc(r),
+        since:async u=>wrap(await Meter.read(F.getDocs(F.query(c,F.where('u','>',u))))),
+        doc:id=>{const r=F.doc(c,id);return {set:v=>Meter.write(F.setDoc(r,v)),delete:()=>Meter.write(F.deleteDoc(r),'remove'),
           /* sunucudan oku (çevrimdışıysa hata verir; böylece eski önbellekle karar verilmez) */
-          get:async()=>{const x=await F.getDocFromServer(r);return {exists:x.exists(),data:()=>x.data()}}}}}}}}
+          get:async()=>{const x=await Meter.read(F.getDocFromServer(r));return {exists:x.exists(),data:()=>x.data()}}}}}}}}
   if(n==='downloads')return {save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}}
   if(n==='sample')return AI;
   return null}};

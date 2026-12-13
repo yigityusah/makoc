@@ -5,11 +5,14 @@ cal=cal.replace('/*COACH*/',open('coach.js').read()).replace('/*COACH_CSS*/',ope
 past=open('agirlik/past.json').read().replace('<',r'\u003c')
 lab=open('yks.js').read().replace('/*PAST_YKS*/null',past)
 cal=cal.replace('/*YKS_LAB*/',lab).replace('/*YKS_CSS*/',open('yks.css').read())
+cal=cal.replace('/*VISUALS*/',open('visuals.js').read()).replace('/*VISUALS_CSS*/',open('visuals.css').read())
+cal=cal.replace('/*MAKONU*/',open('makonu.js').read())
 data=open('sources_all.json').read().replace('<','\\u003c')
 cal=cal.replace('/*DATA*/',data).replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
 i=cal.index('</style>')+len('</style>')
 head,body=cal[:i],cal[i:]
-shim=open('shim.js').read()
+head+='<style id="modern-layout">'+open('layout.css').read()+'</style>'
+shim=open('shim.js').read().replace('/*METER*/',open('meter.js').read())
 if fb: shim=shim.replace('/*FBCFG*/null',json.dumps(json.load(open(fb))))
 base="""<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-title" content="Makoç"><meta name="application-name" content="Makoç"><link rel="manifest" href="manifest.webmanifest"><script>/* Samsung Internet'in uygulama paketleyicisi Paylaş hedefli bildirimi kuramıyor: ona Paylaş'sız bildirim ver */if(/SamsungBrowser/i.test(navigator.userAgent)){var _mf=document.querySelector('link[rel=manifest]');if(_mf)_mf.href='manifest-sb.webmanifest'}</script><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">

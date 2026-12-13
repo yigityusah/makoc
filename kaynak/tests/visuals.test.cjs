@@ -1,0 +1,62 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const test=require('node:test');
+const assert=require('node:assert/strict');
+
+const source=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+function storage(){
+  const data=new Map();
+  return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+}
+function charts(){
+  const ctx={document:{body:{classList:{toggle(){}}}},localStorage:storage(),$:()=>({}),
+    today:'2026-12-14',cur:'2026-12-14',dmy:()=>'',fmt:String,esc:String};
+  return vm.runInNewContext(source('visuals.js').replace('Visual.init();','Visual;')
+    .replace('return {layout,','return {netScale,rolling,layout,'),ctx);
+}
+
+test('Günlük hedefe kalan süre çalışılan dakikalardan hesaplanır',()=>{
+  const v=charts();
+  const html=v.day({plan:310,done:127,goal:300,total:2,count:1});
+  assert.match(html,/Hedefe <b>173/);
+  assert.match(html,/%42/);
+  assert.doesNotMatch(html,/NaN|Infinity/);
+  assert.match(v.day({plan:0,done:301,goal:300,total:1,count:1}),/Hedefi <b>1/);
+});
+test('Net ekseni eksi ve sabit serileri kapsar',()=>{
+  for(const values of [[-2.25,-2,-3],[-1,1],[50,50],[68,68.25],[12,0,120]]){
+    const {lo,hi,step}=charts().netScale(values);
+    assert.ok(step>0&&hi>lo&&(hi-lo)/step<=6);
+    assert.ok(values.every(x=>x>=lo&&x<=hi));
+  }
+});
+test('Hareketli ortalama yalnızca son beş sonucu içerir',()=>{
+  const values=[0,20,30,40,50,60].map(n=>({n}));
+  assert.deepEqual(Array.from(charts().rolling(values)),[null,null,null,null,28,40]);
+});
+test('Makonu’da çözülen, planlanan ve aynı tekrar için tamamlanan sorular yeniden beklemez',()=>{
+  const tab={},ctx={Visual:{classic:false},T:{a:{mq:'a'},b:{mq:'b',done:true,mqDue:10},c:{mq:'c',done:true,mqDue:2}},
+    localStorage:storage(),today:'2026-12-14',document:{querySelector:()=>tab,addEventListener(){}}};
+  const api=vm.runInNewContext(source('makonu.js').replace('return {display,refresh,','return {set:q=>questions=q,display,refresh,')+'\nMakonu;',ctx);
+  api.set(['a','b','c','d','e'].map(id=>({id,at:10,status:id==='d'?'solved':'open',due:id==='e'?'2026-12-15':'2026-12-14'})));
+  assert.equal(api.count(),1);
+  delete ctx.T.a;assert.equal(api.count(),2);
+});
+test('Firestore sayacı önbelleği ve başarısız yazmaları atlar, boş sorguyu sayar',async()=>{
+  const localStorage=storage(),cfg={projectId:'test'};
+  const meter=vm.runInNewContext(source('meter.js')+'\nMeter;',{
+    window:{},cfg,localStorage,document:{getElementById:()=>null}
+  });
+  await meter.read({size:15,metadata:{fromCache:true}});
+  await meter.read({size:2});
+  await meter.read({size:0});
+  await meter.write(true);
+  await meter.write(true,'remove');
+  await assert.rejects(meter.write(Promise.reject(Error('fail'))));
+  const key='mk-firestore-test',state=JSON.parse(localStorage.getItem(key));
+  assert.deepEqual([state.read,state.write,state.remove],[3,1,1]);
+  localStorage.setItem(key,JSON.stringify({...state,day:'2000-01-01'}));
+  await meter.read({});
+  assert.equal(JSON.parse(localStorage.getItem(key)).write,0);
+});

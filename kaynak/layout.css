@@ -1,0 +1,84 @@
+/* Ayarlar > Görünüm ile klasik düzene geçilince bu stil sayfası devreden çıkar. */
+html.t-mono.m-l{--paper:#f7f8fa;--sheet:#fff;--muted:#62656b;--line:#e2e4e8}
+html.t-mono.m-d{--paper:#08090a;--sheet:#141518;--muted:#a7aab1;--line:#2b2d32}
+html.t-mono{--r:14px;--rc:10px;--rs:7px;--shadow:0 3px 12px -8px #0002}
+html.t-mono :is(.box,.btn,.iconbtn,.seg,.card,.dg,.pcard,.nrow){border-radius:var(--rc)}
+html.t-pas.m-l{--muted:#736376;--viz:#b7386d}
+html.t-def.m-l{--muted:#716552}
+.top .gear{border-radius:50%;color:var(--ink)}
+.top .gear .vi,#tbin .vi{width:21px;height:21px}
+#fab .vi{width:26px;height:26px;stroke-width:2.4}
+#tbin .tb[aria-selected=true]{color:var(--viz)}
+#tbin .tb[aria-selected=true] .vi{stroke-width:2.1}
+#tabbar #tbin{box-shadow:0 5px 24px -9px #0004,0 1px 4px #0000000a}
+#tabbar #fab{box-shadow:0 6px 20px -6px color-mix(in srgb,var(--mark) 55%,transparent)}
+.setpb .sec>summary .vi,.top .gear:hover{color:var(--viz)}
+#hchips{gap:0;border-radius:var(--r);border:1px solid var(--line);background:var(--sheet);padding:12px 0;box-shadow:var(--shadow);grid-template-columns:repeat(auto-fit,minmax(28%,1fr))}
+#hchips .hc{padding:0 4px;gap:8px;justify-content:center;border-radius:0;border:0;background:none;box-shadow:none}
+#hchips .hc+.hc{border-left:1px solid var(--line)}
+#hchips .hc .vi{display:block;stroke:currentColor;fill:none;color:var(--viz)}
+#hchips .hc:nth-child(2) .vi{color:var(--c-den)}
+#hchips .hc:last-child .vi{color:var(--done)}
+#hchips .hc b{font:750 1.07rem/1.15 var(--body);letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#hchips .hc small{font-size:.7rem;margin-top:2px}
+.week .nav,.mhd .nav{display:grid;place-items:center;padding:0;border-radius:var(--rc)}
+#calview .week{gap:0}
+#calview .week .nav{width:25px}
+#days{gap:3px}
+#days .day{border-radius:var(--rc);gap:5px;padding:7px 0}
+#days .day.cur{background:var(--mark-soft)}
+#days .day .dd{font:700 .94rem/1 var(--body);width:29px;height:29px;border:0;border-radius:50%}
+#days .day.cur .dd{background:var(--viz);color:var(--on)}
+#days .day.today:not(.cur) .dd{box-shadow:inset 0 0 0 1px var(--viz);color:var(--viz)}
+#days .day .dn,#days .day .dm{font:550 .67rem/1.15 var(--body);text-transform:none;letter-spacing:-.02em;margin:0}
+#days .day.cur :is(.dn,.dm){color:var(--ink)}
+#days .day.full .dd:after{inset:-3px;border-width:1.5px;border-color:var(--done);opacity:.75}
+#days .day.wk .dd:before{inset:-3px;width:auto;height:auto;border-radius:50%;background:conic-gradient(var(--done) calc(var(--pg)*1turn),var(--line) 0);mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px))}
+#month{font-weight:550;gap:4px}
+#month .todaybtn{padding:4px 12px}
+#sum{gap:0;border-radius:calc(var(--r) + 3px);padding:0;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
+.vsky{isolation:isolate;position:relative;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(115deg,var(--sky),var(--dusk));color:#fff;padding:13px 17px 15px 21px;gap:6px}
+.vhorizon{width:100%;height:100%;position:absolute;inset:0;z-index:-1;color:var(--sun);mask-image:linear-gradient(90deg,transparent 8%,#000 78%)}
+.vnow{display:grid;gap:5px}
+.vnow h2{font:600 .85rem/1.35 var(--body);color:var(--sun);letter-spacing:.01em}
+.velapsed{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px;font-size:.87rem;color:#ffffffdc}
+#sum .velapsed strong{color:#fff;font:750 1.75rem/1.28 var(--body);letter-spacing:-.055em}
+.vnote{font-size:.79rem;color:#ffffffe6}
+#sum .vnote b{font-family:inherit}
+.vgauge{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100px;aspect-ratio:1;flex:none;color:var(--viz)}
+.vgauge svg{position:absolute;inset:0;width:100%;height:100%}
+.vgauge b,#sum .vgauge b{font:750 1.34rem/1.14 var(--body);font-variant-numeric:tabular-nums;letter-spacing:-.04em;color:var(--ink)}
+.vgauge small{font:550 .65rem/1.5 var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+#sum .vgauge{color:var(--sun)}
+#sum .vgauge :is(b,small){color:#fff}
+#sum .vstrip{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:12px 16px;color:var(--muted);font-size:.8rem}
+#sum .vstrip .vi{width:16px;height:16px;color:var(--viz);margin-right:2px}
+#sum .vstrip b{font:700 .86rem/1.3 var(--body);color:var(--ink);margin-left:3px}
+#sum #coach-day{margin:0 13px 13px;width:auto;background:var(--mark-soft);color:var(--ink);border:0;min-height:36px;border-radius:var(--rc)}
+#coach-day .vi{width:17px;height:17px;margin-right:4px;color:var(--viz)}
+#carry:empty{display:none}
+#lh{font:750 1.13rem/1.35 var(--body);letter-spacing:-.03em}
+.rcol:has(.vempty) .lhint{display:none}
+.listh .lhint{font-size:.66rem}
+#tasks{gap:10px}
+#tasks .card{padding:14px 10px 14px 16px;border-radius:var(--r);border:1px solid var(--line);gap:7px;box-shadow:var(--shadow)}
+#tasks .card:before{top:15px;bottom:15px;left:0;width:4px;border-radius:0 4px 4px 0}
+#tasks .card.done{background:color-mix(in srgb,var(--dc) 4%,var(--sheet))}
+#tasks .card.done .ct{text-decoration:none}
+#tasks .card .ck{font:650 .73rem/1.5 var(--body);color:color-mix(in srgb,var(--dc) 67%,var(--ink));letter-spacing:0;text-transform:none;overflow-wrap:anywhere}
+#tasks .card .ck .vi{width:16px;height:16px;margin-right:4px;vertical-align:-.32em;stroke-width:2}
+#tasks .card .ct{font-size:1rem;letter-spacing:-.015em;line-height:1.28}
+#tasks .card .right{gap:4px}
+#tasks .dur{font:700 .86rem/1.5 var(--body);font-variant-numeric:tabular-nums;text-align:right}
+#tasks .card.done .dur{color:var(--muted)}
+#tasks .card .cs:empty{display:none}
+.vempty{display:flex;align-items:center;flex-direction:column;gap:10px;text-align:center;padding:26px 10px;border:1px dashed var(--line);background:var(--sheet);border-radius:var(--r)}
+.vempty .btn{font-size:.84rem;border-radius:99px;padding:8px 17px}
+.vempty .vi{width:17px;height:17px}
+
+#tabbar:not(.mini) .tb{font-size:clamp(.57rem,2.6vw,.71rem);letter-spacing:-.02em}
+@media(max-width:380px){
+  html #tabbar{gap:6px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+  html #tabbar #fab{width:51px;height:51px}
+  #tabbar:not(.mini) .tb{font-size:clamp(.53rem,2.68vw,.64rem)}
+}
