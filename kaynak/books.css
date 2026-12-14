@@ -1,0 +1,20 @@
+.bk-modal{width:min(95vw,640px);padding:14px;background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:18px;max-height:93dvh;overscroll-behavior:contain}
+.bk-modal[open]{display:flex;flex-direction:column;gap:10px}
+.bk-modal::backdrop{background:#0b1623a6}
+.bk-main{overflow:auto;overscroll-behavior:contain;padding:2px}
+.bk-main>button{position:sticky;bottom:0;width:100%}
+.bk-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.bk-entry,.bk-task{padding:12px 0;border-top:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}
+.bk-entry .btn{margin:4px 4px 4px 0}
+.bk-task summary{color:var(--viz);padding:8px 0;cursor:pointer}
+.bk-task .qgrid{margin:8px 0}
+.bk-task .qn{font-size:.8rem}
+.bk-entry canvas,.bk-page canvas{display:block;width:100%;height:auto}
+.bk-img{margin:10px 0}
+.bk-page{position:relative;overflow:hidden}
+.bk-page div{position:absolute;box-shadow:0 0 0 100vmax #00132883;outline:2px solid #09aadd;pointer-events:none}
+.bk-row input[type=number]{max-width:85px}
+.bk-modal select,.bk-modal input:not([type=checkbox]){color:var(--ink);background:var(--sheet);border:1px solid var(--line);padding:6px;border-radius:8px}
+.bk-entry input[type=text]{width:100%;margin:6px 0}
+#pdf-books input[hidden]{display:none}
+#bk-state{overflow-wrap:anywhere}

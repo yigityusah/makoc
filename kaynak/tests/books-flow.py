@@ -1,0 +1,56 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import base64
+import shutil
+
+# İki uygulamayı yan yana klonlayıp Playwright ile çalıştır. Gerçek hesap veya ağ kullanmaz.
+root=Path(__file__).resolve().parents[2]
+makonu=root.parent/'makonu'
+assert (makonu/'index.html').exists(), 'Makonu aynı üst dizinde bulunmalı.'
+def route(r):
+ u=r.request.url.split('?')[0]
+ if u.startswith('https://local.test/makoc/') or u.startswith('https://local.test/makonu/'):
+  app,file=u.split('/',4)[3:]; file=file or 'index.html'
+  dest=(root if app=='makoc' else makonu)/file
+  if dest.is_file():return r.fulfill(path=dest)
+ return r.abort()
+with sync_playwright() as p:
+ browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
+ ctx=browser.new_context(viewport={'width':390,'height':875},service_workers='block',reduced_motion='reduce')
+ ctx.route('**/*',route)
+ page=ctx.new_page();errors=[]
+ page.on('pageerror',lambda e:(print('ERR',e.stack),errors.append(str(e))))
+ page.set_default_timeout(6000)
+ ev=page.evaluate
+ def click(s):page.locator(s).click()
+ try:
+  page.goto('https://local.test/makoc/')
+  ev("()=>{S.tema='oky';S.mod='l';S.anim='off';applyTheme();render()}")
+  page.set_viewport_size({'width':360,'height':830})
+  def task(ref):
+   ev("""r=>{closeSheet();const it=ITEM[r];const t={id:'t'+r,date:today,cat:it.src.type,refs:[r],title:it.ad,kaynak:it.src.name,ders:it.src.ders,exam:it.src.exam,dk:44,done:false,soru:it.soru};put(t);openDone(t)}""",ref)
+  # Sadece test için yapay kitap. Gerçek kitap ve hesap bilgileri kullanılmaz.
+  import json, hashlib
+  image=(root/'icon-192.png').read_bytes()
+  info=dict(id='tytmat-den-mert-prob',hash=hashlib.sha256(image).hexdigest(),
+            layout=[0,110,80,910,500,45,955,0],lengths=[len(image)],
+            cuts={'0':[[1,0,0,500,500],[1,500,0,1000,500]]})
+  header=json.dumps(info).encode()
+  data=b'MKBOOK01'+('%08d'%len(header)).encode()+header+image
+  ev("openSettings()")
+  ev("document.querySelector('[data-sec=pdf]').open=true")
+  for count in (1,0):
+   page.set_input_files('#bk-file',dict(name='test.mkb',mimeType='application/octet-stream',buffer=data))
+   page.wait_for_function("!document.querySelector('#bk-pick').disabled")
+   assert page.locator('#bk-list .bk-entry').count()==1
+   assert page.locator('#bk-state').inner_text().startswith(str(count))
+  task('tytmat-den-mert-prob#0')
+  click('[data-q="0"]');click('[data-q="1"]');click('[data-q="1"]');click('#dsave')
+  page.wait_for_function('document.querySelectorAll(".bk-img canvas").length===2')
+  assert ev("document.querySelector('.bk-img canvas').width")==96
+  click('.bk-main>button')
+  page.wait_for_function('!document.querySelector(".bk-modal")',timeout=18000)
+  assert len(page.frames[-1].evaluate('db.questions.toArray()'))==2
+  assert not errors
+  print('Kitaplık, mükerrer koruması ve iki soru aktarımı tamam.')
+ finally:browser.close()

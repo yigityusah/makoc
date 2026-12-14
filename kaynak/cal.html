@@ -3656,7 +3656,7 @@ function saveForm(){
 /* ---------- cevap kâğıdı: kitabın cevap anahtarıyla işaretleme ----------
    Anahtar kitabın verisinde (meta.ca) ya da kullanıcının yazdığı (S.ca[test]) olur; kullanıcınınki önce gelir. */
 const CVL='ABCDE';
-const caOf=r=>{const it=ITEM[r];if(!it)return '';const n=+it.soru||0,k=(S.ca||{})[r]||(it.meta&&it.meta.ca)||'';return n&&k.length===n?k:''};
+const caOf=r=>{const it=ITEM[r];if(!it)return '';const n=+it.soru||0,k=(S.ca||{})[r]||(it.meta&&it.meta.ca)||Books.key(r)||'';return n&&k.length===n&&/^[A-E]+$/.test(k)?k:''};
 const cvCalc=(m,k)=>{const qs=m.map((a,i)=>!a?'b':a===k[i]?'d':'y'),c={d:0,y:0,b:0};qs.forEach(v=>c[v]++);return {c,qs}};
 const cvInit=(n,str)=>({m:[...Array(n)].map((_,i)=>{const a=String(str||'')[i]||'';return a&&CVL.includes(a)?a:''}),chk:false,ked:false});
 /* host'a cevap kâğıdını çizer; st={m,chk,ked}; onRes({d,y,b},qs) kontrol edilince (sonra her değişiklikte) çağrılır */
@@ -3757,6 +3757,10 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
   openSheet('<div class="ph"><h2>Görevi tamamla</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+b+'</div>'+
     '<div class="pf">'+(t.done?'<button class="btn" id="dundo">Tamamlanmadı yap</button><button class="btn primary" id="dsave">Kaydet</button>':'<button class="btn primary" id="dsave">Tamamlandı olarak kaydet</button>')+'</div>');
   Makonu.wireTask(t);
+  const pdfFlow=Books.session(t);
+  if(dR)pdfFlow.mount($('panel').querySelector('.pb'),[dR],()=>DA,(d,y,b)=>{
+    manualGrade=true;$('kd').value=d;$('ky').value=y;$('kb').value=b;upd()
+  },!QQ);
   if(isDen)QuestionPhoto.task($('panel').querySelector('.pb'),t,dR?[dR]:[],()=>DA,()=>QQ?QS:null,
     ()=>({...K,...(QQ?{qs:QS.join('')}:{}),...(DA?{ans:packChoices(DA.m)}:{})}));
   if($('dundo'))$('dundo').onclick=()=>{const x=T[t.id];if(!x)return;const old={finishedOn:x.finishedOn,grade:x.grade,actual:x.actual,karne:x.karne};x.done=false;delete x.actual;put(x);closeSheet();render();buzz(8);
@@ -3770,7 +3774,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
       $('gdex2').onclick=e=>{const x=e.target.closest('button');if(!x)return;gdEx=x.dataset.v;$('gdex2').querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x))};$('gdad').oninput=e=>gdAd=e.target.value}}
   let manualGrade=false;
   const QL={d:'Doğru',y:'Yanlış',b:'Boş'};
-  const updQ=()=>{const c={d:0,y:0,b:0};QS.forEach(v=>c[v]++);K.d=c.d;K.y=c.y;K.b=c.b;
+  const updQ=()=>{pdfFlow.update(dR,QS);const c={d:0,y:0,b:0};QS.forEach(v=>c[v]++);K.d=c.d;K.y=c.y;K.b=c.b;
     if(autoK){K.konu={};QS.forEach((v,i)=>{const k=QQ[i][1];if(v!=='d'&&k)K.konu[k]=(K.konu[k]||0)+1})}
     $('qgrid').querySelectorAll('.qn').forEach(el=>{const i=+el.dataset.q,v=QS[i],z=QQ[i][2];el.className='qn'+(v==='d'?'':' '+v)+(+z>=4?' hard':'');
       el.querySelector('small').textContent=v==='y'?'yanlış':v==='b'?'boş':z?zq(z):'';el.setAttribute('aria-label',(i+1)+'. soru: '+QL[v]+(z?', zorluk '+zq(z):''))});
@@ -3794,7 +3798,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     if($('steps'))$('steps').onclick=e=>{const bt=e.target.closest('button'),el=e.target.closest('.stp');if(!el)return;const k=ks[el.dataset.i];
       const d=bt?+bt.dataset.d:1;K.konu[k]=Math.max(0,(K.konu[k]||0)+d);if(!K.konu[k])delete K.konu[k];upd()};upd()}
   if(DA){const cvRunD=()=>{$('cvtog').outerHTML=cvTog();$('cvtog').onclick=()=>{cvSet(!cvOpen);cvRunD()};const bx=$('cvbox');if(!cvOpen){bx.innerHTML='';return}
-    cvDraw(bx,dR,+dIt.soru,DA,(c,qs)=>{if(QQ){qs.forEach((v,i)=>{QS[i]=v})}else{$('kd').value=c.d;$('ky').value=c.y;$('kb').value=c.b}upd()})};cvRunD()}
+    cvDraw(bx,dR,+dIt.soru,DA,(c,qs)=>{pdfFlow.update(dR,qs);if(QQ){qs.forEach((v,i)=>{QS[i]=v})}else{$('kd').value=c.d;$('ky').value=c.y;$('kb').value=c.b}upd()})};cvRunD()}
   const vHint=()=>{if($('vsh'))$('vsh').textContent=vMode==='kal'?'Görev yarım olarak mavi kalır; izlediğin '+vs+' video işaretli kalır, kalanları izleyince tamamlarsın.':vMode==='mv'?'Bu görev izlediğin '+vs+' videoyla tamamlanır; kalan '+(vr-vs)+' video '+(vTo===today?'bugün':vTo===addD(today,1)?'yarın':nice(vTo))+' için yeni görev olur.':'Görevdeki '+vr+' videonun hepsi izlendi sayılır.'};
   if(vSplit){vHint();$('vsplit').onclick=e=>{const bt=e.target.closest('button');if(!bt)return;vMode=bt.dataset.v;$('vsplit').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===bt));vHint();if(!actEd)$('dact').value=vMode==='all'?(+t.dk||0):vPart()};$('dact').addEventListener('input',()=>{actEd=true})}
   /* soru bankası: hangi testler çözüldü + test test doğru/yanlış */
@@ -3807,7 +3811,8 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
       box.innerHTML='<div class="dyb dy2"><div class="f"><label for="sd">Doğru</label><input id="sd" type="number" min="0" inputmode="numeric" value="'+esc(TOP.d)+'"></div><div class="f"><label for="sy">Yanlış</label><input id="sy" type="number" min="0" inputmode="numeric" value="'+esc(TOP.y)+'"></div></div><p class="hint" id="sdh" style="margin:0"></p>';
       const h=()=>{TOP={d:$('sd').value.trim(),y:$('sy').value.trim()};const d=+TOP.d||0,y=+TOP.y||0;
         $('sdh').textContent=TOP.d===''&&TOP.y===''?(L.length>1?'Çözdüğün '+L.length+' testin ('+q+' soru) toplamını gir.':'Bu testin ('+q+' soru) sonucunu gir.'):d+y>q?'Doğru + yanlış, '+q+' soruyu aşıyor.':'Boş: '+Math.max(0,q-d-y)+' · Başarı %'+Math.round(d/(q||1)*100)+' · Net '+fmtN(d-y/4)};
-      $('sd').oninput=h;$('sy').oninput=h;$('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};h();if(L.length)QuestionPhoto.task(box,t,L,r=>ANS[r]);return}
+      $('sd').oninput=h;$('sy').oninput=h;$('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};h();if(L.length)QuestionPhoto.task(box,t,L,r=>ANS[r]);
+      pdfFlow.mount(box,L,r=>ANS[r],(d,y)=>{$('sd').value=d;$('sy').value=y;h()});return}
     if(stp>=L.length){const got=L.map(resOf).filter(Boolean),T2=got.reduce((a,v)=>({d:a.d+v.d,y:a.y+v.y,b:a.b+v.b}),{d:0,y:0,b:0});
       box.innerHTML='<div class="dysum"><b>'+(got.length?got.length+'/'+L.length+' testin sonucu girildi':'Hiçbir testin sonucu girilmedi')+'</b>'+(got.length?'<span class="m">'+T2.d+' doğru · '+T2.y+' yanlış · '+T2.b+' boş · Net '+fmtN(T2.d-T2.y/4)+'</span>':'')+'<span class="m">Düzeltmek için test numarasına dokun.</span></div>'+chips(L)}
     else{const r=L[stp],it=ITEM[r],v=RES[r]||{d:'',y:''},q=tq(r);
@@ -3817,11 +3822,12 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
       const h=()=>{const d=$('sd').value.trim(),y=$('sy').value.trim();$('sdh').textContent=d===''&&y===''?'Bu testin doğru ve yanlış sayısını gir ya da geç.':((+d||0)+(+y||0)>q?'Doğru + yanlış, '+q+' soruyu aşıyor.':'Boş: '+Math.max(0,q-(+d||0)-(+y||0))+' · Net '+fmtN((+d||0)-(+y||0)/4))};
       $('sd').oninput=h;$('sy').oninput=h;h();
       const cvRun=()=>{$('cvtog').outerHTML=cvTog();$('cvtog').onclick=()=>{cvSet(!cvOpen);cvRun()};const bx=$('cvbox');if(!cvOpen){bx.innerHTML='';return}
-        cvDraw(bx,r,q,ansOf(r),c=>{$('sd').value=c.d;$('sy').value=c.y;RES[r]={d:String(c.d),y:String(c.y)};h()})};cvRun();
+        cvDraw(bx,r,q,ansOf(r),(c,qs)=>{pdfFlow.update(r,qs);$('sd').value=c.d;$('sy').value=c.y;RES[r]={d:String(c.d),y:String(c.y)};h()})};cvRun();
       QuestionPhoto.task(box.querySelector('.cvw'),t,[r],()=>ANS[r]);
+      pdfFlow.mount(box.querySelector('.cvw'),[r],()=>ANS[r],(d,y)=>{$('sd').value=d;$('sy').value=y;readStep();h()});
       $('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};
       $('sy').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();readStep();stp++;drawDY();focusD()}};
-      $('dyskip').onclick=()=>{delete RES[r];stp++;drawDY();focusD()};
+      $('dyskip').onclick=()=>{delete RES[r];pdfFlow.update(r,[]);stp++;drawDY();focusD()};
       $('dynext').onclick=()=>{readStep();stp++;drawDY();focusD()}}
     box.querySelectorAll('[data-st]').forEach(c=>c.onclick=()=>{readStep();stp=+c.dataset.st;drawDY();focusD()})};
   const drawT=()=>{if(!$('tlist'))return;$('tlist').innerHTML=sbR.map(r=>{const it=ITEM[r],on=sel.has(r);return '<div class="vrow'+(on?' on':'')+'" data-tr="'+esc(r)+'"><button class="vck" aria-pressed="'+on+'" aria-label="'+(on?'Çözmedim':'Çözdüm')+'">'+CHECK+'</button><span class="vt"><span class="n">'+esc(it.ad)+'</span><span class="m">'+tq(r)+' soru</span></span><span></span></div>'}).join('');
@@ -3875,8 +3881,9 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
         if(L.length<sbR.length&&!sbKal){const keep=[...sbPre,...L],rest=sbR.filter(r=>!sel.has(r)),r1=sbRaw(keep),r2=sbRaw(rest),dk1=Math.max(1,Math.round((+x.dk||0)*r1/((r1+r2)||1)));
           if(sMode==='mv'){nt={...x,id:uid(),date:vTo,done:false,refs:rest,soru:rest.reduce((a,r)=>a+tq(r),0),dk:Math.max(1,(+x.dk||0)-dk1),est:Math.round(r2),order:nextOrder(vTo)};['seen','actual','karne','rid','rdate','dy','res'].forEach(k=>delete nt[k])}
           x.refs=keep;x.soru=keep.reduce((a,r)=>a+tq(r),0);x.dk=dk1;x.est=Math.round(r1)}}
+      const pdfFinish=pdfFlow.prepare(x,dR?[dR]:isSB&&dyM!=='yok'?selL():[],r=>dR?DA:ANS[r]);
       const sbOut=isSB&&prevSB&&x.refs.length<prevSB.refs.length?prevSB.refs.length-x.refs.length:0;
-      if(nt){delete nt.finishedOn;trackShift(nt,x.date,nt.date)}if(x.done&&!wasDone)x.finishedOn=today;T[x.id]=x;justDone=x.done?x.id:null;closeSheet();if(nt)put(nt);render();put(x);buzz(18);if(openRoundAfter){openSecondRound(x.id,true);return}if(x.done&&!wasDone&&x.rev){gradeReview(x.rev.g,x.rev.k,x.rev.s,x);return}if(x.done)setTimeout(()=>celebrate(cb0,x),380);
+      if(nt){delete nt.finishedOn;trackShift(nt,x.date,nt.date)}if(x.done&&!wasDone)x.finishedOn=today;T[x.id]=x;justDone=x.done?x.id:null;closeSheet();if(nt)put(nt);render();put(x);buzz(18);pdfFinish();if(openRoundAfter){openSecondRound(x.id,true);return}if(x.done&&!wasDone&&x.rev){gradeReview(x.rev.g,x.rev.k,x.rev.s,x);return}if(x.done)setTimeout(()=>celebrate(cb0,x),380);
       if(isGD&&!gdX&&gdMode){const H={exam:x.exam,ad:x.title,date:x.date,tid:x.id};if(gdMode==='file'){setTimeout(()=>readKarne(gdFiles,{hint:H}),250);return}
         setTimeout(()=>openDenEdit({id:uid(),date:x.date,ad:x.title,exam:x.exam,src:'el',g:{},tid:x.id},true),250);return}
       const gun=vTo===today?'bugüne':vTo===addD(today,1)?'yarına':nice(vTo)+' gününe';
@@ -3974,6 +3981,7 @@ function openSettings(){themeFont('def');themeFont('orm');
   let SO={};try{SO=JSON.parse(localStorage.getItem('mk-sec')||'{}')}catch(e){}
   const sec=(id,title,sub,inner,nohd)=>'<details class="sec" data-sec="'+id+'"'+(SO[id]?' open':'')+'><summary>'+Visual.icon(id)+'<span class="st"><b>'+title+'</b><span class="m">'+sub+'</span></span></summary><div class="secb'+(nohd?' nohd':'')+'" id="sec-'+id+'">'+inner+'</div></details>';
   openSheet('<div class="ph"><h2>Ayarlar</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb setpb">'+
+    sec('pdf','PDF kitaplığı','Cihazdaki kitaplar ve Makonu aktarımı','<div id="pdf-books"></div>')+
     sec('gor','Görünüm','Tema, karanlık mod, animasyon, titreşim',themeBox()+'<label class="mq-choice"><input type="checkbox" id="mq-enabled"> Makonu sekmesi ve soru tekrarları</label><label class="mq-choice"><input type="checkbox" id="mk-classic"><span>Klasik düzene dön<small>Önceki günlük paneli, hafta grafikleri ve dört sekme. Bu cihazdaki seçimi istediğin zaman geri alabilirsin.</small></span></label>',1)+
     sec('plan','Plan ve süreler','Günlük hedef, video hızı, senin hızın',b)+
     sec('rut','Rutin görevler','Her gün ya da belirli günlerde tekrar eden görevler',rutBox(),1)+
@@ -3989,7 +3997,7 @@ function openSettings(){themeFont('def');themeFont('orm');
   const account=$('sec-hes').closest('details');
   const showBackups=()=>{if(account.open){account.removeEventListener('toggle',showBackups);backupBox()}};
   account.addEventListener('toggle',showBackups);showBackups();
-  Makonu.settings();wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
+  Books.settings();Makonu.settings();wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
   $('close').onclick=closeSheet;
   $('s-learn').onchange=e=>{S.learn=e.target.checked;saveSettings()};
   $('s-speed').onchange=e=>{S.speed=+e.target.value;saveSettings()};
