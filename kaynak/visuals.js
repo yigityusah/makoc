@@ -80,16 +80,39 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     </g>
     <path fill="var(--sky)" opacity=".65" d="m0 116 60-6 134 11 28-5 34 2 30-6 25-2 15-6 24 2 54-11 36-1v36H0Z"/>
   </svg>`;
-  function day({done,plan,goal,count,total,previous}){
+  const sea=`<svg class="vhorizon sea" viewBox="0 0 440 130" preserveAspectRatio="none" aria-hidden="true">
+    <g fill="currentColor">
+      <path opacity=".16" d="M0 85Q75 65 151 84T302 77T440 66V130H0Z"/>
+      <path opacity=".22" d="M0 94Q62 118 146 93T305 94T440 83V130H0Z"/>
+      <path fill="#006ba1" opacity=".8" d="M0 118Q78 78 195 109T360 102Q400 91 440 109V130H0Z"/>
+      <path opacity=".26" d="M0 120Q48 143 137 119T300 116T440 110V130H0Z"/>
+    </g>
+    <path d="M120 92Q168 73 211 80M248 105Q302 124 344 109M358 117Q406 103 436 115" fill="none" stroke="currentColor" opacity=".45"/>
+  </svg><svg class="sail" viewBox="0 0 64 94" aria-hidden="true">
+    <circle cx="32" cy="36" r="27" fill="currentColor" opacity=".09"/>
+    <circle cx="32" cy="36" r="20" fill="currentColor" opacity=".14"/>
+    <path d="M3 8q4-1 6 3 2-5 7-5M14 17q3-1 5 2 1-3 5-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M32 21 12 56 32 52Z" fill="#fff"/><path d="M35 29q12 13 15 24l-15-2Z" fill="currentColor"/>
+    <path d="m9 60 47-5-7 9H16Z" fill="#fff"/>
+    <path d="M6 69q7-2 16 0t16 0 18-1M23 75h16M27 81h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+  </svg>`;
+  function taskStatus(state){
+    if(state==='done')return `<span class="task-state"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="m3 9 4 4 8-9" pathLength="1"/></svg>Tamamlandı</span>`;
+    if(state==='part')return `<span class="task-state">${icon('clock')}Yarım</span>`;
+    return '';
+  }
+  function day({done,plan,goal,count,total,previous,ocean}){
     if(classic)return classicDay({done,plan,goal,count,total});
     const gap=Math.round(goal)-Math.round(done);
     const note=gap>0?`Hedefe <b>${fmt(gap)}</b> kaldı`:gap<0?`Hedefi <b>${fmt(-gap)}</b> aştın`:'Günlük hedef tamamlandı';
-    return `<div class="vsky">${horizon}
+    const tasks=ocean&&total?`<span class="sea-count${count===total?' all':''}">${icon('done')}<b>${count}/${total}</b> tamamlandı</span>`:
+      `<span>${icon('done')} Görev <b>${count}/${total}</b></span>`;
+    return `<div class="vsky">${ocean?sea:horizon}
       <div class="vnow"><h2>${cur===today?'Bugün · '+esc(dmy(cur)):esc(nice(cur))}</h2>
         <div class="velapsed"><strong>${fmt(done)}</strong> <span>/ ${fmt(goal)}</span></div>
         <div class="vnote">${note}</div>
       </div>${gauge(goal?done/goal:0,'hedef',previous)}
-    </div><div class="vstrip"><span>${icon('clock')} Plan <b>${fmt(plan)}</b></span><span>${icon('done')} Görev <b>${count}/${total}</b></span></div>`;
+    </div><div class="vstrip"><span>${icon('clock')} Plan <b>${fmt(plan)}</b></span>${tasks}</div>`;
   }
   function empty(edit){
     if(classic)return '<div class="empty">Bu gün için görev yok. Sağ alttaki + ile görev ekleyebilirsin.</div>';
@@ -241,6 +264,6 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     };
     show(_nsel>=0&&_nsel<n?_nsel:n-1);
   }
-  return {layout,get classic(){return classic},init,icon,gauge,day,empty,columns,wireColumns,subjects,drawNet};
+  return {layout,get classic(){return classic},init,icon,gauge,day,taskStatus,empty,columns,wireColumns,subjects,drawNet};
 })();
 Visual.init();

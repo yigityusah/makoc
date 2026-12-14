@@ -1331,7 +1331,7 @@ function renderWeek(){
   if(!weekStart)weekStart=monday(cur);
   const W=dayWork(),goal=S.target*60||480,sh=m=>m>=60?nf1(m/60)+' s':Math.round(m)+' dk';
   let h='';for(let i=0;i<7;i++){const d=addD(weekStart,i),ts=dayTasks(d),tot=ts.reduce((a,t)=>a+(+t.dk||0),0),dn=ts.length&&ts.every(t=>t.done),w=W[d]||0;
-    h+='<button class="day'+(d===today?' today':'')+(d===cur?' cur':'')+(dn?' full':'')+(w>0&&!dn?' wk':'')+'" data-d="'+d+'" aria-pressed="'+(d===cur)+'" aria-label="'+esc(nice(d)+' · Plan '+fmt(tot)+' · Çalışılan '+fmt(w))+'" style="--pg:'+Math.min(1,w/goal).toFixed(3)+'"><span class="dn">'+DN[i]+'</span><span class="dd num">'+parse(d).getDate()+'</span><span class="dm num">'+(tot?sh(tot):'')+'</span></button>'}
+    h+='<button class="day'+(d===today?' today':'')+(d===cur?' cur':'')+(dn?' full':'')+(w>0&&!dn?' wk':'')+'" data-d="'+d+'" aria-pressed="'+(d===cur)+'" aria-label="'+esc(nice(d)+' · Plan '+fmt(tot)+' · Çalışılan '+fmt(w)+(dn?' · Tüm görevler tamamlandı':''))+'" style="--pg:'+Math.min(1,w/goal).toFixed(3)+'"><span class="dn">'+DN[i]+'</span><span class="dd num">'+parse(d).getDate()+'</span><span class="dm num">'+(tot?sh(tot):'')+'</span></button>'}
   $('days').innerHTML=h;
   const a=parse(weekStart),b=parse(addD(weekStart,6));
   if(!monthCur)monthCur=cur.slice(0,7);
@@ -1421,7 +1421,7 @@ function renderDay(){
   const ts=viewTasks(cur),done=ts.reduce((a,t)=>a+spent(t),0),plan=ts.reduce((a,t)=>a+(+t.dk||0),0),goal=S.target*60;
   const previous=_dprev?.date===cur?_dprev.ratio:0;
   _dprev={date:cur,ratio:goal?Math.min(1,done/goal):0};
-  $('sum').innerHTML=Visual.day({done,plan,goal,count:ts.filter(t=>t.done).length,total:ts.length,previous});
+  $('sum').innerHTML=Visual.day({done,plan,goal,count:ts.filter(t=>t.done).length,total:ts.length,previous,ocean:S.tema==='oky'});
   if(cur===today&&ts.some(t=>!t.done)){
     $('sum').insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day">'+Visual.icon('spark')+' Bugün için önceliklendir</button>');
     $('coach-day').onclick=()=>openSchedule();
@@ -1429,11 +1429,15 @@ function renderDay(){
   $('lh').textContent=ts.length?ts.length+' görev':'Görevler';
   const cs=$('csort'),sm=S.csort||'m';cs.innerHTML=CSORT.map(([v,l])=>'<option value="'+v+'"'+(v===sm?' selected':'')+'>'+(v==='m'?(sm==='m'?'Sırala':l):v===sm?'↕ '+CSORT_SHORT[v]:l)+'</option>').join('');cs.closest('.csort').hidden=ts.length<2;cs.classList.toggle('on',sm!=='m');
   if(!ts.length){$('tasks').innerHTML=Visual.empty(edit);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
-  $('tasks').innerHTML=ts.map(t=>'<div class="card cat-'+t.cat+(t.done?' done':((t.cat==='sb'||t.cat==='video')&&seenN(t))||+t.pact>0?' part':'')+(edit?' edit':'')+'" data-id="'+t.id+'" style="--dc:'+dcolor(dkey(t))+'">'+
+  $('tasks').innerHTML=ts.map(t=>{
+    const state=t.done?'done':((t.cat==='sb'||t.cat==='video')&&seenN(t))||+t.pact>0?'part':'';
+    const ocean=S.tema==='oky';
+    return '<div class="card cat-'+t.cat+(state?' '+state:'')+(edit?' edit':'')+'" data-id="'+t.id+'" style="--dc:'+dcolor(dkey(t))+'">'+
     (edit?'<button class="handle" aria-label="Sürükle">≡</button>':'')+
-    '<button class="main" data-act="open"><span class="ck">'+Visual.icon(t.done?'done':t.mq?'makonu':t.cat)+(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+(t.mq?'Makonu':CATS[t.cat])+(t.rid?' <span class="rk" aria-label="Rutin">'+Visual.icon('repeat')+'</span>':'')+(t.ders?' · '+esc(t.exam?t.exam+' '+t.ders:t.ders):'')+'</span><span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t)+'</button>'+
-    '<div class="right"><span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
-    (edit?'<div class="edtools"><button data-act="cpnext">Yarına kopyala</button><button data-act="mvnext">Yarına taşı</button><button data-act="edit">Düzenle</button><button data-act="del">Sil</button></div>':'')+'</div>').join('');
+    '<button class="main" data-act="open"><span class="ck">'+Visual.icon(t.done&&!ocean?'done':t.mq?'makonu':t.cat)+(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+(t.mq?'Makonu':CATS[t.cat])+(t.rid?' <span class="rk" aria-label="Rutin">'+Visual.icon('repeat')+'</span>':'')+(t.ders?' · '+esc(t.exam?t.exam+' '+t.ders:t.ders):'')+'</span><span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t)+'</button>'+
+    '<div class="right">'+(ocean?Visual.taskStatus(state):'')+'<span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
+    (edit?'<div class="edtools"><button data-act="cpnext">Yarına kopyala</button><button data-act="mvnext">Yarına taşı</button><button data-act="edit">Düzenle</button><button data-act="del">Sil</button></div>':'')+'</div>';
+  }).join('');
 }
 /* ---------- İlerleme ---------- */
 /* Konu ağırlıkları: 2018–2026 YKS konu dağılımı tablolarının (unirehberi.com) yıllık ortalaması.

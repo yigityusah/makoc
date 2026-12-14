@@ -24,6 +24,18 @@ test('Günlük hedefe kalan süre çalışılan dakikalardan hesaplanır',()=>{
   assert.doesNotMatch(html,/NaN|Infinity/);
   assert.match(v.day({plan:0,done:301,goal:300,total:1,count:1}),/Hedefi <b>1/);
 });
+test('Okyanus görev durumunu süre hedefinden bağımsız gösterir',()=>{
+  const v=charts();
+  const day={ocean:true,plan:60,done:60,goal:300,total:2,count:2};
+  assert.match(v.day(day),/sea-count all/);
+  assert.match(v.day(day),/Hedefe <b>240/);
+  assert.doesNotMatch(v.day({...day,done:310,count:1}),/sea-count all/);
+  assert.doesNotMatch(v.day({...day,total:0,count:0}),/sea-count/);
+  assert.doesNotMatch(v.day({...day,ocean:false}),/sea-count|sail/);
+  assert.match(v.taskStatus('done'),/Tamamlandı/);
+  assert.match(v.taskStatus('part'),/Yarım/);
+  assert.equal(v.taskStatus(''),'');
+});
 test('Net ekseni eksi ve sabit serileri kapsar',()=>{
   for(const values of [[-2.25,-2,-3],[-1,1],[50,50],[68,68.25],[12,0,120]]){
     const {lo,hi,step}=charts().netScale(values);

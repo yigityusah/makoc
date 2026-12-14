@@ -230,3 +230,59 @@ html .vi{width:20px;height:20px;display:inline-block;vertical-align:-.24em;flex:
 #mk-quota progress::-webkit-progress-bar{background:var(--line)}
 #mk-quota progress::-webkit-progress-value{background:var(--viz)}
 #mk-quota .high progress::-webkit-progress-value{background:var(--c-den)}
+
+/* Okyanus • görev durumu günlük süre hedefinden bağımsızdır. */
+html.t-oky.m-l{
+  --finish-bg:#cdf6eb;--finish-edge:#68c9b9;--finish-ink:#064e4b;--finish-detail:#20645e;
+  --done:#006e63;--progress-bg:#e0edff;--progress-edge:#8cbaf0}
+html.t-oky.m-d{
+  --finish-bg:#093e42;--finish-edge:#228e89;--finish-ink:#ddfff9;--finish-detail:#9ae1d5;
+  --progress-bg:#122f53;--progress-edge:#3b78ab}
+html.t-oky body{background-image:radial-gradient(ellipse at 96% 0%,color-mix(in srgb,var(--done) 12%,transparent),transparent 60%),radial-gradient(ellipse at 0% 0%,var(--mark-soft),transparent 72%)}
+.t-oky #sum .vsky{background:linear-gradient(114deg,#082653,#064e8e 51%,#007c89);container-type:inline-size}
+.t-oky .vsky .sea{mask-image:linear-gradient(90deg,transparent 6%,black 80%)}
+.t-oky .vsky .vnow{order:-1;min-width:0}
+.t-oky .vsky .sail{flex:1 1 0;min-width:0;max-width:64px;height:86px;color:var(--sun)}
+.t-oky #sum .vgauge{background:radial-gradient(circle,#00335f80 52%,transparent 55%)}
+.t-oky #sum .vstrip{align-items:center}
+.t-oky #sum .sea-count{display:inline-flex;align-items:center;gap:4px;color:var(--done);font-weight:600}
+.t-oky #sum .sea-count :is(b,.vi){margin:0;color:inherit}
+.t-oky #sum .sea-count.all{background:var(--done);color:var(--on);border-radius:9px;padding:4px 8px}
+@container (max-width:335px){.t-oky #sum .velapsed strong{font-size:1.55rem}}
+@container (max-width:275px){.t-oky .vsky .sail{display:none}}
+.t-oky #days .day.full:not(.cur,.drop) .dd{background:var(--finish-bg);color:var(--finish-ink)}
+.t-oky #days .day.full .dd::after{
+  content:'✓';display:grid;place-items:center;inset:auto -4px -3px auto;width:13px;height:13px;
+  font:800 10px/1 var(--body);background:var(--done);color:var(--on);border:1.5px solid var(--paper);opacity:1}
+.t-oky #tasks .card.done{
+  background:linear-gradient(108deg,var(--finish-bg) 25%,color-mix(in srgb,var(--finish-bg) 64%,var(--sheet)));
+  border-color:var(--finish-edge);box-shadow:none}
+.t-oky #tasks .card.done:before{background:var(--done);width:5px;top:0;bottom:0;border-radius:0}
+.t-oky #tasks .card.done :is(.ct,.dur){color:var(--finish-ink)}
+.t-oky #tasks .card.done :is(.ck,.cs,.act,.more,.chips i){color:var(--finish-detail)}
+.t-oky #tasks .card.done .ck .vi{color:color-mix(in srgb,var(--dc) 78%,var(--finish-ink))}
+.t-oky #tasks .card.done .chips i{border-color:color-mix(in srgb,var(--finish-edge) 70%,transparent)}
+.t-oky #tasks .card.part{background:var(--progress-bg);border-color:var(--progress-edge)}
+.t-oky #tasks .card.part:before{background:var(--mark)}
+.t-oky #tasks .card:is(.done,.part) .right{
+  display:grid;grid-template-columns:1fr auto;gap:4px 1px;justify-items:end}
+.t-oky #tasks .task-state{
+  grid-column:1/-1;display:inline-flex;align-items:center;gap:4px;border-radius:99px;
+  padding:4px 9px;font:700 .73rem/1.36 var(--body);color:var(--on);background:var(--done)}
+.t-oky #tasks .part .task-state{background:var(--mark)}
+.t-oky #tasks .task-state svg{fill:none;stroke:currentColor;width:14px;height:14px;stroke-linejoin:round;stroke-linecap:round}
+.t-oky #tasks .done .task-state svg{stroke-width:2.7}
+.t-oky #tasks .card:is(.done,.part) .dur{text-align:right}
+.t-oky #tasks .justdone::after{content:none}
+@keyframes ocean-tick{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes ocean-stamp{0%{transform:scale(.85)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes ocean-glow{from{box-shadow:inset 0 0 0 2px var(--done)}to{box-shadow:inset 0 0 0 0 transparent}}
+@media(prefers-reduced-motion:no-preference){
+  .t-oky #tasks .justdone{animation:ocean-glow .85s ease-out}
+  .t-oky #tasks .justdone .task-state{animation:ocean-stamp .46s .1s var(--ease) both;transform-origin:right center}
+  .t-oky #tasks .justdone .task-state path{stroke-dasharray:1;animation:ocean-tick .28s .19s ease-out both}
+}
+@media(max-width:370px){
+  .t-oky #tasks .task-state{font-size:.68rem;padding:4px 7px;gap:3px}
+  .t-oky #sum .vstrip{padding:11px 12px;font-size:.76rem}
+}

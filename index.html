@@ -1373,6 +1373,62 @@ html .vi{width:20px;height:20px;display:inline-block;vertical-align:-.24em;flex:
 #mk-quota progress::-webkit-progress-value{background:var(--viz)}
 #mk-quota .high progress::-webkit-progress-value{background:var(--c-den)}
 
+/* Okyanus • görev durumu günlük süre hedefinden bağımsızdır. */
+html.t-oky.m-l{
+  --finish-bg:#cdf6eb;--finish-edge:#68c9b9;--finish-ink:#064e4b;--finish-detail:#20645e;
+  --done:#006e63;--progress-bg:#e0edff;--progress-edge:#8cbaf0}
+html.t-oky.m-d{
+  --finish-bg:#093e42;--finish-edge:#228e89;--finish-ink:#ddfff9;--finish-detail:#9ae1d5;
+  --progress-bg:#122f53;--progress-edge:#3b78ab}
+html.t-oky body{background-image:radial-gradient(ellipse at 96% 0%,color-mix(in srgb,var(--done) 12%,transparent),transparent 60%),radial-gradient(ellipse at 0% 0%,var(--mark-soft),transparent 72%)}
+.t-oky #sum .vsky{background:linear-gradient(114deg,#082653,#064e8e 51%,#007c89);container-type:inline-size}
+.t-oky .vsky .sea{mask-image:linear-gradient(90deg,transparent 6%,black 80%)}
+.t-oky .vsky .vnow{order:-1;min-width:0}
+.t-oky .vsky .sail{flex:1 1 0;min-width:0;max-width:64px;height:86px;color:var(--sun)}
+.t-oky #sum .vgauge{background:radial-gradient(circle,#00335f80 52%,transparent 55%)}
+.t-oky #sum .vstrip{align-items:center}
+.t-oky #sum .sea-count{display:inline-flex;align-items:center;gap:4px;color:var(--done);font-weight:600}
+.t-oky #sum .sea-count :is(b,.vi){margin:0;color:inherit}
+.t-oky #sum .sea-count.all{background:var(--done);color:var(--on);border-radius:9px;padding:4px 8px}
+@container (max-width:335px){.t-oky #sum .velapsed strong{font-size:1.55rem}}
+@container (max-width:275px){.t-oky .vsky .sail{display:none}}
+.t-oky #days .day.full:not(.cur,.drop) .dd{background:var(--finish-bg);color:var(--finish-ink)}
+.t-oky #days .day.full .dd::after{
+  content:'✓';display:grid;place-items:center;inset:auto -4px -3px auto;width:13px;height:13px;
+  font:800 10px/1 var(--body);background:var(--done);color:var(--on);border:1.5px solid var(--paper);opacity:1}
+.t-oky #tasks .card.done{
+  background:linear-gradient(108deg,var(--finish-bg) 25%,color-mix(in srgb,var(--finish-bg) 64%,var(--sheet)));
+  border-color:var(--finish-edge);box-shadow:none}
+.t-oky #tasks .card.done:before{background:var(--done);width:5px;top:0;bottom:0;border-radius:0}
+.t-oky #tasks .card.done :is(.ct,.dur){color:var(--finish-ink)}
+.t-oky #tasks .card.done :is(.ck,.cs,.act,.more,.chips i){color:var(--finish-detail)}
+.t-oky #tasks .card.done .ck .vi{color:color-mix(in srgb,var(--dc) 78%,var(--finish-ink))}
+.t-oky #tasks .card.done .chips i{border-color:color-mix(in srgb,var(--finish-edge) 70%,transparent)}
+.t-oky #tasks .card.part{background:var(--progress-bg);border-color:var(--progress-edge)}
+.t-oky #tasks .card.part:before{background:var(--mark)}
+.t-oky #tasks .card:is(.done,.part) .right{
+  display:grid;grid-template-columns:1fr auto;gap:4px 1px;justify-items:end}
+.t-oky #tasks .task-state{
+  grid-column:1/-1;display:inline-flex;align-items:center;gap:4px;border-radius:99px;
+  padding:4px 9px;font:700 .73rem/1.36 var(--body);color:var(--on);background:var(--done)}
+.t-oky #tasks .part .task-state{background:var(--mark)}
+.t-oky #tasks .task-state svg{fill:none;stroke:currentColor;width:14px;height:14px;stroke-linejoin:round;stroke-linecap:round}
+.t-oky #tasks .done .task-state svg{stroke-width:2.7}
+.t-oky #tasks .card:is(.done,.part) .dur{text-align:right}
+.t-oky #tasks .justdone::after{content:none}
+@keyframes ocean-tick{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes ocean-stamp{0%{transform:scale(.85)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes ocean-glow{from{box-shadow:inset 0 0 0 2px var(--done)}to{box-shadow:inset 0 0 0 0 transparent}}
+@media(prefers-reduced-motion:no-preference){
+  .t-oky #tasks .justdone{animation:ocean-glow .85s ease-out}
+  .t-oky #tasks .justdone .task-state{animation:ocean-stamp .46s .1s var(--ease) both;transform-origin:right center}
+  .t-oky #tasks .justdone .task-state path{stroke-dasharray:1;animation:ocean-tick .28s .19s ease-out both}
+}
+@media(max-width:370px){
+  .t-oky #tasks .task-state{font-size:.68rem;padding:4px 7px;gap:3px}
+  .t-oky #sum .vstrip{padding:11px 12px;font-size:.76rem}
+}
+
 .qp-launch{display:flex;align-items:center;gap:6px;justify-content:space-between;grid-column:1/-1}
 .qp-launch>span{color:var(--muted);font-size:.74rem}
 .qp-launch .vi,#qp-take .vi{margin-right:4px;color:var(--viz);width:17px;height:17px}
@@ -1958,7 +2014,7 @@ function renderWeek(){
   if(!weekStart)weekStart=monday(cur);
   const W=dayWork(),goal=S.target*60||480,sh=m=>m>=60?nf1(m/60)+' s':Math.round(m)+' dk';
   let h='';for(let i=0;i<7;i++){const d=addD(weekStart,i),ts=dayTasks(d),tot=ts.reduce((a,t)=>a+(+t.dk||0),0),dn=ts.length&&ts.every(t=>t.done),w=W[d]||0;
-    h+='<button class="day'+(d===today?' today':'')+(d===cur?' cur':'')+(dn?' full':'')+(w>0&&!dn?' wk':'')+'" data-d="'+d+'" aria-pressed="'+(d===cur)+'" aria-label="'+esc(nice(d)+' · Plan '+fmt(tot)+' · Çalışılan '+fmt(w))+'" style="--pg:'+Math.min(1,w/goal).toFixed(3)+'"><span class="dn">'+DN[i]+'</span><span class="dd num">'+parse(d).getDate()+'</span><span class="dm num">'+(tot?sh(tot):'')+'</span></button>'}
+    h+='<button class="day'+(d===today?' today':'')+(d===cur?' cur':'')+(dn?' full':'')+(w>0&&!dn?' wk':'')+'" data-d="'+d+'" aria-pressed="'+(d===cur)+'" aria-label="'+esc(nice(d)+' · Plan '+fmt(tot)+' · Çalışılan '+fmt(w)+(dn?' · Tüm görevler tamamlandı':''))+'" style="--pg:'+Math.min(1,w/goal).toFixed(3)+'"><span class="dn">'+DN[i]+'</span><span class="dd num">'+parse(d).getDate()+'</span><span class="dm num">'+(tot?sh(tot):'')+'</span></button>'}
   $('days').innerHTML=h;
   const a=parse(weekStart),b=parse(addD(weekStart,6));
   if(!monthCur)monthCur=cur.slice(0,7);
@@ -3643,16 +3699,39 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     </g>
     <path fill="var(--sky)" opacity=".65" d="m0 116 60-6 134 11 28-5 34 2 30-6 25-2 15-6 24 2 54-11 36-1v36H0Z"/>
   </svg>`;
-  function day({done,plan,goal,count,total,previous}){
+  const sea=`<svg class="vhorizon sea" viewBox="0 0 440 130" preserveAspectRatio="none" aria-hidden="true">
+    <g fill="currentColor">
+      <path opacity=".16" d="M0 85Q75 65 151 84T302 77T440 66V130H0Z"/>
+      <path opacity=".22" d="M0 94Q62 118 146 93T305 94T440 83V130H0Z"/>
+      <path fill="#006ba1" opacity=".8" d="M0 118Q78 78 195 109T360 102Q400 91 440 109V130H0Z"/>
+      <path opacity=".26" d="M0 120Q48 143 137 119T300 116T440 110V130H0Z"/>
+    </g>
+    <path d="M120 92Q168 73 211 80M248 105Q302 124 344 109M358 117Q406 103 436 115" fill="none" stroke="currentColor" opacity=".45"/>
+  </svg><svg class="sail" viewBox="0 0 64 94" aria-hidden="true">
+    <circle cx="32" cy="36" r="27" fill="currentColor" opacity=".09"/>
+    <circle cx="32" cy="36" r="20" fill="currentColor" opacity=".14"/>
+    <path d="M3 8q4-1 6 3 2-5 7-5M14 17q3-1 5 2 1-3 5-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M32 21 12 56 32 52Z" fill="#fff"/><path d="M35 29q12 13 15 24l-15-2Z" fill="currentColor"/>
+    <path d="m9 60 47-5-7 9H16Z" fill="#fff"/>
+    <path d="M6 69q7-2 16 0t16 0 18-1M23 75h16M27 81h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+  </svg>`;
+  function taskStatus(state){
+    if(state==='done')return `<span class="task-state"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="m3 9 4 4 8-9" pathLength="1"/></svg>Tamamlandı</span>`;
+    if(state==='part')return `<span class="task-state">${icon('clock')}Yarım</span>`;
+    return '';
+  }
+  function day({done,plan,goal,count,total,previous,ocean}){
     if(classic)return classicDay({done,plan,goal,count,total});
     const gap=Math.round(goal)-Math.round(done);
     const note=gap>0?`Hedefe <b>${fmt(gap)}</b> kaldı`:gap<0?`Hedefi <b>${fmt(-gap)}</b> aştın`:'Günlük hedef tamamlandı';
-    return `<div class="vsky">${horizon}
+    const tasks=ocean&&total?`<span class="sea-count${count===total?' all':''}">${icon('done')}<b>${count}/${total}</b> tamamlandı</span>`:
+      `<span>${icon('done')} Görev <b>${count}/${total}</b></span>`;
+    return `<div class="vsky">${ocean?sea:horizon}
       <div class="vnow"><h2>${cur===today?'Bugün · '+esc(dmy(cur)):esc(nice(cur))}</h2>
         <div class="velapsed"><strong>${fmt(done)}</strong> <span>/ ${fmt(goal)}</span></div>
         <div class="vnote">${note}</div>
       </div>${gauge(goal?done/goal:0,'hedef',previous)}
-    </div><div class="vstrip"><span>${icon('clock')} Plan <b>${fmt(plan)}</b></span><span>${icon('done')} Görev <b>${count}/${total}</b></span></div>`;
+    </div><div class="vstrip"><span>${icon('clock')} Plan <b>${fmt(plan)}</b></span>${tasks}</div>`;
   }
   function empty(edit){
     if(classic)return '<div class="empty">Bu gün için görev yok. Sağ alttaki + ile görev ekleyebilirsin.</div>';
@@ -3804,7 +3883,7 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     };
     show(_nsel>=0&&_nsel<n?_nsel:n-1);
   }
-  return {layout,get classic(){return classic},init,icon,gauge,day,empty,columns,wireColumns,subjects,drawNet};
+  return {layout,get classic(){return classic},init,icon,gauge,day,taskStatus,empty,columns,wireColumns,subjects,drawNet};
 })();
 Visual.init();
 
@@ -4267,7 +4346,7 @@ function renderDay(){
   const ts=viewTasks(cur),done=ts.reduce((a,t)=>a+spent(t),0),plan=ts.reduce((a,t)=>a+(+t.dk||0),0),goal=S.target*60;
   const previous=_dprev?.date===cur?_dprev.ratio:0;
   _dprev={date:cur,ratio:goal?Math.min(1,done/goal):0};
-  $('sum').innerHTML=Visual.day({done,plan,goal,count:ts.filter(t=>t.done).length,total:ts.length,previous});
+  $('sum').innerHTML=Visual.day({done,plan,goal,count:ts.filter(t=>t.done).length,total:ts.length,previous,ocean:S.tema==='oky'});
   if(cur===today&&ts.some(t=>!t.done)){
     $('sum').insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day">'+Visual.icon('spark')+' Bugün için önceliklendir</button>');
     $('coach-day').onclick=()=>openSchedule();
@@ -4275,11 +4354,15 @@ function renderDay(){
   $('lh').textContent=ts.length?ts.length+' görev':'Görevler';
   const cs=$('csort'),sm=S.csort||'m';cs.innerHTML=CSORT.map(([v,l])=>'<option value="'+v+'"'+(v===sm?' selected':'')+'>'+(v==='m'?(sm==='m'?'Sırala':l):v===sm?'↕ '+CSORT_SHORT[v]:l)+'</option>').join('');cs.closest('.csort').hidden=ts.length<2;cs.classList.toggle('on',sm!=='m');
   if(!ts.length){$('tasks').innerHTML=Visual.empty(edit);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
-  $('tasks').innerHTML=ts.map(t=>'<div class="card cat-'+t.cat+(t.done?' done':((t.cat==='sb'||t.cat==='video')&&seenN(t))||+t.pact>0?' part':'')+(edit?' edit':'')+'" data-id="'+t.id+'" style="--dc:'+dcolor(dkey(t))+'">'+
+  $('tasks').innerHTML=ts.map(t=>{
+    const state=t.done?'done':((t.cat==='sb'||t.cat==='video')&&seenN(t))||+t.pact>0?'part':'';
+    const ocean=S.tema==='oky';
+    return '<div class="card cat-'+t.cat+(state?' '+state:'')+(edit?' edit':'')+'" data-id="'+t.id+'" style="--dc:'+dcolor(dkey(t))+'">'+
     (edit?'<button class="handle" aria-label="Sürükle">≡</button>':'')+
-    '<button class="main" data-act="open"><span class="ck">'+Visual.icon(t.done?'done':t.mq?'makonu':t.cat)+(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+(t.mq?'Makonu':CATS[t.cat])+(t.rid?' <span class="rk" aria-label="Rutin">'+Visual.icon('repeat')+'</span>':'')+(t.ders?' · '+esc(t.exam?t.exam+' '+t.ders:t.ders):'')+'</span><span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t)+'</button>'+
-    '<div class="right"><span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
-    (edit?'<div class="edtools"><button data-act="cpnext">Yarına kopyala</button><button data-act="mvnext">Yarına taşı</button><button data-act="edit">Düzenle</button><button data-act="del">Sil</button></div>':'')+'</div>').join('');
+    '<button class="main" data-act="open"><span class="ck">'+Visual.icon(t.done&&!ocean?'done':t.mq?'makonu':t.cat)+(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+(t.mq?'Makonu':CATS[t.cat])+(t.rid?' <span class="rk" aria-label="Rutin">'+Visual.icon('repeat')+'</span>':'')+(t.ders?' · '+esc(t.exam?t.exam+' '+t.ders:t.ders):'')+'</span><span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t)+'</button>'+
+    '<div class="right">'+(ocean?Visual.taskStatus(state):'')+'<span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
+    (edit?'<div class="edtools"><button data-act="cpnext">Yarına kopyala</button><button data-act="mvnext">Yarına taşı</button><button data-act="edit">Düzenle</button><button data-act="del">Sil</button></div>':'')+'</div>';
+  }).join('');
 }
 /* ---------- İlerleme ---------- */
 /* Konu ağırlıkları: 2018–2026 YKS konu dağılımı tablolarının (unirehberi.com) yıllık ortalaması.
