@@ -227,6 +227,55 @@ const YksLab=(()=>{
   }
   const consistent=(a,parts)=>parts?.length===3&&parts.every(good)&&a.complete&&
     ['d','y','b'].every(f=>total(parts)[f]===a.counts[f]);
+  const stepsOf=text=>String(text||'').split(/\s*(?:→|->|,|>|;|\n|\s+-\s+)\s*/).map(x=>x.trim()).filter(Boolean);
+  function timeFields(st){
+    const saved=new Map();
+    // Aynı derse ikinci kez dönüldüğünde iki süreyi ayrı tut.
+    function steps(text){
+      const occurrences=new Map();
+      return stepsOf(text).map(label=>{
+        const name=trl(label),index=occurrences.get(name)||0;
+        occurrences.set(name,index+1);
+        return {label,key:JSON.stringify([name,index])};
+      });
+    }
+    steps(st.order).forEach(({key},i)=>saved.set(key,st.minutes?.[i]??''));
+    const root=el('minutes');
+    const summary=()=>{
+      const fields=[...root.querySelectorAll('input')],used=fields.filter(f=>f.value!==''&&f.validity.valid);
+      const sum=used.reduce((s,f)=>s+f.valueAsNumber,0);
+      el('duration').textContent=used.length?`${used.length}/${fields.length} bölüm · Toplam ${sum} dk`:'';
+    };
+    function draw(){
+      const parts=steps(val('order'));
+      root.innerHTML=parts.map(({label,key},i)=>`<label><span>${i+1}. ${esc(label)}</span>
+        <input type="number" min="0" max="600" inputmode="numeric" placeholder="—" aria-label="${esc(label)} süresi (dk)" value="${esc(saved.get(key)??'')}"><small>dk</small></label>`).join('');
+      root.querySelectorAll('input').forEach((input,i)=>input.oninput=()=>{saved.set(parts[i].key,input.value);summary()});
+      summary();
+    }
+    el('order').oninput=draw;draw();
+    list('[data-step]',b=>{
+      const order=el('order'),next=[order.value.trim(),b.dataset.step].filter(Boolean).join(' → ');
+      if(next.length>order.maxLength)return toast('Çözme sırası çok uzun.');
+      order.value=next;draw();
+    });
+    click('reset',()=>{saved.clear();el('order').value='';draw()});
+    return ()=>{
+      const fields=[...root.querySelectorAll('input')];
+      if(fields.some(f=>!f.reportValidity()))return null;
+      return fields.map(f=>f.value===''?null:f.valueAsNumber);
+    };
+  }
+  function timeAverages(group){
+    const labels=stepsOf(group.label);
+    const times=labels.map((label,i)=>{
+      const vs=group.times.map(values=>values[i]).filter(x=>Number.isFinite(x)&&x>=0);
+      if(!vs.length)return '';
+      const mean=vs.reduce((s,v)=>s+v,0)/vs.length;
+      return `<span>${esc(label)} <b>${nfmt(Math.round(mean*10)/10)} dk</b> · ${vs.length} kayıt</span>`;
+    }).filter(Boolean);
+    return times.length?'<div class="yl-averages">'+times.join('')+'</div>':'';
+  }
   function strategyReport(a,L){
     const comparable=L.filter(b=>b.signature===a.signature&&b.complete),groups=new Map(),series=[];
     for(const b of comparable){
@@ -235,13 +284,14 @@ const YksLab=(()=>{
       if(consistent(b,st.parts))series.push(st.parts);
       if(!st.order||b.net==null)continue;
       const id=trl(st.order);
-      if(!groups.has(id))groups.set(id,{label:st.order,n:0,net:0,rest:[]});
+      if(!groups.has(id))groups.set(id,{label:st.order,n:0,net:0,rest:[],times:[]});
       const item=groups.get(id);item.n++;item.net+=b.net;
       if(st.rest!=null)item.rest.push(st.rest);
+      if(Array.isArray(st.minutes))item.times.push(st.minutes);
     }
     let h='<h3>Çözme sırasına göre ortalamalar</h3>'+hint('Yalnız aynı sınav türü, dersler ve soru sayıları karşılaştırılır. Denemelerin zorluğu değişebilir.');
     h+=[...groups.values()].sort((x,y)=>y.net/y.n-x.net/x.n).map(v=>row(esc(v.label),nfmt(v.net/v.n)+' net',
-      v.n+' deneme'+(v.rest.length?' · ort. '+nfmt(v.rest.reduce((s,n)=>s+n,0)/v.rest.length)+' dk kaldı ('+v.rest.length+' kayıt)':''))).join('')||hint('Henüz karşılaştırılabilir bir sıralama yok.');
+      v.n+' deneme'+(v.rest.length?' · ort. '+nfmt(v.rest.reduce((s,n)=>s+n,0)/v.rest.length)+' dk kaldı ('+v.rest.length+' kayıt)':''))+timeAverages(v)).join('')||hint('Henüz karşılaştırılabilir bir sıralama yok.');
     h+='<h3>Yorgunluk analizi</h3>';
     if(!series.length)return h+hint('Üç bölümün sonuçlarını girince başarı değişimi görünür.');
     const values=stages.map((_,i)=>total(series.map(v=>v[i]))),rates=values.map(v=>v.d/size(v));
@@ -258,10 +308,11 @@ const YksLab=(()=>{
     const options=a.branch?['Kitapçık sırası','Kolaydan zora','İki tur']:a.exam==='TYT'?['Türkçe','Sosyal','Matematik','Fen']:['Matematik','Fizik','Kimya','Biyoloji'];
     const presets=[...new Set(L.filter(b=>b.signature===a.signature).map(b=>b.rec.lab?.strategy?.order).filter(Boolean))];
     lab('Strateji ve yorgunluk',picker(L,a)+strategyReport(a,L)+
-      '<h3>Bu denemenin sırası</h3>'+hint('Çözdüğün sırayla dokun veya kendin yaz.')+
+      '<h3>Bu denemenin sırası</h3>'+hint('Derslere sırayla dokun veya adlarını virgülle ayırarak yaz. Her bölümün süresini ayrı girebilirsin.')+
       '<div class="coach-actions">'+options.map(x=>`<button class="btn sm" data-step="${x}">${x}</button>`).join('')+btn('reset','Sıfırla')+'</div>'+
       input('order','Çözme sırası',st.order||'','maxlength="140" list="yl-orders"')+
       '<datalist id="yl-orders">'+presets.map(x=>opt(x,x)).join('')+'</datalist>'+
+      '<div id="yl-minutes"></div><strong id="yl-duration" aria-live="polite"></strong>'+
       input('rest','Kalan süre (dk)',st.rest??'','min="0" max="600" type="number" inputmode="numeric"')+
       (a.complete&&N>=3?'<h3>Çözme sırasına göre üç bölüm</h3>'+hint('İsteğe bağlı. '+result(a.counts)+' olmalı. Dikkatsizlik sütununa her bölümdeki dikkatsizlik kaynaklı yanlışları yazabilirsin.')+
         (qs?.length===N&&/^[dyb]+$/.test(qs)?btn('fill','Kitapçık sırasıyla çözdüm · doldur'):'')+
@@ -270,8 +321,7 @@ const YksLab=(()=>{
         '</div>'+btn('clear','Bölümleri temizle'):hint('Bölüm analizi için önce derslerin doğru, yanlış ve boş toplamlarını kaydet.'))+
       '<p role="alert" id="yl-error"></p>',btn('save','Kaydet',true));
     el('exam').onchange=()=>strategy(val('exam'));
-    list('[data-step]',b=>{const x=b.dataset.step;el('order').value=[val('order').trim(),x].filter(Boolean).join(' → ')});
-    click('reset',()=>el('order').value='');
+    const readMinutes=timeFields(st);
     function fill(vs){
       stages.forEach((_,i)=>['d','y','b','careless'].forEach((k,j)=>el('p'+i+j).value=vs?.[i]?.[k]??''));
     }
@@ -285,7 +335,8 @@ const YksLab=(()=>{
         if(!consistent(a,parts)||parts.some(v=>v.careless!=null&&(!nonneg(v.careless)||v.careless>v.y)))
           return el('error').textContent='Her bölümün D/Y/B alanlarını sıfırlar dahil doldur. Toplamlar karneyle eşleşmeli, dikkatsizlik sayısı yanlışı aşmamalı.';
       }
-      if(commit(a,{strategy:{order:val('order').trim().replace(/\s*(?:→|->|,)\s*/g,' → '),rest:read('rest'),parts}})){
+      const minutes=readMinutes();if(!minutes)return;
+      if(commit(a,{strategy:{order:stepsOf(val('order')).join(' → '),minutes,rest:read('rest'),parts}})){
         strategy(a.id);toast('Deneme stratejisi kaydedildi');
       }
     });

@@ -118,6 +118,20 @@ const Makonu=(()=>{
     frame.onload=()=>{try{if(!frame.contentWindow?.go)failed()}catch{failed()}};
     root.appendChild(frame);setTimeout(failed,12000);
   }
+  async function savePhoto(data,image){
+    if(!frame)attach();
+    if(!ready)await new Promise((resolve,reject)=>{
+      const finish=()=>{clearTimeout(timer);resolve()};
+      const timer=setTimeout(()=>{
+        frame.removeEventListener('mk-ready',finish);
+        reject(Error('Makonu açılamadı. Bağlantını kontrol edip yeniden dene.'));
+      },12000);
+      frame.addEventListener('mk-ready',finish,{once:true});
+    });
+    const win=frame.contentWindow;
+    if(!win?.saveMakocPhoto)throw Error('Makonu güncellenmeli. Sayfayı yeniledikten sonra tekrar dene.');
+    return win.saveMakocPhoto(data,image);
+  }
   function display(){
     const on=view==='makonu';
     $('makonuview').hidden=!on;
@@ -280,5 +294,5 @@ const Makonu=(()=>{
     const u=new URL(a.href);
     if(u.origin===location.origin&&u.pathname==='/makonu/'){e.preventDefault();open(u.hash.slice(1))}
   });
-  return {display,refresh,open,wireTask,reviews,settings,count:()=>enabled&&questions.length?waiting().length:0};
+  return {display,refresh,savePhoto,open,wireTask,reviews,settings,count:()=>enabled&&questions.length?waiting().length:0};
 })();

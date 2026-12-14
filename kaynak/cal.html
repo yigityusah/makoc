@@ -1071,6 +1071,7 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
 /*COACH_CSS*/
 /*YKS_CSS*/
 /*VISUALS_CSS*/
+/*PHOTO_CSS*/
 </style>
 
 <div id="splash" hidden aria-hidden="true"><svg viewBox="0 0 100 100"><defs><clipPath id="spc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="currentColor"/><g clip-path="url(#spc)"><path class="spf" d="M25.20 66.36 C32.02 57.68 40.08 35.98 46.90 26.68 C49.38 24.20 52.48 24.82 54.34 27.92 C56.20 35.36 57.44 44.66 59.92 50.24 C62.40 55.20 64.88 58.30 67.98 60.16 C71.70 61.71 75.42 62.33 78.52 62.64 C73.56 64.19 65.50 65.43 57.44 65.74 C45.04 66.05 33.88 66.23 25.20 66.36 Z"/></g></svg></div>
@@ -1414,6 +1415,7 @@ let _dprev=null;
 /*YKS_LAB*/
 /*VISUALS*/
 /*MAKONU*/
+/*PHOTO*/
 function renderDay(){
   renderCarry();try{planBar()}catch(e){}renderHead();try{INSTALL_UI()}catch(e){}
   const ts=viewTasks(cur),done=ts.reduce((a,t)=>a+spent(t),0),plan=ts.reduce((a,t)=>a+(+t.dk||0),0),goal=S.target*60;
@@ -3372,7 +3374,7 @@ function formDirty(){const g=$('panel').dataset.guard;
   if(F.rutEdit){const r=(S.rut||{})[F.rutEdit];if(!r)return false;const a=x=>JSON.stringify([(x.title||'').trim(),x.note||'',+x.dk||0,+x.soru||0,x.ders||'',x.exam||'']);return a(r)!==a(F)||F.rmode==='no'||rutDays().join()!==[...r.days].sort().join()}
   if(F.edit){const o=T[F.id];if(!o)return false;const a=x=>JSON.stringify([x.date,x.cat,(x.refs||[]).slice().sort(),x.title||'',x.note||'',+x.dk||0,+x.soru||0,x.ders||'',x.exam||'']);return a(o)!==a(F)}
   return (F.refs&&F.refs.length>0)||!!(F.title||'').trim()||!!(F.note||'').trim()}
-function requestClose(){const p=$('panel'),w=$('sheetwrap');if(w.hidden||w.classList.contains('closing'))return;
+function requestClose(){if($('qp')?.open){$('qp-x').click();return}const p=$('panel'),w=$('sheetwrap');if(w.hidden||w.classList.contains('closing'))return;
   if(!formDirty()||$('cfx')){closeSheet();return}
   const bar=document.createElement('div');bar.id='cfx';bar.className='cfx';
   bar.innerHTML='<span>Kaydetmeden çıkılsın mı? Yaptığın seçimler kaybolacak.</span><button class="btn sm" id="cfxNo">Vazgeç</button><button class="btn sm warn" id="cfxYes">Çık</button>';
@@ -3659,7 +3661,7 @@ function cvDraw(host,r,n,st,onRes){if(!host)return;const k=caOf(r),chk=st.chk&&!
   for(let i=0;i<n;i++){const a=st.m[i]||'',ok=chk&&a&&a===k[i],no=chk&&a&&a!==k[i],bo=chk&&!a;
     h+='<div class="cvr'+(ok?' ok':no?' no':bo?' bo':'')+'"><span class="cvn num">'+(i+1)+'</span><span class="cvb">'+
       [...CVL].map(L=>'<button type="button" class="cvl'+(a===L?' on':'')+(chk&&!ok&&k[i]===L?' key':'')+'" data-i="'+i+'" data-l="'+L+'" aria-pressed="'+(a===L)+'" aria-label="'+(i+1)+'. soru '+L+'">'+L+'</button>').join('')+
-      '</span><span class="cvs">'+(ok?'✓':no?'× doğrusu <b>'+k[i]+'</b>':bo?'boş · <b>'+k[i]+'</b>':'')+'</span></div>'}
+      '</span><span class="cvs">'+(ok?'✓':no?'× doğrusu <b>'+k[i]+'</b>':bo?'boş · <b>'+k[i]+'</b>':'')+'</span>'+((no||bo)?QuestionPhoto.button(i,no?'y':'b'):'')+'</div>'}
   h+='</div>';const cnt=st.m.filter(Boolean).length;
   if(!k||st.ked){const cur=st.ked?k:'';
     h+='<div class="cvkey">'+(st.ked?'<b>Cevap anahtarını düzelt</b>':'<b>Bu testin cevap anahtarı kayıtlı değil</b><span class="m">Kitaptaki anahtarı sırayla yaz (ör. CDBAE). Bir kez yazman yeter, hesabına kaydedilir.</span>')+
@@ -3751,6 +3753,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
   openSheet('<div class="ph"><h2>Görevi tamamla</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+b+'</div>'+
     '<div class="pf">'+(t.done?'<button class="btn" id="dundo">Tamamlanmadı yap</button><button class="btn primary" id="dsave">Kaydet</button>':'<button class="btn primary" id="dsave">Tamamlandı olarak kaydet</button>')+'</div>');
   Makonu.wireTask(t);
+  if(isDen)QuestionPhoto.task($('panel').querySelector('.pb'),t,dR?[dR]:[],()=>DA,()=>QQ?QS:null);
   if($('dundo'))$('dundo').onclick=()=>{const x=T[t.id];if(!x)return;const old={finishedOn:x.finishedOn,grade:x.grade,actual:x.actual,karne:x.karne};x.done=false;delete x.actual;put(x);closeSheet();render();buzz(8);
     toast('Tamamlanma kaldırıldı',()=>{x.done=true;x.finishedOn=old.finishedOn;x.grade=old.grade;if(old.actual!=null)x.actual=old.actual;if(old.karne)x.karne=old.karne;put(x);render()})};
   $('close').onclick=closeSheet;
@@ -3768,7 +3771,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
       el.querySelector('small').textContent=v==='y'?'yanlış':v==='b'?'boş':z?zq(z):'';el.setAttribute('aria-label',(i+1)+'. soru: '+QL[v]+(z?', zorluk '+zq(z):''))});
     $('knet').textContent='Net '+net(K).toFixed(2);$('ksum').textContent=c.d+' doğru · '+c.y+' yanlış · '+c.b+' boş';
     const miss=QS.map((v,i)=>v==='d'?null:{i,v,q:QQ[i]}).filter(Boolean),zs=miss.map(m=>+m.q[2]).filter(Boolean),easy=zs.filter(z=>z<=2.5).length;
-    let h='';if(miss.length){h='<div class="qmiss">'+miss.map(m=>'<div><b>'+(m.i+1)+'.</b> <span>'+esc(m.q[0]||(m.q[2]?'Zorluk '+zq(m.q[2]):'Soru'))+(m.q[0]&&m.q[2]?' <span class="m">· zorluk '+zq(m.q[2])+'</span>':'')+'</span><span class="m">'+(m.v==='y'?'yanlış':'boş')+'</span></div>').join('')+'</div>';
+    let h='';if(miss.length){h='<div class="qmiss">'+miss.map(m=>'<div><b>'+(m.i+1)+'.</b> <span>'+esc(m.q[0]||(m.q[2]?'Zorluk '+zq(m.q[2]):'Soru'))+(m.q[0]&&m.q[2]?' <span class="m">· zorluk '+zq(m.q[2])+'</span>':'')+'</span><span class="m">'+(m.v==='y'?'yanlış':'boş')+'</span>'+QuestionPhoto.button(m.i,m.v)+'</div>').join('')+'</div>';
       const notes=[];if(zs.length)notes.push('Kaçırdıklarının ortalama zorluğu '+zq(Math.round(zs.reduce((a,z)=>a+z,0)/zs.length*10)/10)+'/5');if(easy)notes.push('Kolay (2,5 ve altı) sorulardan '+easy+' tane kaçırdın; dikkat ve işlem hatasına bak');
       if(autoK){const kk=Object.entries(K.konu).sort((a,b)=>b[1]-a[1]);if(kk.length)notes.push('İlerleme’ye yazılacak konular: '+kk.map(([k,n])=>k+(n>1?' ('+n+')':'')).join(', '))}
       if(notes.length)h+='<p class="hint" style="margin:6px 0 0">'+esc(notes.join('. '))+'.</p>'}
@@ -3799,7 +3802,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
       box.innerHTML='<div class="dyb dy2"><div class="f"><label for="sd">Doğru</label><input id="sd" type="number" min="0" inputmode="numeric" value="'+esc(TOP.d)+'"></div><div class="f"><label for="sy">Yanlış</label><input id="sy" type="number" min="0" inputmode="numeric" value="'+esc(TOP.y)+'"></div></div><p class="hint" id="sdh" style="margin:0"></p>';
       const h=()=>{TOP={d:$('sd').value.trim(),y:$('sy').value.trim()};const d=+TOP.d||0,y=+TOP.y||0;
         $('sdh').textContent=TOP.d===''&&TOP.y===''?(L.length>1?'Çözdüğün '+L.length+' testin ('+q+' soru) toplamını gir.':'Bu testin ('+q+' soru) sonucunu gir.'):d+y>q?'Doğru + yanlış, '+q+' soruyu aşıyor.':'Boş: '+Math.max(0,q-d-y)+' · Başarı %'+Math.round(d/(q||1)*100)+' · Net '+fmtN(d-y/4)};
-      $('sd').oninput=h;$('sy').oninput=h;$('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};h();return}
+      $('sd').oninput=h;$('sy').oninput=h;$('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};h();if(L.length)QuestionPhoto.task(box,t,L,r=>ANS[r]);return}
     if(stp>=L.length){const got=L.map(resOf).filter(Boolean),T2=got.reduce((a,v)=>({d:a.d+v.d,y:a.y+v.y,b:a.b+v.b}),{d:0,y:0,b:0});
       box.innerHTML='<div class="dysum"><b>'+(got.length?got.length+'/'+L.length+' testin sonucu girildi':'Hiçbir testin sonucu girilmedi')+'</b>'+(got.length?'<span class="m">'+T2.d+' doğru · '+T2.y+' yanlış · '+T2.b+' boş · Net '+fmtN(T2.d-T2.y/4)+'</span>':'')+'<span class="m">Düzeltmek için test numarasına dokun.</span></div>'+chips(L)}
     else{const r=L[stp],it=ITEM[r],v=RES[r]||{d:'',y:''},q=tq(r);
@@ -3810,6 +3813,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
       $('sd').oninput=h;$('sy').oninput=h;h();
       const cvRun=()=>{$('cvtog').outerHTML=cvTog();$('cvtog').onclick=()=>{cvSet(!cvOpen);cvRun()};const bx=$('cvbox');if(!cvOpen){bx.innerHTML='';return}
         cvDraw(bx,r,q,ansOf(r),c=>{$('sd').value=c.d;$('sy').value=c.y;RES[r]={d:String(c.d),y:String(c.y)};h()})};cvRun();
+      QuestionPhoto.task(box.querySelector('.cvw'),t,[r],()=>ANS[r]);
       $('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};
       $('sy').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();readStep();stp++;drawDY();focusD()}};
       $('dyskip').onclick=()=>{delete RES[r];stp++;drawDY();focusD()};
@@ -3878,7 +3882,8 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     catch(err){saved=false;toast('Kaydedilemedi: '+err.message)}};
   $('dsave').addEventListener('click',e=>{e.preventDefault();finish()});
   $('dact').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish()}});
-  setTimeout(()=>{try{$('dact').select()}catch(e){}},50);
+  const durationInput=$('dact');
+  setTimeout(()=>{if(durationInput?.isConnected&&document.activeElement===document.body)durationInput.select()},50);
 }
 
 /* ---------- hafta (pazar değerlendirmesi) ---------- */
@@ -4567,6 +4572,9 @@ function openDenEdit(x,isNew){const W=x,fromK=W.src==='ai'||W.src==='pdf',keep=(
   const wire=()=>{$('close').onclick=requestClose;warn();
     $('panel').querySelectorAll('[data-allg]').forEach(bt=>bt.onclick=()=>{const g=bt.dataset.allg;allG.has(g)?allG.delete(g):allG.add(g);const pb=$('panel').querySelector('.pb'),y=pb?pb.scrollTop:0,op=[...$('panel').querySelectorAll('details.dg')].map(d=>d.open);
       $('panel').innerHTML=draw();wire();$('panel').querySelectorAll('details.dg').forEach((d,i)=>d.open=op[i]);const p2=$('panel').querySelector('.pb');if(p2)p2.scrollTop=y});
+    $('panel').querySelectorAll('details.dg').forEach(d=>{
+      const sums=d.querySelector('.dyb');QuestionPhoto.general(sums,W,sums.querySelector('input').dataset.g);
+    });
     $('dad').oninput=e=>{W.ad=e.target.value;keep()};$('ddt').onchange=e=>{if(e.target.value){W.date=e.target.value;keep()}};
     if($('dkd'))$('dkd').onclick=e=>{W.date=e.currentTarget.dataset.d;keep();const y=$('panel').querySelector('.pb')?.scrollTop||0;$('panel').innerHTML=draw();wire();const pb=$('panel').querySelector('.pb');if(pb)pb.scrollTop=y};
     $('panel').querySelectorAll('#dexe button').forEach(b=>b.onclick=()=>{W.exam=b.dataset.v;keep();$('panel').innerHTML=draw();wire()});
