@@ -65,7 +65,7 @@ const YksLab=(()=>{
   }
   // Aynı matematik karnesindeki geometri ayrıntısı iki kez toplanmaz.
   function examData(rec,branch=false){
-    const groups=branch?{[dkey(rec)]:rec.karne}:rec.g||{},entries=[],totals=[];
+    const groups=branch?{[dkey(rec)]:rec.karne}:examGroups(rec),entries=[],totals=[];
     const known=Object.entries(groups).filter(([,o])=>o&&o.d!=null);
     for(const [g,o] of Object.entries(groups)){
       if(!o)continue;
@@ -117,10 +117,10 @@ const YksLab=(()=>{
     click('new',()=>openDenEdit({id:uid(),date:today,ad:'',exam:'TYT',g:{},src:'el'},true));
   }
   function potential(a,dates,g=''){
-    const rows=a.entries.filter(r=>(!g||r.g===g||a.branch)&&MUF[r.g]?.some(([name])=>name===r.k));
+    const rows=a.entries.filter(r=>(!g||r.g===g||a.branch)&&DenTopics.all(r.g).includes(r.k));
     const learned=[],pending=[];
     for(const r of rows){
-      const d=dates.get(key(r.g,r.k));
+      const d=dates.get(key(r.g,DenTopics.parent(r.g,r.k)));
       (d&&d<=a.date?learned:pending).push(r);
     }
     const covered=total(rows),counts=g?a.groups[g]:a.counts;
@@ -135,14 +135,28 @@ const YksLab=(()=>{
     const g=dkey(a.rec),subjects=[g,...(a.rec.ders==='Matematik'?[geo]:[])].filter(x=>MUF[x]);
     const selected=a.rec.lab?.distribution||a.entries;
     const fields=subjects.flatMap(subject=>MUF[subject].map(([k])=>({g:subject,k})));
+    for(const subject of subjects){
+      const base=new Set(MUF[subject].map(([k])=>k));
+      for(const k of DenTopics.all(subject))if(!base.has(k))fields.push({g:subject,k});
+    }
     const form=fields.map((r,i)=>{
       const v=selected.find(o=>o.g===r.g&&o.k===r.k);
       return `<span>${esc(r.k)}</span>`+['d','y','b'].map(f=>`<input type="number" min="0" max="160" placeholder="${f.toUpperCase()}" inputmode="numeric" aria-label="${esc(r.k)} ${f}" id="yl-dist${i}${f}" value="${v?.[f]??''}">`).join('');
     }).join('');
     lab('Branş konu dağılımı',hint(esc(title(a))+' · '+result(a.counts))+
       hint('Konuya göre doğru, yanlış ve boşları yaz. Girmediğin sorular eşleşmeyen olarak kalır. Bu dağılım net potansiyeli ve kaynak verimi için kullanılır.')+
+      input('find','Konu veya alt başlık ara','','type="search"')+
       '<div class="yl-past"><b>Konu</b><b>D</b><b>Y</b><b>B</b>'+form+'</div>',
       btn('undo','Otomatik dağılım')+btn('save','Kaydet',true),()=>analysis(a.id));
+    el('find').oninput=()=>{
+      const q=DenTopics.norm(val('find'));
+      fields.forEach(({g,k},i)=>{
+        const hidden=!DenTopics.norm(DenTopics.parent(g,k)+' '+k).includes(q);
+        const first=el('dist'+i+'d');
+        first.previousElementSibling.hidden=hidden;
+        for(const f of ['d','y','b'])el('dist'+i+f).hidden=hidden;
+      });
+    };
     click('undo',()=>{if(commit(a,{distribution:null}))analysis(a.id)});
     click('save',()=>{
       const distribution=fields.map(({g,k},i)=>({g,k,d:+val('dist'+i+'d'),y:+val('dist'+i+'y'),b:+val('dist'+i+'b')})).filter(v=>size(v));
@@ -465,7 +479,7 @@ const YksLab=(()=>{
       (prev?btn('delete','Sil'):'')+btn('save','Kaydet',true),()=>archive());
     if(!prev)el('origin').onchange=()=>tagQuestion(val('origin'),null,el('zero').checked);
     const fill=()=>{
-      const g=val('lesson'),ks=MUF[g].map(([k])=>k);
+      const g=val('lesson'),ks=DenTopics.all(g);
       el('topic').innerHTML=ks.map(k=>opt(k,k,prev?.k)).join('');
     };
     el('lesson').onchange=fill;fill();
@@ -542,7 +556,7 @@ const YksLab=(()=>{
     lab('Soru tipleri ve 0 bilgi',btn('add','Soru etiketle',true)+
       (pending.length?'<h3>Numarası eksik 0 bilgi soruları</h3>'+pending.map(a=>`<button class="btn sm" data-origin="${esc(a.id)}">${esc(title(a))} · Eşleştir</button>`).join(''):'')+
       choose('lesson','Ders',[['','Tüm dersler'],...GORD],g)+
-      (g?choose('topic','Konu',[['','Tüm konular'],...MUF[g].map(([k])=>k)],k):'')+
+      (g?choose('topic','Konu',[['','Tüm konular'],...DenTopics.all(g)],k):'')+
       `<h3>Yeniden çöz · ${due.length}</h3>`+
       (due.map((q,i)=>`<div class="yl-tile"><b>${tagLabel(q)}</b><div class="coach-actions">${['Doğru','Yanlış','Boş'].map((s,j)=>`<button class="btn sm" data-retry="${i}" data-mark="${'dyb'[j]}">${s}</button>`).join('')}</div></div>`).join('')||hint('0 bilgi soruları, konu tamamlandığında burada görünür. Tekrar yanlış veya boş bıraktıkların ertesi gün geri gelir.'))+
       '<h3>Etiketlediğin sorularda başarı</h3>'+

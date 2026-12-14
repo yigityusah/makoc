@@ -38,3 +38,10 @@
  html:not(.noanim) .yl-menu[open] button,html:not(.noanim) .yl-hero{animation:coach-rise .24s ease-out}
  html:not(.noanim) .yl-menu button:active,html:not(.noanim) .yl-item:active{transform:scale(.985)}
 }
+
+.dg .den-search{display:block;width:calc(100% - 24px);margin:0 12px 10px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--rs);background:var(--sheet);color:var(--ink);font:inherit;font-size:16px}
+.dg .kin [hidden]{display:none!important}
+.dg .den-expand{color:var(--mark);font:inherit;font-weight:650;background:none;border:none;text-align:left;padding:5px 0;overflow-wrap:anywhere}
+.den-expand:before{content:"▸ ";font-weight:700}
+.den-expand[aria-expanded=true]:before{content:"▾ "}
+.dg .kin .den-child>span{padding-left:9px;border-left:2px solid var(--mark);overflow-wrap:anywhere}

@@ -140,8 +140,8 @@ function coachIndex(){
     if(date>o.last)o.last=date;
     o.n+=n;o.dates.push(date);misses.set(key,o);
   }
-  for(const x of Object.values(D))for(const [g,o] of Object.entries(x.g||{}))
-    for(const [k,v] of Object.entries(o.k||{}))miss(g,k,(+v[0]||0)+(+v[1]||0),x.date);
+  for(const x of Object.values(D))for(const [g,o] of Object.entries(examGroups(x)))
+    for(const [k,v] of Object.entries(o.k||{}))miss(g,DenTopics.parent(g,k),(+v[0]||0)+(+v[1]||0),x.date);
   for(const t of Object.values(T)){
     if(t.rev){
       const key=t.rev.g+'|'+t.rev.k;
@@ -289,7 +289,7 @@ function topicGuide(x,coverage){
 
 const lossReasons=['0 bilgi','Bilgi eksikliği','İşlem hatası','Dikkatsizlik','Süre yetmemesi'];
 function lossLimits(x,branch){
-  const rows=branch?[x.karne]:Object.values(x.g||{});
+  const rows=branch?[x.karne]:Object.values(examGroups(x));
   let y=0;
   for(const o of rows){
     if(!branch&&o===x.g['TYT-AYT Geometri']&&o.y==null&&x.g[x.exam+' Matematik']?.y!=null)continue;
@@ -356,7 +356,7 @@ function stability(series){
     if(pub){if(!publishers.has(pub))publishers.set(pub,[]);publishers.get(pub).push(p)}
     const count=k=>misses.set(k,(misses.get(k)||0)+1);
     if(p.br){for(const [k,n] of Object.entries(record.karne.konu||{}))if(+n)count(k)}
-    else for(const [g,o] of Object.entries(record.g||{}))if(g===series.k||series.k.startsWith('Σ'))
+    else for(const [g,o] of Object.entries(examGroups(record)))if(g===series.k||series.k.startsWith('Σ'))
       for(const [k,v] of Object.entries(o.k||{}))if(+v[0]||+v[1])count(g+' · '+k);
   }
   const top=[...misses].filter(([,v])=>v>1).sort((a,b)=>b[1]-a[1]).slice(0,4);

@@ -1,6 +1,6 @@
 import json,sys,os
 fb=sys.argv[1] if len(sys.argv)>1 else None
-cal=open('cal.html').read()
+cal=open('cal.html').read().replace('/*DEN_TOPICS*/',open('den-topics.js').read())
 cal=cal.replace('/*COACH*/',open('coach.js').read()).replace('/*COACH_CSS*/',open('coach.css').read())
 past=open('agirlik/past.json').read().replace('<',r'\u003c')
 lab=open('yks.js').read().replace('/*PAST_YKS*/null',past)

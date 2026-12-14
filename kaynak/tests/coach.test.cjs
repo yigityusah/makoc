@@ -24,7 +24,7 @@ function setup(){
     fmt:String,nice:String,usedSrc:()=>new Set(),isMine:()=>true,km:()=>({}),
     soloItems:s=>s.items.map((_,i)=>ITEM[s.id+'#'+i]),plansOn:()=>[],itemMinS:it=>it.min,
     fixAnchor:()=>{},remDk:t=>t.dk,spent:()=>0,MK:{[g]:{[k]:[0]}},MUF:{[g]:[[k]]}});
-  vm.runInContext(fragment('function itemStatus(','function toast(')+
+  vm.runInContext(fragment('const EXG=', '/*DEN_TOPICS*/')+source('den-topics.js')+fragment('function itemStatus(','function toast(')+
     fragment('/* Paralel planda takvim yükü','function parPlan(')+
     fragment('const DEF_ARA=','function setRev(')+source('coach.js'),ctx);
   return ctx;

@@ -4,11 +4,11 @@ const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const read=name=>readFileSync(path.resolve(__dirname,'..',name),'utf8');
-const code=read('yks.js').replace('/*PAST_YKS*/null',read('agirlik/past.json'));
+const code=read('den-topics.js')+'\n'+read('yks.js').replace('/*PAST_YKS*/null',read('agirlik/past.json'));
 const today='2026-12-12',g='AYT Matematik',topic='Polinomlar';
 const addD=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10);
 function setup(S={},T={},more={}){
-  const ctx={S,T,today,addD,document:{addEventListener(){}},wdN:d=>(new Date(d).getUTCDay()+6)%7,
+  const ctx={EXG:{AYT:[g,'TYT-AYT Geometri','AYT Fizik','AYT Kimya','AYT Biyoloji']},S,T,today,addD,document:{addEventListener(){}},wdN:d=>(new Date(d).getUTCDay()+6)%7,
     dkey:r=>r.exam+' '+r.ders,denT:r=>r.title,ITEM:{},MUF:{[g]:[[topic],['Limit']],'TYT-AYT Geometri':[['Üçgende Açı']]},...more};
   return vm.runInNewContext(code+';YksLab',ctx);
 }

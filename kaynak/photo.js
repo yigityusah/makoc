@@ -30,7 +30,7 @@ const QuestionPhoto=(()=>{
   }
   function general(host,W,g){
     mount(host,()=>({id:W.id,kind:'deneme',exam:W.exam,subject:g.split(' ').slice(1).join(' '),
-      source:W.ad||W.exam+' deneme',topics:(MUF[g]||[]).map(x=>x[0]),counts:W.g[g]?.k}));
+      source:W.ad||W.exam+' deneme',topics:DenTopics.all(g),counts:W.g[g]?.k}));
   }
   let cropLib;
   function loadCrop(){
@@ -85,7 +85,7 @@ const QuestionPhoto=(()=>{
       const blank=el('mark').value==='b';
       el('mine').disabled=blank;
       if(blank)el('mine').value='';
-      const topics=ctx.topics||MUF[el('ex').value+' '+el('sub').value]||[];
+      const topics=ctx.topics||DenTopics.all(el('ex').value+' '+el('sub').value);
       const focus=Object.entries(ctx.counts||{}).filter(([,v])=>v[blank?1:0]>0).map(([k])=>k);
       el('topics').innerHTML=opts([...new Set([...focus,...topics.map(x=>Array.isArray(x)?x[0]:x)])]);
       if(changed||el('topic').value===autoTopic){
