@@ -37,13 +37,35 @@ with sync_playwright() as p:
             cuts={'0':[[1,0,0,500,500],[1,500,0,1000,500]]})
   header=json.dumps(info).encode()
   data=b'MKBOOK01'+('%08d'%len(header)).encode()+header+image
-  ev("openSettings()")
-  ev("document.querySelector('[data-sec=pdf]').open=true")
+  # Drive erişimini yapay bir Google yanıtıyla dene. Kitap indirme yarıda kalırsa
+  # tamamlanan paketin yeniden indirilmemesi gerekir.
+  page.goto("https://local.test/makoc/?kitaplik=1")
+  page.locator('#bk-drive').wait_for()
+  assert 'henüz kitap yok' in page.locator('#bk-summary').inner_text()
+  ev("""payload=>{
+   window.FB=async()=>({auth:{},user:{providerData:[{providerId:'google.com'}]},A:{
+     GoogleAuthProvider:class{addScope(){}static credentialFromResult(){return {accessToken:'test'}}},
+     reauthenticateWithPopup:async()=>({})
+   }});
+   const real=window.fetch;window.calls=0;
+   window.fetch=async(url,...rest)=>{
+     if(!String(url).startsWith('https://www.googleapis.com/drive/v3/files'))return real(url,...rest);
+     const u=new URL(url);
+     if(u.searchParams.has('q'))return Response.json({files:u.searchParams.get('q').includes('in parents')?
+       [{name:'Makoc-01.mkb',id:'data',version:2,size:payload.length},{name:'other.pdf',id:'skip'}]:[{id:'folder'}]});
+     if(!u.pathname.endsWith('/data'))throw Error('Beklenmeyen dosya');
+     calls++;return new Response(new Uint8Array(payload));
+   }
+  }""",list(data))
   for count in (1,0):
-   page.set_input_files('#bk-file',dict(name='test.mkb',mimeType='application/octet-stream',buffer=data))
+   click('#bk-drive')
    page.wait_for_function("!document.querySelector('#bk-pick').disabled")
    assert page.locator('#bk-list .bk-entry').count()==1
-   assert page.locator('#bk-state').inner_text().startswith(str(count))
+   assert page.locator('#bk-state').inner_text().startswith(str(count)),page.locator('#bk-state').inner_text()
+   assert ev("calls")==1
+  page.set_input_files('#bk-file',dict(name='test.mkb',mimeType='application/octet-stream',buffer=data))
+  page.wait_for_function("!document.querySelector('#bk-pick').disabled")
+  assert page.locator('#bk-state').inner_text().startswith('0')
   task('tytmat-den-mert-prob#0')
   click('[data-q="0"]');click('[data-q="1"]');click('[data-q="1"]');click('#dsave')
   page.wait_for_function('document.querySelectorAll(".bk-img canvas").length===2')

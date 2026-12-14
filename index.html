@@ -4544,7 +4544,7 @@ const Books=(()=>{
     if(activate&&current&&current.hash!==b.hash)ops.push(['index',current.hash,{...current,active:false}]);
     b.active=!!activate;
     if(blob)ops.push(['pages',b.hash,blob]);
-    await write([...ops,['index',b.hash,b]]);await refresh();
+    await write([...ops,['index',b.hash,b]]);await refresh();if(busy)repaint?.();
   }
   const aligned=b=>b&&(b.baseOffset==null||b.baseOffset===b.layout[0]);
   const key=r=>{const b=book(r);return aligned(b)?b.keys?.[idx(r)]||'':''};
@@ -4564,7 +4564,7 @@ const Books=(()=>{
   }
   async function unpack(file,status){
     if(await file.slice(0,8).text()!=='MKBOOK01')throw Error('Geçerli bir Makoç kitaplığı seç.');
-    let cursor=8,added=0,skipped=0;
+    let cursor=8,added=0,skipped=0;const hashes=[];
     while(cursor<file.size){
       const size=Number(await file.slice(cursor,cursor+8).text());cursor+=8;
       if(!(size>0&&size<4000000))throw Error('Paket başlığı eksik.');
@@ -4572,6 +4572,7 @@ const Books=(()=>{
       if(!/^[a-f0-9]{64}$/.test(b.hash)||!ITEM[b.id+'#0']||!Array.isArray(b.layout)||b.layout.length!==8||
         !b.layout.every(Number.isFinite)||!Array.isArray(b.lengths))throw Error('Kaynak tanınmadı.');
       b.ends=ends(b.lengths);delete b.lengths;
+      if(b.ends.length)hashes.push(b.hash);
       const end=cursor+(b.ends.at(-1)||0);
       if(end>file.size)throw Error('Paket eksik indirilmiş.');
       if(!b.ends.length&&shelf.has(b.hash)){cursor=end;continue}
@@ -4584,7 +4585,7 @@ const Books=(()=>{
       }
       cursor=end;
     }
-    return {added,skipped};
+    return {added,skipped,hashes};
   }
   const jpeg=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('Sayfa sıkıştırılamadı.')),'image/jpeg',.82));
   async function original(file,status){
@@ -4632,41 +4633,129 @@ const Books=(()=>{
     d.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.remove();document.body.append(d);d.showModal();return d;
   }
   const get=(d,s)=>d.querySelector(s);
+  // Request Drive access only from a deliberate click. Keep the Google token in memory.
+  async function driveFiles(report){
+    const f=await window.FB?.();
+    if(!f?.user||!f.user.providerData?.some(p=>p.providerId==='google.com'))
+      throw Error('Önce Makoç’a Drive’ın bağlı olduğu Google hesabıyla giriş yap veya tek paket seç.');
+    const provider=new f.A.GoogleAuthProvider();
+    provider.addScope('https://www.googleapis.com/auth/drive.readonly');
+    if(f.user.email)provider.setCustomParameters({login_hint:f.user.email});
+    const result=await f.A.reauthenticateWithPopup(f.user,provider);
+    const token=f.A.GoogleAuthProvider.credentialFromResult(result)?.accessToken;
+    if(!token)throw Error('Google Drive izni alınamadı.');
+    const request=async path=>{
+      const response=await fetch('https://www.googleapis.com/drive/v3/files'+path,{
+        headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit'
+      });
+      if(!response.ok)throw Error(response.status===403?'Google Drive erişimi kapalı veya izin verilmedi. Tek paket seçebilirsin.':
+        response.status===401?'Google izni sona erdi. Drive’dan aktar’a yeniden dokun.':'Drive dosyasına erişilemedi ('+response.status+').');
+      return response;
+    };
+    const list=async q=>{
+      const params=new URLSearchParams({q:"trashed=false and 'me' in owners and "+q,fields:'files(id,name,size,version)',pageSize:100});
+      return (await (await request('?'+params)).json()).files||[];
+    };
+    report('Makoç Kitaplık klasörü aranıyor…');
+    const folders=await list("mimeType='application/vnd.google-apps.folder' and name='Makoç Kitaplık'");
+    if(folders.length!==1)throw Error(folders.length?'Aynı isimli birkaç klasör var. Paketi dosyalardan seç.':'Bu hesapta Makoç Kitaplık klasörü bulunamadı.');
+    const packs=(await list("'"+folders[0].id+"' in parents and name contains 'Makoc-'"))
+      .filter(x=>/^Makoc-\d{2}\.mkb$/i.test(x.name)).sort((a,b)=>a.name.localeCompare(b.name));
+    if(!packs.length)throw Error('Drive’da Makoç paketleri bulunamadı.');
+    return packs.map(p=>({
+      name:p.name,
+      async importPack(status){
+        const tag=p.id+'/'+p.version;
+        const previous=await read('fix','drive/'+tag);
+        if(previous?.length&&previous.every(hash=>shelf.get(hash)?.ends.length))
+          return {added:0,skipped:previous.length};
+        status(p.name+' indiriliyor…');
+        const blob=await (await request('/'+encodeURIComponent(p.id)+'?alt=media')).blob();
+        if(blob.size!==Number(p.size))throw Error('Eksik indirme. Tekrar dene.');
+        const summary=await unpack(blob,status);
+        await write([['fix','drive/'+tag,summary.hashes]]);
+        return summary;
+      }
+    }));
+  }
+  let progress='',repaint=null;
+  function notify(message){
+    progress=message;
+    const out=$('bk-state');if(out)out.textContent=message;
+  }
+  async function transfer(files){
+    if(busy)return;
+    busy=true;let count=0,skips=0,pos=0;const errors=[];
+    function update(){
+      for(const id of ['bk-pick','bk-drive'])if($(id))$(id).disabled=busy;
+      if($('bk-progress'))$('bk-progress').hidden=!busy;
+      repaint?.();
+    }
+    const warn=e=>{e.preventDefault();e.returnValue=''};
+    window.addEventListener('beforeunload',warn);
+    notify(files?'Dosyalar kontrol ediliyor…':'Google izni bekleniyor…');update();
+    const before=[...shelf.values()].filter(b=>b.ends.length).length;
+    try{
+      navigator.storage?.persist?.().catch(()=>{});
+      const input=files?[...files].sort((a,b)=>Number(/\.pdf$/i.test(a.name))-Number(/\.pdf$/i.test(b.name))):await driveFiles(notify);
+      await refresh();
+      for(const file of input){
+        pos++;
+        const status=s=>notify(pos+' / '+input.length+' · '+s);
+        try{
+          const raw=/\.pdf$/i.test(file.name)||file.type==='application/pdf';
+          const result=file.importPack?await file.importPack(status):await (raw?original:unpack)(file,status);
+          count+=result.added;skips+=result.skipped;
+        }catch(e){
+          errors.push(file.name+' · '+(e.name==='QuotaExceededError'?'Cihazda alan yetersiz.':e.message));
+          if(e.name==='QuotaExceededError'||!navigator.onLine&&!files)break;
+        }
+        update();
+      }
+    }catch(e){
+      errors.push(e.code?.startsWith('auth/')?'Google doğrulaması tamamlanmadı. Yeniden dene veya tek paket seç.':e.message);
+    }finally{
+      busy=false;window.removeEventListener('beforeunload',warn);
+      const added=Math.max(count,[...shelf.values()].filter(b=>b.ends.length).length-before);
+      notify([added+' PDF eklendi · '+skips+' tekrar atlandı',...errors].join(' • '));update();
+      if(!$('bk-state'))toast(errors.length?'Kitaplık aktarımını kontrol et':progress);
+    }
+  }
+  async function open(files){
+    openSettings();
+    const sec=document.querySelector('[data-sec="pdf"]');
+    if(sec){sec.open=true;requestAnimationFrame(()=>sec.scrollIntoView({block:'start'}))}
+    await ready;
+    if(files?.length)await transfer(files);
+  }
+
   async function settings(){
     const box=$('pdf-books');if(!box)return;
     await ready;
-    box.innerHTML='<p class="hint">Önce .mkb paketlerini topluca seç. Ardından bekleyen PDF’leri ekle. Kitaplar yalnız bu tarayıcıda saklanır. Site verilerini silersen paketi yeniden eklemen gerekir.</p>'+
-      '<div class="bk-row"><button class="btn primary" id="bk-pick">Kitaplık veya PDF ekle</button><input type="file" multiple hidden id="bk-file"></div>'+
+    try{await refresh()}catch{box.textContent='Tarayıcı kitaplık depolamasına erişemiyor. Site verilerine izin ver ve tekrar dene.';return}
+    if(!box.isConnected)return;
+    box.innerHTML='<div id="bk-summary"></div>'+
+      '<div class="bk-row"><button class="btn primary" id="bk-drive">Drive’dan aktar</button><button class="btn" id="bk-pick">Paket veya PDF seç</button><input type="file" multiple hidden id="bk-file"></div>'+
+      '<p class="hint">Drive’dan aktar, Google’ın tüm Drive dosyalarını okuma iznini ister. Makoç yalnızca sahibi olduğun Makoç Kitaplık klasöründeki Makoc-XX.mkb paketlerini alır. İzin vermeden de cihazından paket seçebilirsin.</p>'+
+      '<p id="bk-progress" class="hint" hidden>Aktarım bitene kadar uygulamayı açık tut. Kesilirse aynı düğmeyle devam edebilirsin.</p>'+
       '<p role="status" class="hint" id="bk-state"></p><label class="chk"><input type="checkbox" id="bk-auto"> Güvenilir kırpmaları önizlemeden kaydet</label>'+
-      '<div id="bk-list"></div>';
-    const input=get(box,'#bk-file'),pick=get(box,'#bk-pick'),state=get(box,'#bk-state'),auto=get(box,'#bk-auto');
+      '<div id="bk-list"></div><p class="hint">Kitaplar bu tarayıcıda saklanır. Site verilerini silersen yeniden aktarabilirsin.</p>';
+    const input=get(box,'#bk-file'),pick=get(box,'#bk-pick'),drive=get(box,'#bk-drive'),auto=get(box,'#bk-auto');
     auto.checked=localStorage.getItem('mk-book-auto')==='1';
     auto.onchange=()=>localStorage.setItem('mk-book-auto',auto.checked?'1':'0');
+    pick.disabled=drive.disabled=busy;get(box,'#bk-progress').hidden=!busy;
+    get(box,'#bk-state').textContent=progress;
     pick.onclick=()=>input.click();
-    input.onchange=async()=>{
-      if(busy)return;
-      busy=pick.disabled=true;const log=[];let count=0,skips=0,pos=0,total=input.files.length;state.textContent='Dosyalar kontrol ediliyor…';
-      const status=s=>state.textContent=s;
-      try{
-        navigator.storage?.persist?.().catch(()=>{});
-        const files=[...input.files].sort((a,b)=>Number(/\.pdf$/i.test(a.name))-Number(/\.pdf$/i.test(b.name)));
-        for(const f of files){
-          pos++;
-          try{
-            const load=/\.pdf$/i.test(f.name)||f.type==='application/pdf'?original:unpack;
-            const result=await load(f,message=>status(pos+' / '+total+' · '+message));
-            count+=result.added;skips+=result.skipped;
-          }
-          catch(e){log.push(f.name+' · '+(e.name==='QuotaExceededError'?'Cihazda alan yetersiz.':e.message))}
-          draw();
-        }
-      }finally{input.value='';busy=pick.disabled=false;status([count+' PDF eklendi · '+skips+' tekrar atlandı',...log].join(' • '))}
-    };
+    drive.onclick=()=>transfer();
+    input.onchange=()=>{const files=[...input.files];input.value='';if(files.length)transfer(files)};
+    repaint=draw;
     function draw(){
       const list=get(box,'#bk-list'),all=[...shelf.values()].sort((a,b)=>name(a).localeCompare(name(b),'tr'));
       const loaded=all.filter(b=>b.ends.length);
-      list.innerHTML='<p><b>'+loaded.length+' PDF</b> · '+Math.round(loaded.reduce((a,b)=>a+b.ends.at(-1),0)/1e6)+' MB</p>'+
-        (all.length>loaded.length?'<p class="hint">Bekleyen baskıları tamamlamak için Drive’daki PDF’leri topluca seç. Etkin baskı görevlerde kullanılır.</p>':'');
+      const summary=loaded.length?'<p><b>'+loaded.length+' PDF</b> · '+Math.round(loaded.reduce((a,b)=>a+b.ends.at(-1),0)/1e6)+' MB · Bu cihaz</p>':
+        '<p><b>Bu cihazda henüz kitap yok.</b> Drive’daki paketler aktarılınca burada görünür.</p>';
+      get(box,'#bk-summary').innerHTML=summary;
+      list.innerHTML=all.length>loaded.length?'<p class="hint">'+(all.length-loaded.length)+' baskı PDF bekliyor. Bu dosyaları “Paket veya PDF seç” ile ekle. Etkin baskı görevlerde kullanılır.</p>':'';
       for(const b of all){
         const row=document.createElement('div'),n=b.ends.length;
         row.className='bk-entry';row.innerHTML='<b>'+esc(name(b))+'</b><div class="hint">'+esc(b.label||'')+' · '+(n?n+' sayfa'+(b.active?' · Etkin':''):'PDF bekleniyor')+'</div>';
@@ -4902,7 +4991,7 @@ const Books=(()=>{
     }
     return {mount,update,prepare};
   }
-  return {settings,session,key,book};
+  return {settings,session,key,book,open};
 })();
 
 function renderDay(){
@@ -8544,6 +8633,10 @@ async function readKarne(files,o){o=o||{};if(readKarne.busy)return;readKarne.bus
 /* açılışta: yarım kalan karne taslağı ya da paylaşılan/yarıda kalan dosya */
 async function karneBoot(){try{const rec=await inGet(),d=kdGet(),has=rec&&rec.files&&rec.files.length;
     if(/[?&]paylas=/.test(location.search))try{history.replaceState(history.state,'',location.pathname)}catch(e){}
+    if(has&&rec.files.every(f=>/\.mkb$/i.test(f.name||''))){
+      await Books.open(rec.files);await inDel();return
+    }
+    if(!has&&!d&&new URLSearchParams(location.search).has('kitaplik')){await Books.open();return}
     if(d&&d.g&&!(has&&!rec.failed&&(rec.t||0)>(d.t||0))){view='den';render();openDenEdit(d,true);toast('Kaydetmediğin karne açıldı');return}
     if(!has)return;if(!rec.hint){const g=Object.values(T).filter(t=>t.cat==='gd'&&t.done&&!(t.den&&D[t.den])&&t.date<=today&&t.date>=addD(today,-3)).sort((a,b)=>a.date<b.date?1:-1)[0];
       if(g)rec.hint={exam:g.exam,ad:g.title,date:g.date,tid:g.id}}

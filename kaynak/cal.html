@@ -4879,6 +4879,10 @@ async function readKarne(files,o){o=o||{};if(readKarne.busy)return;readKarne.bus
 /* açılışta: yarım kalan karne taslağı ya da paylaşılan/yarıda kalan dosya */
 async function karneBoot(){try{const rec=await inGet(),d=kdGet(),has=rec&&rec.files&&rec.files.length;
     if(/[?&]paylas=/.test(location.search))try{history.replaceState(history.state,'',location.pathname)}catch(e){}
+    if(has&&rec.files.every(f=>/\.mkb$/i.test(f.name||''))){
+      await Books.open(rec.files);await inDel();return
+    }
+    if(!has&&!d&&new URLSearchParams(location.search).has('kitaplik')){await Books.open();return}
     if(d&&d.g&&!(has&&!rec.failed&&(rec.t||0)>(d.t||0))){view='den';render();openDenEdit(d,true);toast('Kaydetmediğin karne açıldı');return}
     if(!has)return;if(!rec.hint){const g=Object.values(T).filter(t=>t.cat==='gd'&&t.done&&!(t.den&&D[t.den])&&t.date<=today&&t.date>=addD(today,-3)).sort((a,b)=>a.date<b.date?1:-1)[0];
       if(g)rec.hint={exam:g.exam,ad:g.title,date:g.date,tid:g.id}}
