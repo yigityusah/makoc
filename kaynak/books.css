@@ -6,7 +6,7 @@
 .bk-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .bk-entry,.bk-task{padding:12px 0;border-top:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}
 .bk-entry .btn{margin:4px 4px 4px 0}
-.bk-task summary{color:var(--viz);padding:8px 0;cursor:pointer}
+.bk-task .hint{margin:0 0 8px}.bk-task .qn{touch-action:manipulation}.bk-task .bk-row b{flex:1;min-width:90px}
 .bk-task .qgrid{margin:8px 0}
 .bk-task .qn{font-size:.8rem}
 .bk-entry canvas,.bk-page canvas{display:block;width:100%;height:auto}

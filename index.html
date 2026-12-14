@@ -1501,7 +1501,7 @@ html.t-oky body{background-image:radial-gradient(ellipse at 96% 0%,color-mix(in 
 .bk-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .bk-entry,.bk-task{padding:12px 0;border-top:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}
 .bk-entry .btn{margin:4px 4px 4px 0}
-.bk-task summary{color:var(--viz);padding:8px 0;cursor:pointer}
+.bk-task .hint{margin:0 0 8px}.bk-task .qn{touch-action:manipulation}.bk-task .bk-row b{flex:1;min-width:90px}
 .bk-task .qgrid{margin:8px 0}
 .bk-task .qn{font-size:.8rem}
 .bk-entry canvas,.bk-page canvas{display:block;width:100%;height:auto}
@@ -4943,33 +4943,59 @@ const Books=(()=>{
     const marks={...t.pdfMarks},sent=new Set();
     let enabled=true;
     function set(r,qs){marks[r]=Array.from(qs).join('')}
+    function score(r){
+      const qs=marks[r];
+      if(!qs||qs.length!==Number(ITEM[r]?.soru))return null;
+      return {d:String(qs.split('d').length-1),y:String(qs.split('y').length-1)};
+    }
     function collect(refs,answers){
       return refs.flatMap(r=>!book(r)?[]:[...(marks[r]||'')].flatMap((mark,i)=>
         (mark==='y'||mark==='b')&&i<ITEM[r].soru?[{r,n:i+1,mark,mine:answers(r)?.m?.[i]||''}]:[]));
     }
     function mount(host,refs,answers,change,grid=true){
-      const available=refs.filter(book);if(!available.length)return;
+      const available=refs.filter(book),bank=t.cat==='sb';
+      if(!refs.length||(!bank&&!available.length))return;
       const root=document.createElement('div');root.className='bk-task';
-      const details=document.createElement('details');
-      details.innerHTML='<summary>Yanlış ve boş numaraları</summary><p class="hint">Bir dokunuş yanlış, iki dokunuş boş. Kalan sorular doğru sayılır.</p>';
-      for(const r of refs){
-        const it=ITEM[r],row=document.createElement('div');
-        row.innerHTML='<b>'+esc(it.ad)+'</b><div class="qgrid" style="--qc:6"></div>';
-        const el=row.lastChild;
-        const paint=()=>{el.innerHTML=Array.from({length:it.soru},(_,i)=>{
-          const s=marks[r]?.[i]||'d';
-          return '<button type="button" class="qn '+s+'" data-n="'+i+'">'+(i+1)+(s==='d'?'':s==='y'?' Y':' B')+'</button>';
-        }).join('')};
-        el.onclick=e=>{
-          const btn=e.target.closest('button');if(!btn)return;
-          const qs=[...(marks[r]||'d'.repeat(it.soru))],i=+btn.dataset.n;
-          qs[i]=qs[i]==='d'?'y':qs[i]==='y'?'b':'d';set(r,qs);paint();
-          const all=refs.flatMap(k=>[...(marks[k]||'d'.repeat(ITEM[k].soru))]);
+      const rows=[];
+      root.refresh=()=>rows.forEach(paint=>paint());
+      if(grid){
+        root.innerHTML='<p class="hint">1 dokunuş yanlış, 2 dokunuş boş, 3 dokunuş doğru. Diğer sorular doğru sayılır.</p>';
+        const recount=()=>{
+          for(const k of refs)if(!score(k))set(k,'d'.repeat(Number(ITEM[k].soru)||0));
+          const all=refs.flatMap(k=>[...marks[k]]);
           change(...['d','y','b'].map(v=>all.filter(x=>x===v).length));
         };
-        row.redraw=paint;paint();details.append(row);
+        for(const r of refs){
+          const it=ITEM[r],n=Number(it.soru)||0;
+          if(!n)continue;
+          const row=document.createElement('div');
+          row.innerHTML='<div class="bk-row"><b>'+esc(refs.length>1?it.ad:'Sonuç')+'</b><button type="button" class="btn sm bk-full">Hepsi doğru</button></div>'+
+            '<div class="qgrid num" style="--qc:'+(n%5===0&&n%6!==0?5:6)+'"></div>';
+          const el=row.lastChild;
+          const buttons=Array.from({length:n},(_,i)=>{
+            const btn=document.createElement('button');
+            btn.type='button';btn.dataset.n=i;
+            btn.innerHTML='<b>'+(i+1)+'</b><small></small>';
+            el.append(btn);return btn;
+          });
+          const paint=()=>buttons.forEach((btn,i)=>{
+            const v=marks[r]?.[i]||'d',label=v==='y'?'yanlış':v==='b'?'boş':'doğru';
+            btn.className='qn '+v;
+            btn.lastChild.textContent=v==='d'?'':label;
+            btn.setAttribute('aria-label',(i+1)+'. soru, '+label);
+          });
+          const apply=qs=>{set(r,qs);paint();recount();buzz(5)};
+          row.querySelector('.bk-full').onclick=()=>apply('d'.repeat(n));
+          el.onclick=e=>{
+            const btn=e.target.closest('button');if(!btn)return;
+            const qs=[...(marks[r]||'d'.repeat(n))],i=+btn.dataset.n;
+            qs[i]=qs[i]==='d'?'y':qs[i]==='y'?'b':'d';apply(qs);
+          };
+          rows.push(paint);paint();root.append(row);
+        }
       }
-      if(grid)root.append(details);
+      host.append(root);
+      if(!available.length)return;
       const bar=document.createElement('div');bar.className='bk-row';
       bar.innerHTML='<label><input type="checkbox" '+(enabled?'checked':'')+'> Bitirince PDF’den al</label><button type="button" class="btn sm">Önizle</button>';
       get(bar,'input').onchange=e=>enabled=e.target.checked;
@@ -4977,19 +5003,19 @@ const Books=(()=>{
         const items=collect(available,answers);
         if(items.length)run(items,true,sent);else toast('Önce yanlış veya boş soru numaralarını işaretle.');
       };
-      root.append(bar);host.append(root);
-      root.refresh=()=>details.querySelectorAll(':scope > div').forEach(row=>row.redraw());
+      root.append(bar);
     }
     function update(r,qs){
-      if(!book(r))return;
-      set(r,qs);document.querySelectorAll('#panel .bk-task').forEach(x=>x.refresh?.());
+      if(t.cat!=='sb'&&!book(r))return;
+      if(qs.length)set(r,qs);else delete marks[r];document.querySelectorAll('#panel .bk-task').forEach(x=>x.refresh?.());
     }
     function prepare(x,refs,answers){
       const items=collect(refs,answers).filter(o=>!sent.has(o.r+'/'+o.n+'/'+o.mark));
-      if(Object.keys(marks).length)x.pdfMarks=Object.fromEntries(Object.entries(marks).filter(([r])=>x.refs?.includes(r)));
+      if(t.cat==='sb'&&!refs.length)for(const r of x.refs||[])if(!x.res?.[r])delete marks[r];
+      if(Object.keys(marks).length||x.pdfMarks)x.pdfMarks=Object.fromEntries(Object.entries(marks).filter(([r])=>x.refs?.includes(r)));
       return ()=>{if(enabled&&items.length)run(items)};
     }
-    return {mount,update,prepare};
+    return {mount,update,prepare,score};
   }
   return {settings,session,key,book,open};
 })();
@@ -7381,28 +7407,33 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
   if(vSplit){vHint();$('vsplit').onclick=e=>{const bt=e.target.closest('button');if(!bt)return;vMode=bt.dataset.v;$('vsplit').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===bt));vHint();if(!actEd)$('dact').value=vMode==='all'?(+t.dk||0):vPart()};$('dact').addEventListener('input',()=>{actEd=true})}
   /* soru bankası: hangi testler çözüldü + test test doğru/yanlış */
   const readStep=()=>{const L=selL();if(!isSB||dyM!=='tek'||stp>=L.length||!$('sd'))return;RES[L[stp]]={d:$('sd').value.trim(),y:$('sy').value.trim()}};
-  const focusD=()=>{const e=$('sd');if(e&&dyM==='tek')setTimeout(()=>{try{e.focus()}catch(x){}},30)};
+  const focusD=()=>{const el=$('dybox')?.querySelector('.bk-task .qn');if(el)el.focus({preventScroll:true})};
   const chips=L=>'<div class="dychips">'+L.map((r,i)=>{const v=resOf(r);return '<button class="dyc'+(i===stp?' cur':'')+(v?' ok':'')+'" data-st="'+i+'" aria-label="'+esc(ITEM[r].ad)+'">'+(i+1)+(v?'<small>'+v.d+'D '+v.y+'Y</small>':'')+'</button>'}).join('')+'</div>';
   const drawDY=()=>{if(!isSB)return;const L=selL(),box=$('dybox');$('dym').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===dyM));
     if(dyM==='yok'){box.innerHTML='<p class="hint" style="margin:0">Doğru/yanlış girmeden kaydedilir.</p>';return}
     if(dyM==='top'){const q=L.reduce((a,r)=>a+tq(r),0);
+      const scores=L.map(pdfFlow.score);
+      if(scores.length&&scores.every(Boolean))TOP={d:String(scores.reduce((sum,v)=>sum+Number(v.d),0)),y:String(scores.reduce((sum,v)=>sum+Number(v.y),0))};
       box.innerHTML='<div class="dyb dy2"><div class="f"><label for="sd">Doğru</label><input id="sd" type="number" min="0" inputmode="numeric" value="'+esc(TOP.d)+'"></div><div class="f"><label for="sy">Yanlış</label><input id="sy" type="number" min="0" inputmode="numeric" value="'+esc(TOP.y)+'"></div></div><p class="hint" id="sdh" style="margin:0"></p>';
       const h=()=>{TOP={d:$('sd').value.trim(),y:$('sy').value.trim()};const d=+TOP.d||0,y=+TOP.y||0;
         $('sdh').textContent=TOP.d===''&&TOP.y===''?(L.length>1?'Çözdüğün '+L.length+' testin ('+q+' soru) toplamını gir.':'Bu testin ('+q+' soru) sonucunu gir.'):d+y>q?'Doğru + yanlış, '+q+' soruyu aşıyor.':'Boş: '+Math.max(0,q-d-y)+' · Başarı %'+Math.round(d/(q||1)*100)+' · Net '+fmtN(d-y/4)};
-      $('sd').oninput=h;$('sy').oninput=h;$('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};h();if(L.length)QuestionPhoto.task(box,t,L,r=>ANS[r]);
-      pdfFlow.mount(box,L,r=>ANS[r],(d,y)=>{$('sd').value=d;$('sy').value=y;h()});return}
+      $('sd').oninput=$('sy').oninput=()=>{L.forEach(r=>{pdfFlow.update(r,[]);delete RES[r]});h()};$('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};h();if(L.length)QuestionPhoto.task(box,t,L,r=>ANS[r]);
+      const gridHost=document.createElement('div');box.prepend(gridHost);
+      pdfFlow.mount(gridHost,L,r=>ANS[r],(d,y)=>{L.forEach(r=>RES[r]=pdfFlow.score(r));$('sd').value=d;$('sy').value=y;h()});return}
+    for(const ref of L){const score=pdfFlow.score(ref);if(score)RES[ref]=score}
     if(stp>=L.length){const got=L.map(resOf).filter(Boolean),T2=got.reduce((a,v)=>({d:a.d+v.d,y:a.y+v.y,b:a.b+v.b}),{d:0,y:0,b:0});
       box.innerHTML='<div class="dysum"><b>'+(got.length?got.length+'/'+L.length+' testin sonucu girildi':'Hiçbir testin sonucu girilmedi')+'</b>'+(got.length?'<span class="m">'+T2.d+' doğru · '+T2.y+' yanlış · '+T2.b+' boş · Net '+fmtN(T2.d-T2.y/4)+'</span>':'')+'<span class="m">Düzeltmek için test numarasına dokun.</span></div>'+chips(L)}
     else{const r=L[stp],it=ITEM[r],v=RES[r]||{d:'',y:''},q=tq(r);
       box.innerHTML='<div class="dystep"><div class="dyh"><span class="m">Test '+(stp+1)+'/'+L.length+' · '+q+' soru</span><b>'+esc(it.ad)+'</b></div>'+
         '<div class="dyb dy2"><div class="f"><label for="sd">Doğru</label><input id="sd" type="number" min="0" inputmode="numeric" enterkeyhint="next" value="'+esc(v.d)+'"></div><div class="f"><label for="sy">Yanlış</label><input id="sy" type="number" min="0" inputmode="numeric" enterkeyhint="'+(stp===L.length-1?'done':'next')+'" value="'+esc(v.y)+'"></div></div>'+
         '<p class="hint" id="sdh" style="margin:0"></p><div class="cvw">'+cvTog()+'<div id="cvbox"></div></div><div class="dynav"><button class="btn" id="dyskip">Geç</button><button class="btn primary" id="dynext">'+(stp===L.length-1?'Bitti':'Sonraki test')+'</button></div></div>'+(L.length>1?chips(L):'');
-      const h=()=>{const d=$('sd').value.trim(),y=$('sy').value.trim();$('sdh').textContent=d===''&&y===''?'Bu testin doğru ve yanlış sayısını gir ya da geç.':((+d||0)+(+y||0)>q?'Doğru + yanlış, '+q+' soruyu aşıyor.':'Boş: '+Math.max(0,q-(+d||0)-(+y||0))+' · Net '+fmtN((+d||0)-(+y||0)/4))};
-      $('sd').oninput=h;$('sy').oninput=h;h();
+      const h=()=>{const d=$('sd').value.trim(),y=$('sy').value.trim();$('sdh').textContent=d===''&&y===''?'Soruları işaretle veya sayıları gir.':((+d||0)+(+y||0)>q?'Doğru + yanlış, '+q+' soruyu aşıyor.':'Boş: '+Math.max(0,q-(+d||0)-(+y||0))+' · Net '+fmtN((+d||0)-(+y||0)/4))};
+      $('sd').oninput=$('sy').oninput=()=>{pdfFlow.update(r,[]);h()};h();
       const cvRun=()=>{$('cvtog').outerHTML=cvTog();$('cvtog').onclick=()=>{cvSet(!cvOpen);cvRun()};const bx=$('cvbox');if(!cvOpen){bx.innerHTML='';return}
         cvDraw(bx,r,q,ansOf(r),(c,qs)=>{pdfFlow.update(r,qs);$('sd').value=c.d;$('sy').value=c.y;RES[r]={d:String(c.d),y:String(c.y)};h()})};cvRun();
       QuestionPhoto.task(box.querySelector('.cvw'),t,[r],()=>ANS[r]);
-      pdfFlow.mount(box.querySelector('.cvw'),[r],()=>ANS[r],(d,y)=>{$('sd').value=d;$('sy').value=y;readStep();h()});
+      const gridHost=document.createElement('div');box.querySelector('.dyh').after(gridHost);
+      pdfFlow.mount(gridHost,[r],()=>ANS[r],(d,y)=>{$('sd').value=d;$('sy').value=y;readStep();h()});
       $('sd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sy').focus()}};
       $('sy').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();readStep();stp++;drawDY();focusD()}};
       $('dyskip').onclick=()=>{delete RES[r];pdfFlow.update(r,[]);stp++;drawDY();focusD()};

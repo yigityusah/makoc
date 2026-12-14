@@ -29,6 +29,31 @@ with sync_playwright() as p:
   page.set_viewport_size({'width':360,'height':830})
   def task(ref):
    ev("""r=>{closeSheet();const it=ITEM[r];const t={id:'t'+r,date:today,cat:it.src.type,refs:[r],title:it.ad,kaynak:it.src.name,ders:it.src.ders,exam:it.src.exam,dk:44,done:false,soru:it.soru};put(t);openDone(t)}""",ref)
+  # Soru kutuları PDF yüklenmemiş cihazlarda da çalışır.
+  refs=['aytmat-or27#0','aytmat-or27#1']
+  ev("""refs=>{const it=ITEM[refs[0]];const t={id:'grid',date:today,cat:'sb',refs,title:'İki test',ders:it.src.ders,exam:it.src.exam,dk:30,done:false,soru:27};put(t);openDone(t)}""",refs)
+  cells=page.locator('#dybox .qn')
+  assert cells.count()==13 and cells.first.is_visible()
+  one='#dybox [data-n="0"]'
+  click(one);assert page.locator('#sy').input_value()=='1'
+  click(one);assert page.locator('#sy').input_value()=='0'
+  click(one);assert page.locator('#sd').input_value()=='13'
+  click(one);click('#dybox [data-n="1"]');click('#dybox [data-n="1"]')
+  assert page.locator('#sd').input_value()=='11'
+  click('#dynext')
+  assert cells.count()==14
+  click('.bk-full')
+  click('#dsave')
+  assert ev("T.grid.dy")=={'d':25,'y':1,'b':1}
+  ev("openDone(T.grid)")
+  assert page.locator('#dybox .qn.y').count()==1 and page.locator('#dybox .qn.b').count()==1
+  click('#dym [data-m="top"]')
+  assert cells.count()==27
+  assert page.locator('#sd').input_value()=='25'
+  click('#dybox .qgrid:last-child [data-n="1"] >> nth=0')
+  click('#dym [data-m="tek"]')
+  assert page.locator('#sd').input_value()=='12'
+  ev("closeSheet();localStorage.removeItem('mk-dym')")
   # Sadece test için yapay kitap. Gerçek kitap ve hesap bilgileri kullanılmaz.
   import json, hashlib
   image=(root/'icon-192.png').read_bytes()

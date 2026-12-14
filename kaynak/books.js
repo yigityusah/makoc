@@ -438,33 +438,59 @@ const Books=(()=>{
     const marks={...t.pdfMarks},sent=new Set();
     let enabled=true;
     function set(r,qs){marks[r]=Array.from(qs).join('')}
+    function score(r){
+      const qs=marks[r];
+      if(!qs||qs.length!==Number(ITEM[r]?.soru))return null;
+      return {d:String(qs.split('d').length-1),y:String(qs.split('y').length-1)};
+    }
     function collect(refs,answers){
       return refs.flatMap(r=>!book(r)?[]:[...(marks[r]||'')].flatMap((mark,i)=>
         (mark==='y'||mark==='b')&&i<ITEM[r].soru?[{r,n:i+1,mark,mine:answers(r)?.m?.[i]||''}]:[]));
     }
     function mount(host,refs,answers,change,grid=true){
-      const available=refs.filter(book);if(!available.length)return;
+      const available=refs.filter(book),bank=t.cat==='sb';
+      if(!refs.length||(!bank&&!available.length))return;
       const root=document.createElement('div');root.className='bk-task';
-      const details=document.createElement('details');
-      details.innerHTML='<summary>Yanlış ve boş numaraları</summary><p class="hint">Bir dokunuş yanlış, iki dokunuş boş. Kalan sorular doğru sayılır.</p>';
-      for(const r of refs){
-        const it=ITEM[r],row=document.createElement('div');
-        row.innerHTML='<b>'+esc(it.ad)+'</b><div class="qgrid" style="--qc:6"></div>';
-        const el=row.lastChild;
-        const paint=()=>{el.innerHTML=Array.from({length:it.soru},(_,i)=>{
-          const s=marks[r]?.[i]||'d';
-          return '<button type="button" class="qn '+s+'" data-n="'+i+'">'+(i+1)+(s==='d'?'':s==='y'?' Y':' B')+'</button>';
-        }).join('')};
-        el.onclick=e=>{
-          const btn=e.target.closest('button');if(!btn)return;
-          const qs=[...(marks[r]||'d'.repeat(it.soru))],i=+btn.dataset.n;
-          qs[i]=qs[i]==='d'?'y':qs[i]==='y'?'b':'d';set(r,qs);paint();
-          const all=refs.flatMap(k=>[...(marks[k]||'d'.repeat(ITEM[k].soru))]);
+      const rows=[];
+      root.refresh=()=>rows.forEach(paint=>paint());
+      if(grid){
+        root.innerHTML='<p class="hint">1 dokunuş yanlış, 2 dokunuş boş, 3 dokunuş doğru. Diğer sorular doğru sayılır.</p>';
+        const recount=()=>{
+          for(const k of refs)if(!score(k))set(k,'d'.repeat(Number(ITEM[k].soru)||0));
+          const all=refs.flatMap(k=>[...marks[k]]);
           change(...['d','y','b'].map(v=>all.filter(x=>x===v).length));
         };
-        row.redraw=paint;paint();details.append(row);
+        for(const r of refs){
+          const it=ITEM[r],n=Number(it.soru)||0;
+          if(!n)continue;
+          const row=document.createElement('div');
+          row.innerHTML='<div class="bk-row"><b>'+esc(refs.length>1?it.ad:'Sonuç')+'</b><button type="button" class="btn sm bk-full">Hepsi doğru</button></div>'+
+            '<div class="qgrid num" style="--qc:'+(n%5===0&&n%6!==0?5:6)+'"></div>';
+          const el=row.lastChild;
+          const buttons=Array.from({length:n},(_,i)=>{
+            const btn=document.createElement('button');
+            btn.type='button';btn.dataset.n=i;
+            btn.innerHTML='<b>'+(i+1)+'</b><small></small>';
+            el.append(btn);return btn;
+          });
+          const paint=()=>buttons.forEach((btn,i)=>{
+            const v=marks[r]?.[i]||'d',label=v==='y'?'yanlış':v==='b'?'boş':'doğru';
+            btn.className='qn '+v;
+            btn.lastChild.textContent=v==='d'?'':label;
+            btn.setAttribute('aria-label',(i+1)+'. soru, '+label);
+          });
+          const apply=qs=>{set(r,qs);paint();recount();buzz(5)};
+          row.querySelector('.bk-full').onclick=()=>apply('d'.repeat(n));
+          el.onclick=e=>{
+            const btn=e.target.closest('button');if(!btn)return;
+            const qs=[...(marks[r]||'d'.repeat(n))],i=+btn.dataset.n;
+            qs[i]=qs[i]==='d'?'y':qs[i]==='y'?'b':'d';apply(qs);
+          };
+          rows.push(paint);paint();root.append(row);
+        }
       }
-      if(grid)root.append(details);
+      host.append(root);
+      if(!available.length)return;
       const bar=document.createElement('div');bar.className='bk-row';
       bar.innerHTML='<label><input type="checkbox" '+(enabled?'checked':'')+'> Bitirince PDF’den al</label><button type="button" class="btn sm">Önizle</button>';
       get(bar,'input').onchange=e=>enabled=e.target.checked;
@@ -472,19 +498,19 @@ const Books=(()=>{
         const items=collect(available,answers);
         if(items.length)run(items,true,sent);else toast('Önce yanlış veya boş soru numaralarını işaretle.');
       };
-      root.append(bar);host.append(root);
-      root.refresh=()=>details.querySelectorAll(':scope > div').forEach(row=>row.redraw());
+      root.append(bar);
     }
     function update(r,qs){
-      if(!book(r))return;
-      set(r,qs);document.querySelectorAll('#panel .bk-task').forEach(x=>x.refresh?.());
+      if(t.cat!=='sb'&&!book(r))return;
+      if(qs.length)set(r,qs);else delete marks[r];document.querySelectorAll('#panel .bk-task').forEach(x=>x.refresh?.());
     }
     function prepare(x,refs,answers){
       const items=collect(refs,answers).filter(o=>!sent.has(o.r+'/'+o.n+'/'+o.mark));
-      if(Object.keys(marks).length)x.pdfMarks=Object.fromEntries(Object.entries(marks).filter(([r])=>x.refs?.includes(r)));
+      if(t.cat==='sb'&&!refs.length)for(const r of x.refs||[])if(!x.res?.[r])delete marks[r];
+      if(Object.keys(marks).length||x.pdfMarks)x.pdfMarks=Object.fromEntries(Object.entries(marks).filter(([r])=>x.refs?.includes(r)));
       return ()=>{if(enabled&&items.length)run(items)};
     }
-    return {mount,update,prepare};
+    return {mount,update,prepare,score};
   }
   return {settings,session,key,book,open};
 })();
