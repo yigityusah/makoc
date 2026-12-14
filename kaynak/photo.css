@@ -32,6 +32,10 @@
 #qp-preview>img{display:block;max-height:min(34dvh,300px);max-width:100%}
 #qp-error{font-size:.87rem;color:var(--ink);background:var(--mark-soft);padding:10px;border-radius:10px}
 .qp-footer{padding:12px 16px;border-top:1px solid var(--line)}
+#qp-title:focus{outline:none}
+#qp-discard{font-size:.88rem;margin-bottom:10px}
+#qp-discard .qp-pair{margin-top:8px}
+#qp-discard:not([hidden])+#qp-save{display:none}
 #qp-save{width:100%;min-height:44px}
 #qp-save:disabled{opacity:.48}
 #yl-minutes{display:grid;gap:6px}

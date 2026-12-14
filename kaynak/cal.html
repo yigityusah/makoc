@@ -3378,7 +3378,7 @@ function formDirty(){const g=$('panel').dataset.guard;
   if(F.rutEdit){const r=(S.rut||{})[F.rutEdit];if(!r)return false;const a=x=>JSON.stringify([(x.title||'').trim(),x.note||'',+x.dk||0,+x.soru||0,x.ders||'',x.exam||'']);return a(r)!==a(F)||F.rmode==='no'||rutDays().join()!==[...r.days].sort().join()}
   if(F.edit){const o=T[F.id];if(!o)return false;const a=x=>JSON.stringify([x.date,x.cat,(x.refs||[]).slice().sort(),x.title||'',x.note||'',+x.dk||0,+x.soru||0,x.ders||'',x.exam||'']);return a(o)!==a(F)}
   return (F.refs&&F.refs.length>0)||!!(F.title||'').trim()||!!(F.note||'').trim()}
-function requestClose(){if($('qp')?.open){$('qp-x').click();return}const p=$('panel'),w=$('sheetwrap');if(w.hidden||w.classList.contains('closing'))return;
+function requestClose(){if($('qp')?.open)return;const p=$('panel'),w=$('sheetwrap');if(w.hidden||w.classList.contains('closing'))return;
   if(!formDirty()||$('cfx')){closeSheet();return}
   const bar=document.createElement('div');bar.id='cfx';bar.className='cfx';
   bar.innerHTML='<span>Kaydetmeden çıkılsın mı? Yaptığın seçimler kaybolacak.</span><button class="btn sm" id="cfxNo">Vazgeç</button><button class="btn sm warn" id="cfxYes">Çık</button>';
@@ -3757,7 +3757,8 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
   openSheet('<div class="ph"><h2>Görevi tamamla</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+b+'</div>'+
     '<div class="pf">'+(t.done?'<button class="btn" id="dundo">Tamamlanmadı yap</button><button class="btn primary" id="dsave">Kaydet</button>':'<button class="btn primary" id="dsave">Tamamlandı olarak kaydet</button>')+'</div>');
   Makonu.wireTask(t);
-  if(isDen)QuestionPhoto.task($('panel').querySelector('.pb'),t,dR?[dR]:[],()=>DA,()=>QQ?QS:null);
+  if(isDen)QuestionPhoto.task($('panel').querySelector('.pb'),t,dR?[dR]:[],()=>DA,()=>QQ?QS:null,
+    ()=>({...K,...(QQ?{qs:QS.join('')}:{}),...(DA?{ans:packChoices(DA.m)}:{})}));
   if($('dundo'))$('dundo').onclick=()=>{const x=T[t.id];if(!x)return;const old={finishedOn:x.finishedOn,grade:x.grade,actual:x.actual,karne:x.karne};x.done=false;delete x.actual;put(x);closeSheet();render();buzz(8);
     toast('Tamamlanma kaldırıldı',()=>{x.done=true;x.finishedOn=old.finishedOn;x.grade=old.grade;if(old.actual!=null)x.actual=old.actual;if(old.karne)x.karne=old.karne;put(x);render()})};
   $('close').onclick=closeSheet;
@@ -4582,7 +4583,7 @@ function openDenEdit(x,isNew){const W=x,fromK=W.src==='ai'||W.src==='pdf',keep=(
     $('panel').querySelectorAll('[data-allg]').forEach(bt=>bt.onclick=()=>{const g=bt.dataset.allg;allG.has(g)?allG.delete(g):allG.add(g);const pb=$('panel').querySelector('.pb'),y=pb?pb.scrollTop:0,op=[...$('panel').querySelectorAll('details.dg')].map(d=>d.open);
       $('panel').innerHTML=draw();wire();$('panel').querySelectorAll('details.dg').forEach((d,i)=>d.open=op[i]);const p2=$('panel').querySelector('.pb');if(p2)p2.scrollTop=y});
     $('panel').querySelectorAll('details.dg').forEach(d=>{
-      const sums=d.querySelector('.dyb');const g=sums.querySelector('input').dataset.g;QuestionPhoto.general(sums,W,g);wireDenTopics(d,g);
+      const sums=d.querySelector('.dyb');const g=sums.querySelector('input').dataset.g;QuestionPhoto.general(sums,W,g,isNew);wireDenTopics(d,g);
     });
     $('dad').oninput=e=>{W.ad=e.target.value;keep()};$('ddt').onchange=e=>{if(e.target.value){W.date=e.target.value;keep()}};
     if($('dkd'))$('dkd').onclick=e=>{W.date=e.currentTarget.dataset.d;keep();const y=$('panel').querySelector('.pb')?.scrollTop||0;$('panel').innerHTML=draw();wire();const pb=$('panel').querySelector('.pb');if(pb)pb.scrollTop=y};
@@ -4955,7 +4956,7 @@ refreshGeoLive();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshGeoLive()});
 
 const SAMPLE_P=Promise.resolve(window.claude?.use?.('sample')).then(async x=>{SAMPLE=x||null;if(x)SLIM=await x.limits().catch(()=>null);if(view==='den')render()},()=>{});
-setTimeout(karneBoot,0);
+setTimeout(async()=>{if(!await QuestionPhoto.resume().catch(()=>false))karneBoot()},0);
 (async()=>{
   try{
     window.claude?.use?.('downloads').then(d=>DL=d,()=>{});const db=await window.claude?.use?.('db'),user=await window.claude?.use?.('user');if(!db||!user){LOCAL_ONLY=true;_rutEnd='';render();return}

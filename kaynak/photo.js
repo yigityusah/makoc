@@ -24,12 +24,12 @@ const QuestionPhoto=(()=>{
       if(b)capture(+b.dataset.shot,b.dataset.mark,b);
     });
   }
-  function task(host,t,refs,answers,marks){
-    mount(host,()=>({id:t.id,kind:t.cat==='sb'?'banka':'deneme',refs,answers,marks:marks?.(),
+  function task(host,t,refs,answers,marks,grade){
+    mount(host,()=>({id:t.id,kind:t.cat==='sb'?'banka':'deneme',refs,answers,marks:marks?.(),grade:grade?.(),minutes:document.getElementById("dact")?.value,
       exam:t.exam,subject:t.ders,source:t.kaynak||t.title,test:t.title,max:t.soru}));
   }
-  function general(host,W,g){
-    mount(host,()=>({id:W.id,kind:'deneme',exam:W.exam,subject:g.split(' ').slice(1).join(' '),
+  function general(host,W,g,isNew){
+    mount(host,()=>({id:W.id,report:W,isNew,kind:'deneme',exam:W.exam,subject:g.split(' ').slice(1).join(' '),
       source:W.ad||W.exam+' deneme',topics:DenTopics.all(g),counts:W.g[g]?.k}));
   }
   let cropLib;
@@ -41,13 +41,56 @@ const QuestionPhoto=(()=>{
     }
     return cropLib;
   }
-  function open(ctx){
+  // Her sekme kendi yarım çekimini tutar. Fotoğraf yalnızca yerel IndexedDB'ye gider.
+  const draftKey='mk-question-photo',fields=['test','num','mark','sub','ex','topic','key','mine'];
+  const removeImage=id=>idbDo('readwrite',s=>s.delete(id)).catch(()=>{});
+  async function resume(){
+    // Sekme kapatılırsa sessionStorage silinir. Sahipsiz kalan çekimleri de temizle.
+    const cutoff=Date.now()-86400000;
+    idbDo('readwrite',s=>s.delete(IDBKeyRange.bound('qp-', 'qp-'+cutoff+'-'))).catch(()=>{});
+    let draft;
+    try{draft=JSON.parse(sessionStorage.getItem(draftKey))}catch{}
+    if(!draft||!/^qp-\d+-\w+$/.test(draft.token))return false;
+    if(draft.time<cutoff){
+      sessionStorage.removeItem(draftKey);removeImage(draft.token);return false;
+    }
+    const {ctx,values,token}=draft;
+    const image=await idbDo('readonly',s=>s.get(token)).catch(()=>null);
+    if(document.querySelector('#qp')||!$('sheetwrap').hidden)return false;
+    if(ctx.report)openDenEdit(ctx.report,ctx.isNew);
+    else if(ctx.grade&&T[ctx.id]){
+      openDone({...T[ctx.id],karne:ctx.grade});
+      if(ctx.minutes!=null)$('dact').value=ctx.minutes;
+    }
+    open(ctx,{values,token,image});
+    return true;
+  }
+  async function prepare(f){
+    // Cropper görselin kopyalarını oluşturur. Tam çözünürlükte birden çok kopya tutma.
+    const img=new Image(),src=URL.createObjectURL(f);
+    const canvas=document.createElement('canvas');
+    try{
+      img.src=src;await img.decode();
+      const scale=2200/Math.max(img.naturalWidth,img.naturalHeight);
+      if(scale>=1)return f;
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      const c=canvas.getContext('2d');
+      c.fillStyle='white';c.fillRect(0,0,canvas.width,canvas.height);
+      c.drawImage(img,0,0,canvas.width,canvas.height);
+      return await new Promise(resolve=>canvas.toBlob(b=>resolve(b||f),'image/jpeg',.94));
+    }finally{
+      canvas.width=canvas.height=0;img.removeAttribute('src');URL.revokeObjectURL(src);
+    }
+  }
+
+  function open(ctx,restored){
     if(document.querySelector('#qp'))return;
     const refs=(ctx.refs||[]).filter(r=>ITEM[r]);
     const select=refs.length>1,known=ctx.i!=null;
     const opts=(list)=>list.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
     const dlg=document.createElement('dialog');dlg.id='qp';dlg.setAttribute('aria-labelledby','qp-title');
-    dlg.innerHTML=`<div class="ph"><h2 id="qp-title">Makonu’ya ekle</h2><button type="button" class="x" id="qp-x" aria-label="Kapat">×</button></div>
+    dlg.innerHTML=`<div class="ph"><h2 id="qp-title" tabindex="-1" autofocus>Makonu’ya ekle</h2><button type="button" class="x" id="qp-x" aria-label="Kapat">×</button></div>
       <div class="qp-body">
         <strong>${esc(ctx.source)}</strong>
         ${select?`<div class="f"><label for="qp-test">Test</label><select id="qp-test">${refs.map((r,i)=>`<option value="${i}">${esc(ITEM[r].konu+' · '+ITEM[r].ad)}</option>`).join('')}</select></div>`:'<small id="qp-test-label"></small>'}
@@ -65,7 +108,7 @@ const QuestionPhoto=(()=>{
         <div id="qp-preview" hidden></div>
         <div class="coach-actions" id="qp-edit" hidden><button class="btn sm" id="qp-rotate">Döndür</button><button class="btn sm" id="qp-reset">Kırpmayı sıfırla</button></div>
         <div id="qp-error" role="alert"></div>
-      </div><div class="qp-footer"><button class="btn primary" id="qp-save" disabled>Makonu’ya kaydet</button></div>`;
+      </div><div class="qp-footer"><div id="qp-discard" hidden><b>Fotoğraf henüz kaydedilmedi.</b><div class="qp-pair"><button type="button" class="btn" id="qp-keep">Devam et</button><button type="button" class="btn warn" id="qp-drop">Vazgeç ve sil</button></div></div><button class="btn primary" id="qp-save" disabled>Makonu’ya kaydet</button></div>`;
     document.body.appendChild(dlg);
     const el=id=>dlg.querySelector('#qp-'+id);
     const ref=()=>refs[select?+el('test').value:0],number=()=>el('num').valueAsNumber;
@@ -104,29 +147,83 @@ const QuestionPhoto=(()=>{
       if(url)URL.revokeObjectURL(url);url='';
       el('preview').replaceChildren();el('preview').hidden=el('edit').hidden=true;
     }
+    const token=restored?.token||'qp-'+Date.now()+'-'+uid();
+    let processing=false,ended=false,writing=Promise.resolve();
+    function remember(){
+      if(ended)return;
+      const {trigger,answers,...context}=ctx;
+      const values=Object.fromEntries(fields.filter(id=>el(id)).map(id=>[id,el(id).value]));
+      try{sessionStorage.setItem(draftKey,JSON.stringify({ctx:context,values,token,time:Date.now()}))}catch{}
+    }
+    function finish(){
+      ended=true;
+      try{sessionStorage.removeItem(draftKey)}catch{}
+      writing.then(()=>removeImage(token));
+      dlg.close();
+    }
+    function dismiss(){
+      if(busy)return;
+      if(file||processing){
+        el('discard').hidden=false;
+        el('keep').focus();
+      }else finish();
+    }
+    function choose(id){
+      if(busy||processing)return;
+      el('discard').hidden=true;
+      remember();
+      el(id).click();
+    }
+    dlg.oninput=remember;
     dlg.onkeydown=e=>e.stopPropagation();
-    dlg.oncancel=e=>{if(busy)e.preventDefault()};
-    dlg.onclose=()=>{clear();dlg.remove()};
-    el('x').onclick=()=>{if(!busy)dlg.close()};
+    // Kamera dönüşü bir geri/iptal olayı üretebilir. Yalnızca açık bir kullanıcı
+    // işlemiyle çık; dosya seçicinin iptali fotoğraf penceresini kapatmasın.
+    dlg.oncancel=e=>e.preventDefault();
+    dlg.onclose=()=>{clear();file=null;dlg.remove()};
+    el('x').onclick=dismiss;
+    el('keep').onclick=()=>{el('discard').hidden=true;el('title').focus()};
+    el('drop').onclick=()=>{if(!busy)finish()};
     el('rotate').onclick=()=>crop?.rotate(90);el('reset').onclick=()=>crop?.reset();
-    el('take').onclick=()=>el('cam').click();el('pick').onclick=()=>el('file').click();
-    el('file').onchange=el('cam').onchange=async e=>{
-      const f=e.target.files[0];e.target.value='';if(!f)return;
-      clear();file=f;el('save').disabled=true;el('error').textContent='';
-      const img=new Image();img.alt='Soru fotoğrafı';img.src=url=URL.createObjectURL(f);
-      try{await img.decode()}catch{if(file===f)err('Fotoğraf okunamadı. Farklı bir görsel seç.');return}
-      if(!dlg.open||file!==f)return;
-      el('preview').hidden=false;el('preview').append(img);
-      el('preview').scrollIntoView({block:'nearest'});
-      el('save').disabled=false;
-      await loadCrop();
-      if(dlg.open&&window.Cropper&&file===f&&!busy){
-        crop=new Cropper(img,{viewMode:1,autoCropArea:1,background:false,movable:false,zoomOnWheel:false});
-        el('edit').hidden=false;
-      }
+    el('take').onclick=()=>choose('cam');el('pick').onclick=()=>choose('file');
+    el('file').onchange=el('cam').onchange=e=>{
+      const f=e.target.files[0];e.target.value='';
+      if(f)showImage(f);
     };
+    async function showImage(f){
+      processing=true;el('save').disabled=true;el('discard').hidden=true;
+      el('error').textContent='';el('title').focus({preventScroll:true});
+      el('save').textContent='Fotoğraf hazırlanıyor…';
+      try{
+        const prepared=await prepare(f);
+        if(ended)return;
+        const img=new Image();img.alt='Soru fotoğrafı';
+        const next=URL.createObjectURL(prepared);
+        img.src=next;
+        try{await img.decode()}catch(e){URL.revokeObjectURL(next);throw e}
+        if(ended){URL.revokeObjectURL(next);return}
+        clear();file=prepared;url=next;
+        remember();
+        if(!restored||f!==restored.image){
+          writing=writing.then(()=>idbDo('readwrite',s=>s.put(prepared,token))).catch(()=>{
+            if(!ended)err('Geçici kopya oluşturulamadı. Sayfayı yenilemeden kaydet.');
+          });
+        }
+        el('preview').hidden=false;el('preview').append(img);
+        el('key').closest('.qp-pair').scrollIntoView({block:'start'});
+        await Promise.race([loadCrop(),new Promise(resolve=>setTimeout(resolve,5000))]);
+        if(!ended&&window.Cropper){
+          crop=new Cropper(img,{viewMode:1,autoCropArea:1,background:false,movable:false,zoomOnWheel:false});
+          el('edit').hidden=false;
+        }else if(!ended)err('Kırpma aracı açılamadı. Fotoğrafı olduğu gibi kaydedebilirsin.');
+      }catch{
+        if(!ended)err('Fotoğraf hazırlanamadı. Tekrar çek veya galeriden seç.');
+      }finally{
+        processing=false;el('save').disabled=!file;el('save').textContent='Makonu’ya kaydet';
+      }
+    }
+
     el('save').onclick=async()=>{
-      if(busy||!file||!el('num').reportValidity())return;
+      if(busy||processing||ended||!file||!el('num').reportValidity())return;
       const r=ref(),n=number(),it=ITEM[r],m=info(r,n),subject=el('sub').value.trim(),topic=el('topic').value.trim();
       if(!subject)return err('Ders adını gir.');
       const mark=el('mark').value,answer=m?.locked?m.answer:el('key').value,mine=mark==='b'?'':el('mine').value;
@@ -135,20 +232,29 @@ const QuestionPhoto=(()=>{
         exam:el('ex').value,kind:ctx.kind,source:it?.src.name||ctx.source,test:it?.ad||'',page:it?.sayfa||''};
       busy=true;el('save').disabled=true;el('save').textContent='Kaydediliyor…';dlg.querySelector('.qp-body').inert=true;
       try{
-        const image=crop?.getCroppedCanvas({maxWidth:3200,maxHeight:3200,fillColor:'#fff',imageSmoothingQuality:'high'})||file;
-        await Makonu.savePhoto(data,image);
+        const image=crop?.getCroppedCanvas({maxWidth:1800,maxHeight:1800,fillColor:'#fff',imageSmoothingQuality:'high'})||file;
+        try{await Makonu.savePhoto(data,image)}
+        finally{if(image.tagName==='CANVAS')image.width=image.height=0}
         if(r&&m&&!m.locked&&answer!==m.answer){
           S.photoCA={...S.photoCA,[r]:{...S.photoCA?.[r],[n]:answer}};
           saveSettings();
         }
-        dlg.close();toast(n+'. soru Makonu’ya eklendi');
-        if(known&&ctx.trigger.isConnected){ctx.trigger.classList.add('qp-sent');ctx.trigger.setAttribute('aria-label',n+'. soru Makonu’da kayıtlı')}
+        finish();toast(n+'. soru Makonu’ya eklendi');
+        if(known&&ctx.trigger?.isConnected){ctx.trigger.classList.add('qp-sent');ctx.trigger.setAttribute('aria-label',n+'. soru Makonu’da kayıtlı')}
       }catch(error){err(error.message||'Fotoğraf kaydedilemedi. Tekrar dene.')}
       finally{busy=false;el('save').disabled=false;el('save').textContent='Makonu’ya kaydet';dlg.querySelector('.qp-body').inert=false}
     };
     dlg.showModal();
-    if(known)el('cam').click();
+    if(restored){
+      const v=restored.values;
+      if(select)el('test').value=v.test;
+      el('num').value=v.num;sync();
+      for(const id of fields)if(el(id)&&v[id]!=null&&!el(id).disabled)el(id).value=v[id];
+      sync(false);
+      if(restored.image)showImage(restored.image);
+      else err('Çekim yarıda kaldı. Fotoğrafı tekrar çek veya galeriden seç.');
+    }else if(known)choose('cam');
     else el('num').focus();
   }
-  return {task,general,info,button};
+  return {task,general,info,button,resume};
 })();
