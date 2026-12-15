@@ -1,7 +1,34 @@
 (function(){
 window.PWA=true;
+/* ---- test modu: ?test ile açılan sekme gerçek takvime dokunmaz ----
+   Veriler "mkt:" önekiyle ayrı tutulur, eşitleme (Firebase) kapalıdır. İlk girişte gerçek verilerin bir kopyasıyla başlar. */
+const TEST=(()=>{let on=false;try{on=/[?&]test(=|&|$)/.test(location.search);if(on)sessionStorage.setItem('mk-test','1');else on=sessionStorage.getItem('mk-test')==='1'}catch(e){}return on})();
+window.TEST_MODE=TEST;
+if(TEST){const R=window.localStorage,P='mkt:',skip=k=>k==='fb-config'||k.startsWith(P);
+  const own=()=>{const a=[];for(let i=0;i<R.length;i++){const k=R.key(i);if(k&&k.startsWith(P))a.push(k.slice(P.length))}return a};
+  const copy=()=>{own().forEach(k=>R.removeItem(P+k));const ks=[];for(let i=0;i<R.length;i++){const k=R.key(i);if(k&&!skip(k))ks.push(k)}
+    let ok=true;ks.forEach(k=>{try{R.setItem(P+k,R.getItem(k))}catch(e){ok=false}});R.setItem(P+'__mkt','1');return ok};
+  let copied=true;try{if(R.getItem(P+'__mkt')!=='1')copied=copy()}catch(e){copied=false}
+  const store={getItem:k=>R.getItem(P+k),setItem:(k,v)=>R.setItem(P+k,String(v)),removeItem:k=>R.removeItem(P+k),
+    clear:()=>own().forEach(k=>R.removeItem(P+k)),key:i=>own()[i]??null,get length(){return own().length}};
+  try{Object.defineProperty(window,'localStorage',{value:store,configurable:true})}catch(e){}
+  /* Kitaplık ve paylaşım kutusu da ayrı veritabanına yazsın */
+  if(window.indexedDB){const open=indexedDB.open.bind(indexedDB);try{indexedDB.open=(n,v)=>open(n==='makoc-books'||n==='makoc'?'mkt-'+n:n,v)}catch(e){}}
+  window.TEST_RESET=()=>{try{copy()}catch(e){}location.reload()};
+  window.TEST_EXIT=()=>{try{sessionStorage.removeItem('mk-test')}catch(e){}location.href=location.pathname};
+  const bar=()=>{if(document.getElementById('testbar'))return;const d=document.createElement('div');d.id='testbar';
+    d.innerHTML='<b>Test modu</b><span>Gerçek takvimin etkilenmez'+(copied?'':' · kopya alınamadı, boş başladı')+'</span><button type="button" id="tbr">Sıfırla</button><button type="button" id="tbx">Çık</button>';
+    d.style.cssText='position:relative;margin:8px 12px 0;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:#ffd84d;color:#000;font:600 13px/1.3 system-ui,sans-serif;';
+    d.querySelector('span').style.cssText='flex:1;font-weight:400;min-width:120px';
+    d.querySelectorAll('button').forEach(b=>b.style.cssText='border:1px solid #000;background:#fff;color:#000;border-radius:8px;padding:5px 9px;font:600 12px system-ui,sans-serif');
+    document.body.prepend(d);
+    d.querySelector('#tbr').onclick=()=>{if(confirm('Test verileri silinip gerçek takviminin güncel kopyasıyla yeniden başlansın mı?'))TEST_RESET()};
+    d.querySelector('#tbx').onclick=()=>TEST_EXIT()};
+  if(document.body)bar();else document.addEventListener('DOMContentLoaded',bar);
+  document.title='Makoç · Test'}
 const FB_EMBED=/*FBCFG*/null;
-let cfg=FB_EMBED;try{cfg=cfg||JSON.parse(localStorage.getItem('fb-config')||'null')}catch(e){}
+/* test modunda eşitleme yok */
+let cfg=TEST?null:FB_EMBED;try{cfg=TEST?null:cfg||JSON.parse(localStorage.getItem('fb-config')||'null')}catch(e){}
 /*METER*/
 let fbP=null;
 function fb(){if(!cfg)return Promise.resolve(null);if(fbP)return fbP;
@@ -25,7 +52,7 @@ window.PWA_INST_FILL=()=>{const el=document.getElementById('instin');if(!el)retu
     :BIP?'<p class="hint" style="margin:0">Bu tarayıcı Makoç\'u uygulama olarak yükleyebilir. Ana ekrana simgesi gelir, tam ekran ve internetsiz de açılır.</p><button class="btn primary" id="instgo">Uygulamayı yükle</button>'
     :'<p class="hint" style="margin:0">Bu tarayıcı şu an yükleme düğmesi vermiyor. Önce ana ekrandaki eski Makoç simgesini kaldır, sonra:<br>• <b>Samsung Internet:</b> alttaki ≡ → <b>Sayfa ekle</b> → <b>Ana ekran</b><br>• <b>Chrome:</b> sağ üstteki ⋮ → <b>Uygulamayı yükle</b><br>Gizli moddaysan normal sekmede aç.</p>';
   const b=document.getElementById('instgo');if(b)b.onclick=()=>DO_INSTALL()};
-window.FBSET=c=>{try{if(c)localStorage.setItem('fb-config',JSON.stringify(c));else localStorage.removeItem('fb-config')}catch(e){}location.reload()};
+window.FBSET=c=>{if(TEST){try{toast('Test modunda eşitleme ayarı değiştirilemez')}catch(e){}return}try{if(c)localStorage.setItem('fb-config',JSON.stringify(c));else localStorage.removeItem('fb-config')}catch(e){}location.reload()};
 window.FBLOGIN=async()=>{const f=await fb();if(!f)throw new Error('Firebase ayarı yok');const p=new f.A.GoogleAuthProvider();
   try{await f.A.signInWithPopup(f.auth,p)}catch(e){if(/popup-blocked|operation-not-supported/.test(e.code||''))return f.A.signInWithRedirect(f.auth,p);throw e}location.reload()};
 window.FBLOGOUT=async()=>{const f=await fb();if(f)await f.A.signOut(f.auth);location.reload()};
