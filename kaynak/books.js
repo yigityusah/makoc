@@ -288,6 +288,7 @@ const Books=(()=>{
     out.getContext('2d').drawImage(c,x*sx,y*sy,out.width,out.height,0,0,out.width,out.height);
     return out;
   }
+  const marked=b=>b.id==='aytfiz-or27';
   function editor(b,box,apply){
     const d=modal(apply?'Kırpmayı düzelt':'Kitabı oku'),main=get(d,'.bk-main');
     let [p,x,y,u,v]=box,token=0,anchor;
@@ -300,6 +301,7 @@ const Books=(()=>{
       if(ok)ok.disabled=true;msg.textContent='Açılıyor…';
       try{
         const c=await page(b,p);if(id!==token)return;
+        if(apply&&marked(b))PhysicsPrint.clean(c);
         stage.replaceChildren(c,rect);rect.hidden=!apply;paint();
         if(ok)ok.disabled=false;
         msg.textContent=apply?'Sorunun çevresine parmağınla bir dikdörtgen çiz.':'';
@@ -323,7 +325,9 @@ const Books=(()=>{
   }
   // Rank empty horizontal bands within each column. Estimates always require review.
   async function estimate(b,it){
-    const [off,first,rest,bottom,gutter,left,right,shift]=b.layout;
+    const [off,first,rest,baseBottom,gutter,left,right,shift]=b.layout;
+    // Bazı seçenekler basılı sayfanın %91 sınırının altında kalıyor.
+    const bottom=marked(b)?945:baseBottom;
     const nums=String(it.sayfa).match(/\d+/g)?.map(Number)||[1];
     const extra=b.afterFirst&&idx(it.k)!=='0'?1:0;
     const a=nums[0]+off+extra,z=nums.at(-1)+off+extra,n=it.soru,cols=[],gaps=[];
@@ -414,7 +418,23 @@ const Books=(()=>{
       const item={r,card,b,note,pick,data:{key:JSON.stringify([kind,r,'',n]),number:n,mark,subject:it.src.ders,exam:it.src.exam,kind,source:it.src.name,test:it.ad}};
       queue.push(item);
       async function show(v){
-        const c=await page(b,v[0]);get(card,'.bk-img').replaceChildren(crop(c,v));c.width=0;item.box=v;pick.disabled=false;pick.checked=true;
+        const c=await page(b,v[0]);
+        try{
+          if(marked(b)){
+            // Önce sayfada temizle. Kırpmanın sınırına denk gelen daire de gizlensin.
+            const hits=PhysicsPrint.clean(c).filter(({x,y})=>
+              x>=v[1]*c.width/1000&&x<v[3]*c.width/1000&&y>=v[2]*c.height/1000&&y<v[4]*c.height/1000);
+            if(!q?.answer)get(card,'.bk-key').value=hits.length===1?hits[0].answer:'';
+            if(hits.length!==1){
+              allTrusted=false;
+              note.textContent=hits.length?'Birden çok şık işareti bulundu. Kırpmayı kontrol et.':'Cevap işareti bulunamadı. Şıkları kontrol et.';
+            }
+          }
+          const image=crop(c,v);
+          if(marked(b))PhysicsPrint.trim(image);
+          get(card,'.bk-img').replaceChildren(image);
+          item.box=v;pick.disabled=false;pick.checked=true;
+        }finally{c.width=0}
       }
       const fallback=[clamp((parseInt(it.sayfa)||1)+b.layout[0],1,b.ends.length),0,0,1000,1000];
       get(card,'button').onclick=()=>editor(b,item.box||fallback,async v=>{await show(v);await write([['fix',id,v]]);note.textContent='Düzeltme kaydedildi'});

@@ -29,7 +29,7 @@ const Makonu=(()=>{
     });
   }
   // Küçük önizlemeler için sadece ekrana gelen sorunun cihazdaki görselini aç.
-  async function previewImage(img,id){
+  async function previewImage(img,id,physics){
     const db=await connect();
     if(!db)return;
     try{
@@ -38,7 +38,7 @@ const Makonu=(()=>{
         req.onsuccess=()=>resolve(req.result?.blob);req.onerror=()=>reject(req.error);
       });
       if(!img.isConnected||!(blob instanceof Blob))return;
-      const url=URL.createObjectURL(blob);
+      const url=URL.createObjectURL(physics?await PhysicsPrint.display(blob):blob);
       img.onload=()=>{URL.revokeObjectURL(url);img.hidden=false};
       img.onerror=()=>URL.revokeObjectURL(url);
       img.src=url;
@@ -56,7 +56,7 @@ const Makonu=(()=>{
       const names=new Map(ss.filter(s=>!s.deleted).map(s=>[s.id,s.name]));
       return qs.filter(q=>!q.deleted&&typeof q.id==='string').map(q=>{
         const at=Number(q.nextReviewAt)||0;
-        return {id:q.id,image:q.imageId,subject:names.get(q.subjectId)||'',exam:q.exam||'',topic:q.topic||'',source:q.source||'',
+        return {id:q.id,image:q.imageId,physics:q.makocKey?.includes('"aytfiz-or27#'),subject:names.get(q.subjectId)||'',exam:q.exam||'',topic:q.topic||'',source:q.source||'',
           status:q.status,at,due:at?iso(new Date(at)):'',created:q.createdAt||0};
       }).sort((a,b)=>Number(due(b))-Number(due(a))||(due(a)?a.at-b.at:b.created-a.created));
     }finally{db.close()}
@@ -211,8 +211,8 @@ const Makonu=(()=>{
       for(const {target,isIntersecting} of entries){
         if(!isIntersecting||!target.isConnected)continue;
         observer.unobserve(target);
-        const id=filtered[target.querySelector('input').dataset.i]?.image;
-        if(id)previewImage(target.querySelector('img'),id).catch(()=>{});
+        const row=filtered[target.querySelector('input').dataset.i];
+        if(row?.image)previewImage(target.querySelector('img'),row.image,row.physics).catch(()=>{});
       }
     });
     const preview=()=>{
