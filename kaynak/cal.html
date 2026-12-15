@@ -1366,9 +1366,9 @@ function subline0(t){
 }
 const seenN=t=>{const r=new Set(t.refs||[]);return (t.seen||[]).filter(x=>r.has(x)).length};
 const DOTS='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>';
-function names(t){const its=t.cat==='den'?[]:(t.refs||[]).map(r=>ITEM[r]).filter(Boolean);if(!its.length)return '';
+function names(t,fullTests=false){const its=t.cat==='den'?[]:(t.refs||[]).map(r=>ITEM[r]).filter(Boolean);if(!its.length)return '';
   const short=it=>it.src.type==='sb'?it.ad.replace(/^(\S+)\s+Testi\s+(\d+)(\s*\(çözümlü\))?$/,'$1 $2').replace(/^.*?(Test\s*\d+)$/,'$1'):(/^(Ders|Shorts)\s*\d+\s*-/.test(it.ad)?it.ad.replace(/^(Ders|Shorts)\s*(\d+)\s*-.*$/,(m,a,n)=>(a==='Ders'?'D':'S')+n):(it.ad.split(' – ')[0].length<=18?it.ad.split(' – ')[0]:it.ad.split(' – ')[0].slice(0,16)+'…'));
-  const sn=new Set(t.done?[]:(t.seen||[])),sh=its.slice(0,8);return '<span class="chips">'+sh.map(it=>'<i'+(sn.has(it.k)?' class="sn"':'')+'>'+esc(short(it))+'</i>').join('')+(its.length>8?'<i>+'+(its.length-8)+'</i>':'')+'</span>'}
+  const sn=new Set(t.done?[]:(t.seen||[])),sh=fullTests?its:its.slice(0,8);return '<span class="chips">'+sh.map(it=>'<i'+(sn.has(it.k)?' class="sn"':'')+'>'+esc(fullTests?it.ad:short(it))+'</i>').join('')+(!fullTests&&its.length>8?'<i>+'+(its.length-8)+'</i>':'')+'</span>'}
 let _cySel={},_cyDay='',_cyOpen=false,_cyOlder=false;
 function renderCarry(){const el=$('carry');if(!el)return;let hide='';try{hide=localStorage.getItem('mk-lo-hide')||''}catch(e){}
   const backlog=cur===today&&!edit&&hide!==today?Object.values(T).filter(t=>!t.done&&!t.rid&&t.date<today&&!(t.pp&&S.plans?.[t.pp])).sort((a,b)=>a.date.localeCompare(b.date)||(a.order??0)-(b.order??0)):[];
@@ -1429,15 +1429,63 @@ function renderDay(){
   $('lh').textContent=ts.length?ts.length+' görev':'Görevler';
   const cs=$('csort'),sm=S.csort||'m';cs.innerHTML=CSORT.map(([v,l])=>'<option value="'+v+'"'+(v===sm?' selected':'')+'>'+(v==='m'?(sm==='m'?'Sırala':l):v===sm?'↕ '+CSORT_SHORT[v]:l)+'</option>').join('');cs.closest('.csort').hidden=ts.length<2;cs.classList.toggle('on',sm!=='m');
   if(!ts.length){$('tasks').innerHTML=Visual.empty(edit);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
-  $('tasks').innerHTML=ts.map(t=>{
+  $('tasks').innerHTML=(edit?ts.map(t=>[t]):taskGroups(ts,sm)).map(taskSet).join('');
+}
+// Yalnız günlük listeyi grupla. Plan, analiz, sonuç ve tekrar kayıtları tekil kalır.
+function taskGroups(tasks,mode){
+  const groups=[],byKey=new Map();
+  const norm=x=>String(x||'').trim().toLocaleLowerCase('tr').replace(/\s+/g,' ');
+  for(const t of tasks){
+    const den=t.cat==='den',topic=t.cat==='sb'||t.cat==='video';
+    const title=String(t.konu||t.title||'').trim();
+    const mixed=topic&&t.refs?.some(r=>ITEM[r]?.konu&&norm(ITEM[r].konu)!==norm(title));
+    if(!t.ders||t.rev||t.mq||(!den&&(!topic||!title||mixed||!t.kaynak))){
+      groups.push([t]);continue;
+    }
+    const key=JSON.stringify([t.date,t.exam,norm(t.ders),den?'den':'konu',den?'':norm(title),
+      pinOf(t)?.k,mode==='bit'&&!!t.done,mode==='kat'&&t.cat]);
+    let group=byKey.get(key);
+    // Süre sıralamasında araya başka süreler girdiyse yerlerini koru.
+    if(!group||((mode==='kisa'||mode==='uzun')&&groups.at(-1)!==group)){
+      group=[];groups.push(group);byKey.set(key,group);
+    }
+    group.push(t);
+  }
+  return groups;
+}
+function taskSet(group){
+  if(group.length===1)return dayCard(group[0]);
+  const first=group[0],den=first.cat==='den',subject=dkey(first);
+  const shared=den&&group.every(t=>t.kaynak===first.kaynak)?first.kaynak:'';
+  const heading=den?shared:first.konu||first.title;
+  const label=den?subject+' · '+group.length+' deneme':subject;
+  const plan=group.reduce((n,t)=>n+(+t.dk||0),0),finished=group.filter(t=>t.done).length;
+  const icon=den?'den':group.every(t=>t.cat==='video')?'video':'sb';
+  const progress=finished?'<span class="set-progress" aria-label="'+finished+' görev tamamlandı">'+Visual.icon('done')+finished+'/'+group.length+'</span>':'';
+  return '<section class="task-set" aria-label="'+esc([label,heading].filter(Boolean).join(' · '))+'" style="--dc:'+dcolor(subject)+'">'+
+    '<div class="set-top"><div class="set-label">'+Visual.icon(icon)+esc(label)+'</div>'+progress+
+    '<span class="set-total" aria-label="Toplam planlanan süre '+esc(fmt(plan))+'">'+esc(fmt(plan))+'</span>'+
+    (heading?'<strong>'+esc(heading)+'</strong>':'')+'</div>'+
+    group.map(t=>dayCard(t,{shared})).join('')+'</section>';
+}
+function groupedText(t,shared){
+  const den=t.cat==='den',video=t.cat==='video',src=t.kaynak||'';
+  const title=den?t.title:src.replace(' '+dkey(t)+' SB','').replace(' '+dkey(t),'')||src;
+  const detail=subline({...t,kaynak:den&&!shared?src:'',refs:t.refs||[]});
+  const mark=den?'':'<span class="set-kind">'+Visual.icon(t.cat)+(video?'Video':'SB')+'</span>';
+  return '<span class="ct">'+mark+esc(title)+'</span>'+
+    (detail?'<span class="cs">'+esc(detail)+'</span>':'')+names(t,t.cat==='sb');
+}
+function dayCard(t,group){
     const state=t.done?'done':((t.cat==='sb'||t.cat==='video')&&seenN(t))||+t.pact>0?'part':'';
     const ocean=S.tema==='oky';
+    const flags=(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+(t.rid?' <span class="rk" aria-label="Rutin">'+Visual.icon('repeat')+'</span>':'');
     return '<div class="card cat-'+t.cat+(state?' '+state:'')+(edit?' edit':'')+'" data-id="'+t.id+'" style="--dc:'+dcolor(dkey(t))+'">'+
     (edit?'<button class="handle" aria-label="Sürükle">≡</button>':'')+
-    '<button class="main" data-act="open"><span class="ck">'+Visual.icon(t.done&&!ocean?'done':t.mq?'makonu':t.cat)+(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+(t.mq?'Makonu':CATS[t.cat])+(t.rid?' <span class="rk" aria-label="Rutin">'+Visual.icon('repeat')+'</span>':'')+(t.ders?' · '+esc(t.exam?t.exam+' '+t.ders:t.ders):'')+'</span><span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t)+'</button>'+
-    '<div class="right">'+(ocean?Visual.taskStatus(state):'')+'<span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
+    '<button class="main" data-act="open"><span class="ck">'+(group?flags:Visual.icon(t.done&&!ocean?'done':t.mq?'makonu':t.cat)+flags+(t.mq?'Makonu':CATS[t.cat])+(t.ders?' · '+esc(dkey(t)):''))+'</span>'+
+    (group?groupedText(t,group.shared):'<span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t))+'</button>'+
+    '<div class="right">'+(ocean?Visual.taskStatus(state):group&&state?'<span class="set-status">'+(state==='done'?'Tamamlandı':'Yarım')+'</span>':'')+'<span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
     (edit?'<div class="edtools"><button data-act="cpnext">Yarına kopyala</button><button data-act="mvnext">Yarına taşı</button><button data-act="edit">Düzenle</button><button data-act="del">Sil</button></div>':'')+'</div>';
-  }).join('');
 }
 /* ---------- İlerleme ---------- */
 /* Konu ağırlıkları: 2018–2026 YKS konu dağılımı tablolarının (unirehberi.com) yıllık ortalaması.
@@ -3359,7 +3407,9 @@ document.addEventListener('pointerup',()=>{
     if(d.mode==='copy'){const n=copyTo(t,d.target.day);toast(nice(d.target.day)+' gününe kopyalandı',()=>{del(n.id);render()})}
     else if(d.target.day!==t.date){if(mvAsk(t,d.target.day)){setTimeout(()=>askMove([t],d.target.day),0);return render()}const o=moveTo(t,d.target.day);toast(nice(d.target.day)+' gününe taşındı',()=>{unmove(t,o);render()})}
   }else{
-    const ts=viewTasks(cur).filter(x=>x.id!==t.id);ts.splice(d.target.idx,0,t);ts.forEach((x,i)=>{if(x.order!==i){x.order=i;put(x)}});
+    // Bırakma konumu grupların ekrandaki sırasını kullanır.
+    const list=viewTasks(cur),ts=(edit?list:taskGroups(list,S.csort||'m').flat()).filter(x=>x.id!==t.id);
+    ts.splice(d.target.idx,0,t);ts.forEach((x,i)=>{if(x.order!==i){x.order=i;put(x)}});
     if((S.csort||'m')!=='m'){S.csort='m';saveSettings();toast('Sıralama “Benim sıram”a döndü')}
   }
   setTimeout(render,0);

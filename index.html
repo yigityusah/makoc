@@ -1436,6 +1436,31 @@ html.t-oky body{background-image:radial-gradient(ellipse at 96% 0%,color-mix(in 
   .t-oky #sum .vstrip{padding:11px 12px;font-size:.76rem}
 }
 
+/* Takvimde birden fazla görevi aynı başlık altında göster. */
+.task-set{background:var(--sheet);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:var(--r);overflow:hidden}
+.set-top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px;padding:12px 15px 11px 17px;position:relative;background:color-mix(in srgb,var(--dc) 5%,var(--sheet))}
+.set-top:before{content:"";position:absolute;inset:13px auto 13px 0;background:var(--dc);width:4px;border-radius:0 4px 4px 0}
+.set-label,.set-kind,.set-progress{display:inline-flex;align-items:center;gap:5px;font-size:.76rem;font-weight:650;line-height:1.35;color:color-mix(in srgb,var(--dc) 68%,var(--ink))}
+.set-label .vi,.set-kind .vi,.set-progress .vi{width:16px;height:16px;flex:none;stroke-width:2}
+.set-top strong{grid-column:1/-1;letter-spacing:-.015em;font-size:1rem;line-height:1.3;overflow-wrap:anywhere}
+.set-total{grid-column:3;font-size:.85rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.set-progress,.set-status{color:var(--done);font-weight:650;font-size:.76rem}
+.set-kind{gap:3px;font-size:.72rem;margin-right:8px;vertical-align:middle}
+#tasks .task-set .card{border:0;border-radius:0;box-shadow:none;padding:6px 9px 6px 17px;gap:6px;min-height:52px}
+#tasks .task-set .card:before,#tasks .task-set .ck:empty{display:none}
+#tasks .task-set .card+.card{border-top:1px solid var(--line)}
+#tasks .task-set .main{flex-flow:row wrap;align-items:center;gap:3px 7px;min-height:40px;padding:3px 0}
+#tasks .task-set .ct{font-size:.91rem;line-height:1.4}
+#tasks .task-set .cs{font-size:.77rem}
+#tasks .task-set .chips{width:100%;margin:1px 0 2px;overflow-wrap:anywhere}
+#tasks .task-set .chips i{border:0;border-radius:6px;padding:3px 7px;background:color-mix(in srgb,var(--dc) 7%,var(--sheet));color:color-mix(in srgb,var(--dc) 47%,var(--ink));font-size:.75rem;white-space:normal}
+#tasks .task-set .right{gap:2px}
+#tasks .task-set .right:has(.set-status){display:grid;grid-template-columns:auto auto}
+.set-status{grid-column:1/-1;text-align:right}
+#tasks .task-set .dur{font-size:.81rem;font-weight:600}
+#tasks .task-set .more{width:38px;height:40px}
+#tasks .task-set .card:hover:not(.done,.part){background:color-mix(in srgb,var(--dc) 3%,var(--sheet))}
+
 .qp-launch{display:flex;align-items:center;gap:6px;justify-content:space-between;grid-column:1/-1}
 .qp-launch>span{color:var(--muted);font-size:.74rem}
 .qp-launch .vi,#qp-take .vi{margin-right:4px;color:var(--viz);width:17px;height:17px}
@@ -2108,9 +2133,9 @@ function subline0(t){
 }
 const seenN=t=>{const r=new Set(t.refs||[]);return (t.seen||[]).filter(x=>r.has(x)).length};
 const DOTS='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>';
-function names(t){const its=t.cat==='den'?[]:(t.refs||[]).map(r=>ITEM[r]).filter(Boolean);if(!its.length)return '';
+function names(t,fullTests=false){const its=t.cat==='den'?[]:(t.refs||[]).map(r=>ITEM[r]).filter(Boolean);if(!its.length)return '';
   const short=it=>it.src.type==='sb'?it.ad.replace(/^(\S+)\s+Testi\s+(\d+)(\s*\(çözümlü\))?$/,'$1 $2').replace(/^.*?(Test\s*\d+)$/,'$1'):(/^(Ders|Shorts)\s*\d+\s*-/.test(it.ad)?it.ad.replace(/^(Ders|Shorts)\s*(\d+)\s*-.*$/,(m,a,n)=>(a==='Ders'?'D':'S')+n):(it.ad.split(' – ')[0].length<=18?it.ad.split(' – ')[0]:it.ad.split(' – ')[0].slice(0,16)+'…'));
-  const sn=new Set(t.done?[]:(t.seen||[])),sh=its.slice(0,8);return '<span class="chips">'+sh.map(it=>'<i'+(sn.has(it.k)?' class="sn"':'')+'>'+esc(short(it))+'</i>').join('')+(its.length>8?'<i>+'+(its.length-8)+'</i>':'')+'</span>'}
+  const sn=new Set(t.done?[]:(t.seen||[])),sh=fullTests?its:its.slice(0,8);return '<span class="chips">'+sh.map(it=>'<i'+(sn.has(it.k)?' class="sn"':'')+'>'+esc(fullTests?it.ad:short(it))+'</i>').join('')+(!fullTests&&its.length>8?'<i>+'+(its.length-8)+'</i>':'')+'</span>'}
 let _cySel={},_cyDay='',_cyOpen=false,_cyOlder=false;
 function renderCarry(){const el=$('carry');if(!el)return;let hide='';try{hide=localStorage.getItem('mk-lo-hide')||''}catch(e){}
   const backlog=cur===today&&!edit&&hide!==today?Object.values(T).filter(t=>!t.done&&!t.rid&&t.date<today&&!(t.pp&&S.plans?.[t.pp])).sort((a,b)=>a.date.localeCompare(b.date)||(a.order??0)-(b.order??0)):[];
@@ -5233,15 +5258,63 @@ function renderDay(){
   $('lh').textContent=ts.length?ts.length+' görev':'Görevler';
   const cs=$('csort'),sm=S.csort||'m';cs.innerHTML=CSORT.map(([v,l])=>'<option value="'+v+'"'+(v===sm?' selected':'')+'>'+(v==='m'?(sm==='m'?'Sırala':l):v===sm?'↕ '+CSORT_SHORT[v]:l)+'</option>').join('');cs.closest('.csort').hidden=ts.length<2;cs.classList.toggle('on',sm!=='m');
   if(!ts.length){$('tasks').innerHTML=Visual.empty(edit);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
-  $('tasks').innerHTML=ts.map(t=>{
+  $('tasks').innerHTML=(edit?ts.map(t=>[t]):taskGroups(ts,sm)).map(taskSet).join('');
+}
+// Yalnız günlük listeyi grupla. Plan, analiz, sonuç ve tekrar kayıtları tekil kalır.
+function taskGroups(tasks,mode){
+  const groups=[],byKey=new Map();
+  const norm=x=>String(x||'').trim().toLocaleLowerCase('tr').replace(/\s+/g,' ');
+  for(const t of tasks){
+    const den=t.cat==='den',topic=t.cat==='sb'||t.cat==='video';
+    const title=String(t.konu||t.title||'').trim();
+    const mixed=topic&&t.refs?.some(r=>ITEM[r]?.konu&&norm(ITEM[r].konu)!==norm(title));
+    if(!t.ders||t.rev||t.mq||(!den&&(!topic||!title||mixed||!t.kaynak))){
+      groups.push([t]);continue;
+    }
+    const key=JSON.stringify([t.date,t.exam,norm(t.ders),den?'den':'konu',den?'':norm(title),
+      pinOf(t)?.k,mode==='bit'&&!!t.done,mode==='kat'&&t.cat]);
+    let group=byKey.get(key);
+    // Süre sıralamasında araya başka süreler girdiyse yerlerini koru.
+    if(!group||((mode==='kisa'||mode==='uzun')&&groups.at(-1)!==group)){
+      group=[];groups.push(group);byKey.set(key,group);
+    }
+    group.push(t);
+  }
+  return groups;
+}
+function taskSet(group){
+  if(group.length===1)return dayCard(group[0]);
+  const first=group[0],den=first.cat==='den',subject=dkey(first);
+  const shared=den&&group.every(t=>t.kaynak===first.kaynak)?first.kaynak:'';
+  const heading=den?shared:first.konu||first.title;
+  const label=den?subject+' · '+group.length+' deneme':subject;
+  const plan=group.reduce((n,t)=>n+(+t.dk||0),0),finished=group.filter(t=>t.done).length;
+  const icon=den?'den':group.every(t=>t.cat==='video')?'video':'sb';
+  const progress=finished?'<span class="set-progress" aria-label="'+finished+' görev tamamlandı">'+Visual.icon('done')+finished+'/'+group.length+'</span>':'';
+  return '<section class="task-set" aria-label="'+esc([label,heading].filter(Boolean).join(' · '))+'" style="--dc:'+dcolor(subject)+'">'+
+    '<div class="set-top"><div class="set-label">'+Visual.icon(icon)+esc(label)+'</div>'+progress+
+    '<span class="set-total" aria-label="Toplam planlanan süre '+esc(fmt(plan))+'">'+esc(fmt(plan))+'</span>'+
+    (heading?'<strong>'+esc(heading)+'</strong>':'')+'</div>'+
+    group.map(t=>dayCard(t,{shared})).join('')+'</section>';
+}
+function groupedText(t,shared){
+  const den=t.cat==='den',video=t.cat==='video',src=t.kaynak||'';
+  const title=den?t.title:src.replace(' '+dkey(t)+' SB','').replace(' '+dkey(t),'')||src;
+  const detail=subline({...t,kaynak:den&&!shared?src:'',refs:t.refs||[]});
+  const mark=den?'':'<span class="set-kind">'+Visual.icon(t.cat)+(video?'Video':'SB')+'</span>';
+  return '<span class="ct">'+mark+esc(title)+'</span>'+
+    (detail?'<span class="cs">'+esc(detail)+'</span>':'')+names(t,t.cat==='sb');
+}
+function dayCard(t,group){
     const state=t.done?'done':((t.cat==='sb'||t.cat==='video')&&seenN(t))||+t.pact>0?'part':'';
     const ocean=S.tema==='oky';
+    const flags=(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+(t.rid?' <span class="rk" aria-label="Rutin">'+Visual.icon('repeat')+'</span>':'');
     return '<div class="card cat-'+t.cat+(state?' '+state:'')+(edit?' edit':'')+'" data-id="'+t.id+'" style="--dc:'+dcolor(dkey(t))+'">'+
     (edit?'<button class="handle" aria-label="Sürükle">≡</button>':'')+
-    '<button class="main" data-act="open"><span class="ck">'+Visual.icon(t.done&&!ocean?'done':t.mq?'makonu':t.cat)+(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+(t.mq?'Makonu':CATS[t.cat])+(t.rid?' <span class="rk" aria-label="Rutin">'+Visual.icon('repeat')+'</span>':'')+(t.ders?' · '+esc(t.exam?t.exam+' '+t.ders:t.ders):'')+'</span><span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t)+'</button>'+
-    '<div class="right">'+(ocean?Visual.taskStatus(state):'')+'<span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
+    '<button class="main" data-act="open"><span class="ck">'+(group?flags:Visual.icon(t.done&&!ocean?'done':t.mq?'makonu':t.cat)+flags+(t.mq?'Makonu':CATS[t.cat])+(t.ders?' · '+esc(dkey(t)):''))+'</span>'+
+    (group?groupedText(t,group.shared):'<span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t))+'</button>'+
+    '<div class="right">'+(ocean?Visual.taskStatus(state):group&&state?'<span class="set-status">'+(state==='done'?'Tamamlandı':'Yarım')+'</span>':'')+'<span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
     (edit?'<div class="edtools"><button data-act="cpnext">Yarına kopyala</button><button data-act="mvnext">Yarına taşı</button><button data-act="edit">Düzenle</button><button data-act="del">Sil</button></div>':'')+'</div>';
-  }).join('');
 }
 /* ---------- İlerleme ---------- */
 /* Konu ağırlıkları: 2018–2026 YKS konu dağılımı tablolarının (unirehberi.com) yıllık ortalaması.
@@ -7163,7 +7236,9 @@ document.addEventListener('pointerup',()=>{
     if(d.mode==='copy'){const n=copyTo(t,d.target.day);toast(nice(d.target.day)+' gününe kopyalandı',()=>{del(n.id);render()})}
     else if(d.target.day!==t.date){if(mvAsk(t,d.target.day)){setTimeout(()=>askMove([t],d.target.day),0);return render()}const o=moveTo(t,d.target.day);toast(nice(d.target.day)+' gününe taşındı',()=>{unmove(t,o);render()})}
   }else{
-    const ts=viewTasks(cur).filter(x=>x.id!==t.id);ts.splice(d.target.idx,0,t);ts.forEach((x,i)=>{if(x.order!==i){x.order=i;put(x)}});
+    // Bırakma konumu grupların ekrandaki sırasını kullanır.
+    const list=viewTasks(cur),ts=(edit?list:taskGroups(list,S.csort||'m').flat()).filter(x=>x.id!==t.id);
+    ts.splice(d.target.idx,0,t);ts.forEach((x,i)=>{if(x.order!==i){x.order=i;put(x)}});
     if((S.csort||'m')!=='m'){S.csort='m';saveSettings();toast('Sıralama “Benim sıram”a döndü')}
   }
   setTimeout(render,0);

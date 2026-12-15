@@ -12,3 +12,30 @@ test('sabitlenen kaynak her sıralamada en üstte, kalanlar seçilen ölçüte g
  ctx.S.csort='kisa';assert.equal(ids(ctx,"viewTasks('d')"),'cbda');
  ctx.S.csort='uzun';assert.equal(ids(ctx,"viewTasks('d')"),'cadb');
 });
+
+const groupCode=html.slice(html.indexOf('function taskGroups('),html.indexOf('function taskSet('));
+function groups(tasks,mode='m'){
+  const context={tasks,mode,ITEM:{p:{konu:'Polinomlar'},t:{konu:'Türev'}},pinOf:t=>t.pin};
+  const list=vm.runInNewContext(groupCode+';taskGroups(tasks,mode)',context);
+  return Array.from(list,g=>g.map(t=>t.id).join('')).join('|');
+}
+const den=(id,props={})=>({id,date:'d',exam:'TYT',ders:'Kimya',cat:'den',...props});
+const sb=(id,props={})=>({id,date:'d',exam:'AYT',ders:'Matematik',cat:'sb',konu:'Polinomlar',kaynak:id,refs:['p'],...props});
+
+test('Günlük branş kartı ders, sınav ve günü ayırır, sonuçları değiştirmez',()=>{
+  const tasks=[den('a',{done:true}),den('b',{ders:'Fizik'}),den('c'),den('d',{exam:'AYT'}),den('e',{date:'yarın'})];
+  const snapshot=JSON.stringify(tasks);
+  assert.equal(groups(tasks),'ac|b|d|e');
+  assert.equal(groups(tasks,'bit'),'a|b|c|d|e');
+  assert.equal(JSON.stringify(tasks),snapshot);
+});
+test('Aynı konunun videosu ve farklı soru bankaları bir kartta, karma görevler ayrı',()=>{
+  const tasks=[sb('v',{cat:'video'}),sb('a'),sb('b',{konu:' POLİNOMLAR '}),sb('c',{refs:['p','t']}),sb('d',{rev:{}}),sb('e',{exam:'TYT'})];
+  assert.equal(groups(tasks),'vab|c|d|e');
+  assert.equal(groups(tasks,'kat'),'v|ab|c|d|e');
+});
+test('Sabitlenen kaynak ve süre sıralaması korunur',()=>{
+  const tasks=[den('a',{pin:{k:'kaynak'}}),den('b'),sb('c'),den('d')];
+  assert.equal(groups(tasks),'a|bd|c');
+  assert.equal(groups(tasks,'kisa'),'a|b|c|d');
+});
