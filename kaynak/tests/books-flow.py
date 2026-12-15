@@ -97,7 +97,26 @@ with sync_playwright() as p:
   assert ev("document.querySelector('.bk-img canvas').width")==96
   click('.bk-main>button')
   page.wait_for_function('!document.querySelector(".bk-modal")',timeout=18000)
-  assert len(page.frames[-1].evaluate('db.questions.toArray()'))==2
+  frame=page.frames[-1]
+  questions=frame.evaluate('db.questions.toArray()')
+  assert len(questions)==2
+  q=next(x for x in questions if x['questionNo']==1)
+  assert q['origin']['total']==12 and q['origin']['test']=='Deneme 1'
+  assert frame.evaluate("q=>{delete q.origin;return sourceFacts(q).total}",q)==12
+  ev("id=>Makonu.open('/tekrar',id)",q['id'])
+  summary=frame.locator('.review .loc summary').first
+  summary.wait_for()
+  assert not frame.locator('.loc-body').is_visible()
+  summary.click()
+  frame.locator('.loc dl').wait_for()
+  panel=frame.locator('.loc-body').inner_text()
+  assert 'Deneme 1' in panel and 'Toplam 12' in panel and '1. soru' in panel
+  assert frame.evaluate("document.body.scrollWidth<=window.innerWidth")
+  frame.get_by_text('Bilmiyorum, çözümü gör',exact=True).click()
+  frame.locator('.verdict.bad').wait_for()
+  assert 'Doğru cevap B' in frame.locator('.verdict').inner_text()
+  frame.get_by_text('Sonucu gör',exact=True).click()
+  frame.locator('.done-hero').wait_for()
   assert not errors
   print('Kitaplık, mükerrer koruması ve iki soru aktarımı tamam.')
  finally:browser.close()

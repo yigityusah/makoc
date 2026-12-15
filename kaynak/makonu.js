@@ -118,6 +118,16 @@ const Makonu=(()=>{
     frame.onload=()=>{try{if(!frame.contentWindow?.go)failed()}catch{failed()}};
     root.appendChild(frame);setTimeout(failed,12000);
   }
+  // Eski kayıtlarda da kaynak kimliğinden sınav ve test konumunu çöz.
+  globalThis.makocSourceInfo=(ref,number)=>{
+    const it=ITEM[ref];
+    if(!it||!it.src||!it.soru||!(number>=1&&number<=it.soru))return null;
+    const detail=it.meta?.q?.[number-1];
+    return {ref,source:it.src.name,unit:it.src.type==='sb'?it.konu:'',
+      test:it.ad,range:it.sayfa,total:it.soru,category:it.tur||'',
+      topic:detail?.[1]||detail?.[0]||'',solutions:it.src.solutionsUrl||''};
+  };
+  globalThis.makocTestPages=(ref,n,p)=>Books.testPages(ref,n,p);
   async function savePhoto(data,image){
     if(!frame)attach();
     if(!ready)await new Promise((resolve,reject)=>{
@@ -130,7 +140,9 @@ const Makonu=(()=>{
     });
     const win=frame.contentWindow;
     if(!win?.saveMakocPhoto)throw Error('Makonu güncellenmeli. Sayfayı yeniledikten sonra tekrar dene.');
-    return win.saveMakocPhoto(data,image);
+    const [,ref,subject]=JSON.parse(data.key);
+    const origin=!subject&&globalThis.makocSourceInfo(ref,data.number);
+    return win.saveMakocPhoto({...data,origin:origin||{test:data.test||'',total:data.total||0}},image);
   }
   function display(){
     const on=view==='makonu';

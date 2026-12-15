@@ -512,5 +512,19 @@ const Books=(()=>{
     }
     return {mount,update,prepare,score};
   }
-  return {settings,session,key,book,open};
+  // Yalnızca seçili testin sayfalarını Makonu içinde aç.
+  function testPages(ref,number,printed){
+    const b=book(ref),it=ITEM[ref];
+    if(!b||!it||!number||number>it.soru)return null;
+    const nums=String(it.sayfa).match(/\d+/g)?.map(Number)||[];
+    const offset=b.layout[0]+(b.afterFirst&&idx(ref)!=='0'?1:0);
+    const exact=/^\d+$/.test(printed)?Number(printed)+offset:
+      aligned(b)&&b.cuts?.[idx(ref)]?.[number-1]?.[0];
+    const pages=[...new Set([nums[0]+offset,nums.at(-1)+offset,exact])]
+      .filter(p=>Number.isInteger(p)&&p>0&&p<=b.ends.length);
+    if(!pages.length)return null;
+    return {count:pages.length,read:i=>page(b,pages[i]),
+      view:()=>editor(b,[pages.includes(exact)?exact:pages[0],0,0,1000,1000])};
+  }
+  return {settings,session,key,book,open,testPages};
 })();

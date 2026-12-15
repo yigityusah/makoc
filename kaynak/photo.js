@@ -30,7 +30,8 @@ const QuestionPhoto=(()=>{
   }
   function general(host,W,g,isNew){
     mount(host,()=>({id:W.id,report:W,isNew,kind:'deneme',exam:W.exam,subject:g.split(' ').slice(1).join(' '),
-      source:W.ad||W.exam+' deneme',topics:DenTopics.all(g),counts:W.g[g]?.k}));
+      test:g,source:W.ad||W.exam+' deneme',
+      total:['d','y','b'].every(k=>W.g[g]?.[k]!=null&&W.g[g][k]!=='')?['d','y','b'].reduce((s,k)=>s+Number(W.g[g][k]),0):0,topics:DenTopics.all(g),counts:W.g[g]?.k}));
   }
   let cropLib;
   function loadCrop(){
@@ -229,7 +230,7 @@ const QuestionPhoto=(()=>{
       const mark=el('mark').value,answer=m?.locked?m.answer:el('key').value,mine=mark==='b'?'':el('mine').value;
       if(answer&&mine===answer)return err('İşaretlediğin şık doğru cevapla aynı. Soru numarasını ve şıkkı kontrol et.');
       const data={key:JSON.stringify([ctx.kind,r||ctx.id,r?'':subject,n]),number:n,mark,subject,topic,answer,mine,
-        exam:el('ex').value,kind:ctx.kind,source:it?.src.name||ctx.source,test:it?.ad||'',page:it?.sayfa||''};
+        exam:el('ex').value,kind:ctx.kind,source:it?.src.name||ctx.source,test:it?.ad||ctx.test||'',total:it?.soru||ctx.total||ctx.max||0,page:it?.sayfa||''};
       busy=true;el('save').disabled=true;el('save').textContent='Kaydediliyor…';dlg.querySelector('.qp-body').inert=true;
       try{
         const image=crop?.getCroppedCanvas({maxWidth:1800,maxHeight:1800,fillColor:'#fff',imageSmoothingQuality:'high'})||file;
