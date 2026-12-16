@@ -43,9 +43,14 @@ const YksLab=(()=>{
     geo:['Geometri ilk hamle','Çiz, düşün, kontrol et',()=>geometry()]
   };
   const launch=(id,label)=>`<button class="btn sm" data-yks="${id}">${label||screens[id][0]}</button>`;
+  // Açılır menü: sık kullanılanlar üstte ve vurgulu, her seçenek tek satır açıklamalı.
+  const menus={
+    false:['YKS · Çalışma araçları',[['memory','Bitirdiğin konuları ne kadar hatırladığını ölç'],['past','Konuların yıllara göre kaç soru çıktığını gör'],['types','Bilmediğin soru tiplerini sakla, sonra tekrar çöz'],['geo','Geometri sorusunda ilk adımı çizerek bul'],['books','Hangi kaynağın netini artırdığını karşılaştır'],['sim','Günlük süre değişirse bitiş tarihini dene']]],
+    true:['YKS · Deneme araçları',[['analysis','Konu bitince kazanılabilecek neti hesapla'],['types','Denemede çıkan bilinmeyen soru tiplerini kaydet'],['order','Bölüm sırasını ve süre dağılımını planla'],['pair','Aynı haftanın TYT ve AYT karnelerini birlikte oku']]]
+  };
   function menu(exams){
-    const set=exams?['analysis','order','pair','types']:['memory','books','sim','past','geo','types'];
-    return `<details class="coach yl-menu"><summary>${exams?'YKS · Deneme araçları':'YKS · Çalışma araçları'}</summary><div>${set.map(id=>`<button data-yks="${id}"><b>${screens[id][0]}</b><small>${screens[id][1]}</small></button>`).join('')}</div></details>`;
+    const [title,set]=menus[!!exams];
+    return `<details class="coach yl-menu"><summary><span>${title}</span><small>${set.length} araç</small></summary><div>${set.map(([id,about],i)=>`<button type="button" data-yks="${id}"${i<2?' class="yl-top"':''}><b>${screens[id][0]}</b><small>${about}</small></button>`).join('')}</div></details>`;
   }
   document.addEventListener('click',e=>{
     const id=e.target.closest('[data-yks]')?.dataset.yks;
