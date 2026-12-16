@@ -1328,7 +1328,7 @@ function toast(msg,undo){const e=$('toast');e.innerHTML=esc(msg)+(undo?' <button
 /* ---------- takvim ---------- */
 function monday(s){const d=parse(s);const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return iso(d)}
 function renderWeek(){
-  if(!weekStart)weekStart=monday(cur);
+  if(!weekStart||!Visual.classic)weekStart=monday(cur);
   const W=dayWork(),goal=S.target*60||480,sh=m=>m>=60?nf1(m/60)+' s':Math.round(m)+' dk';
   let h='';for(let i=0;i<7;i++){const d=addD(weekStart,i),ts=dayTasks(d),tot=ts.reduce((a,t)=>a+(+t.dk||0),0),dn=ts.length&&ts.every(t=>t.done),w=W[d]||0;
     h+='<button class="day'+(d===today?' today':'')+(d===cur?' cur':'')+(dn?' full':'')+(w>0&&!dn?' wk':'')+'" data-d="'+d+'" aria-pressed="'+(d===cur)+'" aria-label="'+esc(nice(d)+' · Plan '+fmt(tot)+' · Çalışılan '+fmt(w)+(dn?' · Tüm görevler tamamlandı':''))+'" style="--pg:'+Math.min(1,w/goal).toFixed(3)+'"><span class="dn">'+DN[i]+'</span><span class="dd num">'+parse(d).getDate()+'</span><span class="dm num">'+(tot?sh(tot):'')+'</span></button>'}
@@ -1357,10 +1357,11 @@ function renderMonth(){const first=monthCur+'-01',last=mEnd(monthCur),start=mond
 function setMonth(on){monthOpen=on;if(on)monthCur=cur.slice(0,7);try{localStorage.setItem('mk-mo',on?'1':'0')}catch(e){}_rutEnd='';render()}
 function subline(t){const s0=subline0(t);return !t.done&&+t.pact>0?[s0,fmt(+t.pact)+' çalışıldı'].filter(Boolean).join(' · '):s0}
 function subline0(t){
-  if(t.cat==='sb'){const n=seenN(t);return [t.kaynak,!t.done&&n?n+'/'+t.refs.length+' test bitti':t.refs.length+' test',t.soru!=null?t.soru+' soru':'',t.dy?t.dy.d+' D · '+t.dy.y+' Y':''].filter(Boolean).join(' · ')}
+  const size=t.refs?.length||0;
+  if(t.cat==='sb'){const n=seenN(t);return [t.kaynak,!t.done&&n?n+'/'+size+' test bitti':size?size+' test':'',t.soru!=null?t.soru+' soru':'',t.dy?t.dy.d+' D · '+t.dy.y+' Y':''].filter(Boolean).join(' · ')}
   if(t.cat==='ser')return t.note||'';
   if(t.cat==='gd'){const x=t.den&&D[t.den],n=x?Object.values(examGroups(x)).reduce((a,o)=>{const v=netOf(o);return v==null?a:a+v},0):null;return [t.exam,t.soru?t.soru+' soru':'',n!=null?'Net '+nfmt(n):t.done?'karne eklenmedi':''].filter(Boolean).join(' · ')}
-  if(t.cat==='video'){const n=seenN(t);return [t.kaynak,!t.done&&n?n+'/'+t.refs.length+' izlendi':t.refs.length+' video',(t.speed||S.speed)+'x'].filter(Boolean).join(' · ')}
+  if(t.cat==='video'){const n=seenN(t);return [t.kaynak,!t.done&&n?n+'/'+size+' izlendi':size?size+' video':'',(t.speed||S.speed)+'x'].filter(Boolean).join(' · ')}
   if(t.cat==='den')return [t.kaynak,t.soru?t.soru+' soru':'',t.karne?.d!=null?'Net '+net(t.karne).toFixed(2):''].filter(Boolean).join(' · ');
   return t.note||'';
 }
@@ -1423,13 +1424,21 @@ function renderDay(){
   const ts=viewTasks(cur),done=ts.reduce((a,t)=>a+spent(t),0),plan=ts.reduce((a,t)=>a+(+t.dk||0),0),goal=S.target*60;
   const previous=_dprev?.date===cur?_dprev.ratio:0;
   _dprev={date:cur,ratio:goal?Math.min(1,done/goal):0};
-  $('sum').innerHTML=Visual.day({done,plan,goal,count:ts.filter(t=>t.done).length,total:ts.length,previous,ocean:S.tema==='oky'});
+  const count=ts.filter(t=>t.done).length;
+  $('sum').innerHTML=Visual.day({done,plan,goal,count,total:ts.length,previous,ocean:S.tema==='oky'});
+  const describe=(query,label)=>{
+    const el=$('sum').querySelector(query);
+    if(el){el.setAttribute('role','img');el.setAttribute('aria-label',label)}
+  };
+  describe('.sea-count',ts.length+' görevden '+count+' tanesi tamamlandı');
+  describe('.vgauge','Günlük hedefin tamamlanma oranı yüzde '+(goal?Math.min(100,Math.round(100*done/goal)):0));
   if(cur===today&&ts.some(t=>!t.done)){
-    $('sum').insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day">'+Visual.icon('spark')+' Bugün için önceliklendir</button>');
+    const strip=$('sum').querySelector('.vstrip');
+    (strip||$('sum')).insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day" aria-label="Bugün için önceliklendir">'+Visual.icon('spark')+(strip?' Önceliklendir':' Bugün için önceliklendir')+'</button>');
     $('coach-day').onclick=()=>openSchedule();
   }
   renderWarmTests();
-  $('lh').textContent=ts.length?ts.length+' görev':'Görevler';
+  $('lh').textContent=ts.length?(Visual.classic?ts.length+' görev':'Görevler · '+ts.length):'Görevler';
   const cs=$('csort'),sm=S.csort||'m';cs.innerHTML=CSORT.map(([v,l])=>'<option value="'+v+'"'+(v===sm?' selected':'')+'>'+(v==='m'?(sm==='m'?'Sırala':l):v===sm?'↕ '+CSORT_SHORT[v]:l)+'</option>').join('');cs.closest('.csort').hidden=ts.length<2;cs.classList.toggle('on',sm!=='m');
   if(!ts.length){$('tasks').innerHTML=Visual.empty(edit);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
   $('tasks').innerHTML=(edit?ts.map(t=>[t]):taskGroups(ts,sm)).map(taskSet).join('');
@@ -1533,10 +1542,16 @@ const ntr=x=>Math.round(x).toLocaleString('tr-TR');
 const dmy=s=>s?parse(s).getDate()+' '+MN[parse(s).getMonth()].slice(0,3):'';
 const ring=(p,sub)=>Visual.gauge(p,sub);
 const sbar=(d,p,big)=>'<span class="sbar'+(big?' big':'')+'"><i class="d" style="width:'+(d*100).toFixed(1)+'%"></i><i class="p" style="width:'+(p*100).toFixed(1)+'%"></i></span>';
-function progHead(){return '<div class="seg pseg" id="ptab">'+[['konu','Konular'],['kay','Kaynaklar']].map(([v,l])=>'<button data-t="'+v+'" aria-pressed="'+(PV.tab===v)+'">'+l+'</button>').join('')+'</div>'+
-  '<div class="pexr"><div class="seg pex" id="pex">'+['TYT','AYT'].map(x=>'<button data-x="'+x+'" aria-pressed="'+(PV.ex===x)+'">'+x+'</button>').join('')+'</div></div>'}
+function filterPair(label,first,second){
+  return '<div class="filter-pair" role="group" aria-label="'+label+'">'+first+second+'</div>';
+}
+function progHead(){const mode= '<div class="seg pseg" id="ptab">'+[['konu','Konular'],['kay','Kaynaklar']].map(([v,l])=>'<button data-t="'+v+'" aria-pressed="'+(PV.tab===v)+'">'+l+'</button>').join('')+'</div>';
+  const exam='<div class="pexr"><div class="seg pex" id="pex">'+['TYT','AYT'].map(x=>'<button data-x="'+x+'" aria-pressed="'+(PV.ex===x)+'">'+x+'</button>').join('')+'</div></div>';
+  return Visual.classic?mode+exam:filterPair('İlerleme ve sınav türü',mode,exam);
+}
 function wireHead(){$('pex').onclick=e=>{const b=e.target.closest('button');if(!b)return;PV.ex=b.dataset.x;pvSave();renderProg()};
   $('ptab').onclick=e=>{const b=e.target.closest('button');if(!b)return;PV.tab=b.dataset.t;pvSave();renderProg();scrollTo({top:0})}}
+let prioritiesExpanded=false;
 function renderProg(){pvInit();const st=itemStatus(),dd=doneDates();
   if(PV.src&&!SRC.some(s=>s.id===PV.src))PV.src=null;
   if(PV.src){renderSrcDet(SRC.find(s=>s.id===PV.src),st,dd);return}
@@ -1550,14 +1565,30 @@ function renderProg(){pvInit();const st=itemStatus(),dd=doneDates();
   h+='<div class="phero">'+ring(kn?kd/kn:0,'konu')+'<div class="phs"><div class="phl" style="--pc:'+Math.min(100,100*(kn?kd/kn:0))+'%"><span>'+Visual.icon('sb')+' Konu</span><b class="num">'+cd+'<small>/'+kn+' bitti</small></b></div>'+
     '<div class="phl" style="--pc:'+Math.min(100,100*(V[1]?V[0]/V[1]:0))+'%"><span>'+Visual.icon('video')+' Video</span><b class="num">'+ntr(V[0])+'<small>/'+ntr(V[1])+' · %'+pct(V[0],V[1])+'</small></b></div>'+
     '<div class="phl" style="--pc:'+Math.min(100,100*(Q[1]?Q[0]/Q[1]:0))+'%"><span>'+Visual.icon('ser')+' Soru</span><b class="num">'+ntr(Q[0])+'<small>/'+ntr(Q[1])+' · %'+pct(Q[0],Q[1])+'</small></b></div></div></div>';
-  h+=YksLab.menu(false)+plansBox();
-  h+='<div class="box ppri2"><div class="bxh"><h3>Önce bunlar</h3><span class="m">Çok soru çıkan, bitmemiş'+(hasMiss||hasAcc?', zorlandığın':'')+'</span></div>'+
+  const priorities='<div class="box ppri2"><div class="bxh"><h3>Önce bunlar</h3><span class="m">Çok soru çıkan, bitmemiş'+(hasMiss||hasAcc?', zorlandığın':'')+'</span></div>'+
     (PR.length?PR.map(x=>{const on=x.r.K&&x.r.K.t.on;return '<button class="prr2" data-g="'+esc(x.g)+'" data-i="'+x.r.i+'" style="--dc:'+dcolor(x.g)+'"><span class="pn"><b>'+esc(x.r.k)+'</b><span class="m"><span class="dsw"></span>'+esc(x.g)+(on?' · bitti':x.r.p>0?' · %'+Math.round(x.r.p*100)+' bitti':'')+(x.r.miss?' · denemede '+x.r.miss+' Y/B':'')+(accLow(x.r.acc)?' · testlerde %'+Math.round(accR(x.r.acc)*100):'')+'</span></span><span class="kw w'+kwLv(x.r.e)+'">'+kwTxt(x.r.e)+'</span><span class="chev" aria-hidden="true">›</span></button>'}).join('')
       :'<p class="hint" style="margin:0">Ağırlığı yüksek, bitmemiş konu kalmadı.</p>')+'</div>';
-  h+='<div class="box plist2"><div class="bxh"><h3>Dersler</h3><span class="m">Sınavdaki soru</span></div>'+G.map(x=>{const p=x.P;return '<button class="pdr" data-g="'+esc(x.g)+'" style="--dc:'+dcolor(x.g)+'"><span class="pn"><span class="dsw"></span><b>'+esc(x.g.replace(/^(TYT-AYT|TYT|AYT) /,''))+'</b><span class="pq">'+QN[x.g]+'</span></span>'+
+  const subjects='<div class="box plist2"><div class="bxh"><h3>Dersler</h3><span class="m">Sınavdaki soru</span></div>'+G.map(x=>{const p=x.P;return '<button class="pdr" data-g="'+esc(x.g)+'" style="--dc:'+dcolor(x.g)+'"><span class="pn"><span class="dsw"></span><b>'+esc(x.g.replace(/^(TYT-AYT|TYT|AYT) /,''))+'</b><span class="pq">'+QN[x.g]+'</span></span>'+
     sbar(p,0)+'<span class="pst num"><b>%'+Math.round(p*100)+'</b> · '+x.done+'/'+x.n+' konu</span><span class="chev" aria-hidden="true">›</span></button>'}).join('')+'</div>';
+  const tools=YksLab.menu(false),plans=plansBox();
+  if(Visual.classic)h+=tools+plans+priorities+subjects;
+  else h+=subjects+priorities+plans+tools;
   h+='<p class="hint psrc">Konu ağırlıkları, 2018–2026 YKS’lerinde her konudan çıkan soru sayısının yıllık ortalamasıdır (unirehberi.com tabloları). ÖSYM resmî konu dağılımı yayımlamaz; değerler yaklaşıktır.</p></div>';
   $('progview').innerHTML=h;wireHead();wirePlanCards($('progview'));$('xopen').onclick=openExam;
+  if(!Visual.classic&&PR.length>3){
+    const more=document.createElement('button');
+    more.className='list-more';
+    const rows=[...$('progview').querySelectorAll('.prr2')].slice(3);
+    const show=expanded=>{
+      prioritiesExpanded=expanded;
+      rows.forEach(row=>row.hidden=!expanded);
+      more.setAttribute('aria-expanded',String(expanded));
+      more.textContent=expanded?'Daha az göster':'Tümünü göster ('+PR.length+')';
+    };
+    $('progview').querySelector('.ppri2').appendChild(more);
+    more.onclick=()=>show(more.getAttribute('aria-expanded')!=='true');
+    show(prioritiesExpanded);
+  }
   $('progview').querySelectorAll('.pdr').forEach(b=>b.onclick=()=>{PV.g=b.dataset.g;_pOpen=-1;render();scrollTo({top:0})});
   $('progview').querySelectorAll('.prr2').forEach(b=>b.onclick=()=>{PV.g=b.dataset.g;_pOpen=+b.dataset.i;_pFlash=_pOpen;render();
     const el=document.querySelector('.krow[data-i="'+_pOpen+'"]');if(el)el.scrollIntoView({block:'center'})});
@@ -3986,8 +4017,54 @@ function weeklyTiming(tasks) {
     '<p class="hint">Bu hafta plan ve bitirme süresi kayıtlı tamamlanmış görev yok.</p>')+'</div>';
 }
 
+// Tüm panelleri bağlayarak form, grafik ve filtre durumunu koru.
+const currentPanel=new Map();
+function panelGroup(id,label,items){
+  let active=currentPanel.get(id);
+  if(!active)try{active=localStorage.getItem('mk-panel-'+id)}catch{}
+  if(!items.some(([key])=>key===active))active=items[0][0];
+  const controls=items.map(([key,title])=>
+    `<button type="button" data-panel-key="${key}" aria-controls="${id}-${key}" aria-pressed="${key===active}">${title}</button>`).join('');
+  const panels=items.map(([key,title,html])=>
+    `<section class="view-panel" id="${id}-${key}" aria-label="${title}"${key===active?'':' hidden'}>${html}</section>`).join('');
+  return `<div id="${id}" class="view-switch" role="group" aria-label="${label}">${controls}</div>`+panels;
+}
+function wirePanels(id,onChange){
+  const buttons=$(id).querySelectorAll('[data-panel-key]');
+  buttons.forEach(b=>b.onclick=()=>{
+    if(b.getAttribute('aria-pressed')==='true')return;
+    buttons.forEach(btn=>{
+      btn.setAttribute('aria-pressed',String(btn===b));
+      $(btn.getAttribute('aria-controls')).hidden=btn!==b;
+    });
+    const key=b.dataset.panelKey;
+    currentPanel.set(id,key);
+    try{localStorage.setItem('mk-panel-'+id,key)}catch{}
+    onChange?.(key);
+  });
+  buttons.forEach((b,i)=>b.onkeydown=e=>{
+    if(e.altKey||e.metaKey||e.ctrlKey)return;
+    const n=buttons.length;
+    const next={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key];
+    if(!Number.isInteger(next))return;
+    e.preventDefault();buttons[next].focus();buttons[next].click();
+  });
+}
+// Takvimi yalnızca ziyaret etmek rapor haftasını değiştirmez.
+// Takvimde yeni bir gün seçilirse rapor o haftadan başlar.
+let reportPosition=null;
+function reportStart(){
+  if(Visual.classic){reportPosition=null;return weekStart||monday(cur)}
+  if(reportPosition?.day!==cur)reportPosition=null;
+  return reportPosition?.start||monday(cur);
+}
+function navigateReport(start){
+  reportPosition=Visual.classic?null:{day:cur,start};
+  weekStart=start;
+  render();
+}
 function renderWeekView(){
-  if(!weekStart)weekStart=monday(cur);
+  weekStart=reportStart();
   const days=[...Array(7)].map((_,i)=>addD(weekStart,i)),sun=days[6];
   const ts=Object.values(T).filter(t=>t.date>=days[0]&&t.date<=sun),oi=S.off>=0&&S.off<=6?+S.off:6,offD=days[oi];
   const stats=StudyWeek.summary(Object.values(T),weekStart),targets=StudyWeek.draw(weekStart,stats);
@@ -3995,29 +4072,43 @@ function renderWeekView(){
   const a=parse(days[0]),z=parse(sun);
   let h='<div class="vw"><div class="week"><button class="nav" id="wprev" aria-label="Önceki hafta">'+Visual.icon('left')+'</button><h2 style="flex:1;text-align:center;font-size:1.05rem">'+a.getDate()+' '+MN[a.getMonth()]+' – '+z.getDate()+' '+MN[z.getMonth()]+'</h2><button class="nav" id="wnext" aria-label="Sonraki hafta">'+Visual.icon('right')+'</button></div>';
   const dsum=d=>stats.days[d]||0,dv=days.map(dsum),pastN=days.filter(d=>d<=today).length,avgN=days[0]>today?7:pastN||1;
-  h+='<div class="kpis num"><div class="kpi"><span>'+Visual.icon('cal')+' Planlanan</span><b>'+esc(fmt(plan))+'</b></div><div class="kpi"><span>'+Visual.icon('clock')+' Çalışılan</span><b>'+esc(fmt(done))+'</b></div>'+
+  const summary='<div class="kpis num"><div class="kpi"><span>'+Visual.icon('cal')+' Planlanan</span><b>'+esc(fmt(plan))+'</b></div><div class="kpi"><span>'+Visual.icon('clock')+' Çalışılan</span><b>'+esc(fmt(done))+'</b></div>'+
     '<div class="kpi"><span>'+Visual.icon('done')+' Tamamlanan görev</span><b>'+(ts.length-open.length)+'/'+ts.length+'</b></div><div class="kpi"><span>'+Visual.icon('prog')+' Günlük ortalama</span><b>'+esc(fmt(done/avgN))+'</b></div></div>';
   const daily=days.map((d,i)=>({title:dmy(d),label:DN[i],actual:dv[i],
     plan:ts.reduce((n,t)=>t.date===d?n+(+t.dk||0):n,0)}));
-  h+=Visual.columns('vdaily',daily,days.includes(today)?days.indexOf(today):dv.indexOf(Math.max(...dv)),S.target*60);
-  h+=targets.html;
+  const chart=Visual.columns('vdaily',daily,days.includes(today)?days.indexOf(today):dv.indexOf(Math.max(...dv)),S.target*60);
   const GA=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'],GD=['pazartesiye','salıya','çarşambaya','perşembeye','cumaya','cumartesiye','pazara'];
-  h+='<div class="box"><h3>Bitmeyen görevler</h3><div class="offd"><span class="m">Off day (telafi günü)</span><div class="dchips" id="offd">'+DN.map((g,i)=>'<button type="button" data-o="'+i+'" aria-pressed="'+(i===oi)+'">'+g+'</button>').join('')+'</div></div>'+
+  const unfinished='<div class="box"><h3>Bitmeyen görevler</h3><div class="offd"><span class="m">Off day (telafi günü)</span><div class="dchips" id="offd">'+DN.map((g,i)=>'<button type="button" data-o="'+i+'" aria-pressed="'+(i===oi)+'">'+g+'</button>').join('')+'</div></div>'+
     (movable.length?'<p class="hint" style="margin:0">'+(oi?GA[oi]+' öncesinde bitmeyen ':'')+movable.length+' görev ('+esc(fmt(movable.reduce((a,t)=>a+remDk(t),0)))+') var. Taşıdıkların '+GA[oi].toLocaleLowerCase('tr')+' günü de bitmezse ertesi gün kendiliğinden silinir; yaptığın kısım tamamlandı olarak kalır.</p><button class="btn primary" id="tosun">Bitmeyenleri '+GD[oi]+' taşı</button>':'<p class="hint" style="margin:0">'+(oi?GA[oi]+' gününe taşınacak görev yok.':'Pazartesi telafi günü; önceki günlerin bitmeyenleri için takvimdeki “Bugüne taşı”yı kullan.')+'</p>')+
     (gone.length?'<div class="dl">'+gone.sort((x,y)=>x.date<y.date?-1:1).map(t=>'<div><span><span class="dsw" style="--dc:'+dcolor(dkey(t))+'"></span>'+esc(t.title)+' <span class="m">· '+esc(CATS[t.cat])+'</span></span><span class="m">'+DN[(parse(t.date).getDay()+6)%7]+'</span><span class="num">'+esc(fmt(+t.dk||0))+'</span></div>').join('')+'</div>':'')+'</div>';
-  // ders bazında
-  h+=Visual.subjects(stats.by);
-  const report=weeklyCoach(days[0],sun,ts,plan,done);h+=report.html+weeklyTiming(ts);
-  h+='<div class="box"><h3>Yapay zekâdan program önerisi</h3><p class="hint" style="margin:0">Verilerini ve hazır promptu kopyala, ChatGPT ya da Claude’a yapıştır.</p><button class="btn" id="aixw">Verileri hazırla ve kopyala</button> <button class="btn" id="aix-return-week">AI yanıtını uygula</button></div>';
+  const subjects=Visual.subjects(stats.by);
+  const report=weeklyCoach(days[0],sun,ts,plan,done);
+  let insights=report.html+weeklyTiming(ts);
+  insights+='<div class="box"><h3>Yapay zekâdan program önerisi</h3><p class="hint" style="margin:0">Verilerini ve hazır promptu kopyala, ChatGPT ya da Claude’a yapıştır.</p><button class="btn" id="aixw">Verileri hazırla ve kopyala</button> <button class="btn" id="aix-return-week">AI yanıtını uygula</button></div>';
   // son 8 hafta + tüm zamanlar
   const all=Object.values(T),wsum=w=>StudyWeek.summary(all,w).total,weeks=[...Array(8)].map((_,i)=>addD(weekStart,-7*(7-i)));
-  h+=Visual.columns('vweeks',weeks.map(w=>({title:dmy(w)+' – '+dmy(addD(w,6)),label:dmy(w),actual:wsum(w)})),7);
+  insights+=Visual.columns('vweeks',weeks.map(w=>({title:dmy(w)+' – '+dmy(addD(w,6)),label:dmy(w),actual:wsum(w)})),7);
   const total=all.reduce((a,t)=>a+spent(t),0),soru=all.filter(t=>t.done&&t.cat==='sb').reduce((a,t)=>a+(t.soru||0),0);
-  h+='<p class="hint" style="margin:0">Şimdiye kadar toplam <b>'+esc(fmt(total))+'</b> çalıştın, soru bankalarından <b>'+soru+'</b> soru çözdün.</p></div>';
-  $('weekview').innerHTML=h;StudyWeek.wire(weekStart,targets.names);
+  insights+='<p class="hint" style="margin:0">Şimdiye kadar toplam <b>'+esc(fmt(total))+'</b> çalıştın, soru bankalarından <b>'+soru+'</b> soru çözdün.</p>';
+  if(Visual.classic)h+=summary+chart+targets.html+unfinished+subjects+insights;
+  else {
+    if(weekStart!==monday(today))h+='<button class="week-reset" id="week-reset">Bu haftaya dön</button>';
+    h+=panelGroup('week-sections','Hafta bölümleri',[
+      ['overview','Özet',summary+chart+unfinished],
+      ['goals','Ders hedefleri',targets.html],
+      ['report','Rapor',subjects+insights]
+    ]);
+  }
+  $('weekview').innerHTML=h+'</div>';
+  if(!Visual.classic){
+    wirePanels('week-sections');
+    if($('week-reset'))$('week-reset').onclick=()=>navigateReport(monday(today));
+  }
+  StudyWeek.wire(weekStart,targets.names);
   Visual.wireColumns('vdaily');Visual.wireColumns('vweeks');
  $('coach-week').onclick=()=>openSchedule({start:days[0],end:sun,issues:report.issues});
-  $('wprev').onclick=()=>{weekStart=addD(weekStart,-7);render()};$('wnext').onclick=()=>{weekStart=addD(weekStart,7);render()};
+  $('wprev').onclick=()=>navigateReport(addD(weekStart,-7));
+  $('wnext').onclick=()=>navigateReport(addD(weekStart,7));
   if($('tosun'))$('tosun').onclick=()=>askMove(movable,offD,null,true);
   $('aixw').onclick=openAIX;$('aix-return-week').onclick=resumeAIPlan;
   $('weekview').querySelectorAll('#offd [data-o]').forEach(x=>x.onclick=()=>{S.off=+x.dataset.o;saveSettings();render()});
@@ -4053,10 +4144,34 @@ function openSettings(){themeFont('def');themeFont('orm');
     sec('plan','Plan ve süreler','Günlük hedef, video hızı, senin hızın',b)+
     sec('rut','Rutin görevler','Her gün ya da belirli günlerde tekrar eden görevler',rutBox(),1)+
     sec('tek','Tekrar aralıkları','Konu bitince kaç gün arayla hatırlatılsın','<div class="box" id="arabox">'+araBox()+'</div>',1)+
-    sec('aix','Yapay zekâdan program','Verilerini hazır promptla kopyala, ChatGPT ya da Claude’dan program al','<div class="box"><p class="hint" style="margin:0">Kaynak ilerlemen, sıradaki video ve testler, planlı ve kalan görevler, son günlerin ve deneme sonuçların hazır bir istek metniyle birlikte kopyalanır.</p><button class="btn primary" id="aixgo">Verileri hazırla</button> <button class="btn" id="aix-return-settings">AI yanıtını uygula</button></div>',1)+
+    sec('aix','Yapay zekâdan program',Visual.classic?'Verilerini hazır promptla kopyala, ChatGPT ya da Claude’dan program al':'ChatGPT veya Claude ile program oluştur ve uygula','<div class="box"><p class="hint" style="margin:0">Kaynak ilerlemen, sıradaki video ve testler, planlı ve kalan görevler, son günlerin ve deneme sonuçların hazır bir istek metniyle birlikte kopyalanır.</p><button class="btn primary" id="aixgo">Verileri hazırla</button> <button class="btn" id="aix-return-settings">AI yanıtını uygula</button></div>',1)+
     sec('hes','Hesap ve yedek',window.PWA?'Google hesabı, Firebase kotası, yedekler':'Yedekler','<div id="mk-quota"></div><div class="box" id="bkbox"></div>')+
-    (window.PWA_BOXES?sec('ai','Yapay zekâ','Karne ve içindekiler okuma anahtarları','',1)+'<div hidden id="pwah">'+PWA_BOXES()+'</div>':'')+'</div>');
+    (window.PWA_BOXES?sec('ai',Visual.classic?'Yapay zekâ':'Belge okuma','Karne ve içindekiler okuma anahtarları','',1)+'<div hidden id="pwah">'+PWA_BOXES()+'</div>':'')+'</div>');
   if($('pwah')){const ac=$('acbox'),ai=$('aibox'),ib=$('instbox');if(ac)$('sec-hes').prepend(ac);if(ib)$('sec-hes').prepend(ib);if(ai)$('sec-ai').append(ai);[...$('pwah').children].forEach(x=>$('sec-hes').append(x));$('pwah').remove()}
+  const list=$('panel').querySelector('.setpb');
+  const originalSections=[...list.querySelectorAll('details.sec')];
+  function groupSettings(){
+    list.querySelectorAll('.settings-title').forEach(h=>h.remove());
+    const aiTitle=list.querySelector('[data-sec="ai"] .st b');
+    if(aiTitle)aiTitle.textContent=Visual.classic?'Yapay zekâ':'Belge okuma';
+    if(Visual.classic){
+      originalSections.forEach(section=>list.appendChild(section));
+      return;
+    }
+    for(const [name,ids] of [
+      ['Çalışma planı',['plan','rut','tek']],['Görünüm ve sekmeler',['gor']],
+      ['Yapay zekâ',['aix','ai']],['Kitaplık ve hesap',['pdf','hes']]
+    ]){
+      const heading=document.createElement('h3');
+      heading.className='settings-title';heading.textContent=name;
+      list.appendChild(heading);
+      for(const id of ids){
+        const section=$('sec-'+id)?.closest('details.sec');
+        if(section)list.appendChild(section);
+      }
+    }
+  }
+  groupSettings();
   $('panel').querySelectorAll('details.sec').forEach(d=>d.ontoggle=()=>{SO[d.dataset.sec]=d.open||undefined;try{localStorage.setItem('mk-sec',JSON.stringify(SO))}catch(e){}});
   window.Meter?.display();
   $('aixgo').onclick=openAIX;$('aix-return-settings').onclick=resumeAIPlan;
@@ -4065,6 +4180,12 @@ function openSettings(){themeFont('def');themeFont('orm');
   const showBackups=()=>{if(account.open){account.removeEventListener('toggle',showBackups);backupBox()}};
   account.addEventListener('toggle',showBackups);showBackups();
   Books.settings();Makonu.settings();wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
+  $('mk-classic').addEventListener('change',e=>{
+    const toggle=e.target;
+    groupSettings();
+    toggle.focus({preventScroll:true});
+    toggle.scrollIntoView({block:'nearest'});
+  });
   $('close').onclick=closeSheet;
   $('s-learn').onchange=e=>{S.learn=e.target.checked;saveSettings()};
   $('s-speed').onchange=e=>{S.speed=+e.target.value;saveSettings()};
@@ -4426,7 +4547,7 @@ function netBox(){const L=netSeries();
     (denTbl?'<div class="ntbl"><table><thead><tr><th>Tarih</th><th>Deneme</th><th>D</th><th>Y</th><th>B</th><th>Net</th></tr></thead><tbody>'+P.slice().reverse().map(p=>'<tr><td>'+esc(parse(p.date).getDate()+' '+MN[parse(p.date).getMonth()].slice(0,3))+'</td><td>'+esc(p.ad)+'</td><td class="num">'+p.d+'</td><td class="num">'+p.y+'</td><td class="num">'+p.b+'</td><td class="num"><b>'+nfmt(p.n)+'</b></td></tr>').join('')+'</tbody></table></div>':'')+
     '</div>'}
 function drawNet(){
-  if($('nchart'))Visual.drawNet(netSeries().find(x=>x.k===denSer),S.netGoals?.[denKind+'|'+denSer]);
+  if($('nchart')&&!$('exam-sections-trend')?.hidden)Visual.drawNet(netSeries().find(x=>x.k===denSer),S.netGoals?.[denKind+'|'+denSer]);
 }
 function wireNet(){const P=$('denview');P.querySelectorAll('#nser button').forEach(b=>b.onclick=()=>{denSer=b.dataset.s;_nsel=-1;renderDen()});
   P.querySelectorAll('[data-net-subject]').forEach(b=>b.onclick=()=>{
@@ -4585,14 +4706,20 @@ function topicBox(rows) {
 
 function renderDen(){const topics=topicAnalysis(),dt=s=>parse(s).getDate()+' '+MN[parse(s).getMonth()].slice(0,3);
   const seg=(id,opts,val)=>'<div class="seg" id="'+id+'">'+opts.map(([v,l])=>'<button data-v="'+v+'" aria-pressed="'+(v===val)+'">'+l+'</button>').join('')+'</div>';
-  let h='<div class="den">'+seg('dkind',[['g','Genel denemeler'],['b','Branş denemeleri']],denKind);
+  const kind=seg('dkind',Visual.classic?[['g','Genel denemeler'],['b','Branş denemeleri']]:[['g','Genel'],['b','Branş']],denKind);
+  const exam=seg('dex',[['','Tümü'],['TYT','TYT'],['AYT','AYT']],denEx);
+  let h='<div class="den">'+(Visual.classic?kind:filterPair('Deneme ve sınav türü',kind,exam));
   h+=denKind==='g'?'<div class="dtop"><button class="btn primary" id="dup">Karne yükle</button><button class="btn" id="dman">Elle gir</button><input type="file" id="dfile" accept="application/pdf,.pdf,image/*,.zip,application/zip,application/x-zip-compressed" multiple hidden></div>'
     :'<div class="dtop"><button class="btn primary" id="dbadd">+ Branş deneme görevi ekle</button><input type="file" id="dfile" accept="application/pdf,.pdf,image/*,.zip,application/zip,application/x-zip-compressed" multiple hidden></div>';
   if(denBusy)h+='<div class="box dbusy"><b>'+esc(denBusy)+'</b>'+(/Yapay/.test(denBusy)?'<span class="hint">30 sn – 2 dk sürebilir. Uygulamadan çıksan da açınca kaldığı yerden devam eder.</span>':'')+'<button class="btn sm" id="dstop">Durdur</button></div>';
   else if(kErr)h+='<div class="box kerr"><b>Karne okunamadı</b><p class="hint" style="margin:0">'+esc(kErr.msg)+'</p>'+(kErr.det&&kErr.det.length?'<details><summary class="hint">Ayrıntılar</summary><ul class="kdet">'+kErr.det.map(d=>'<li>'+esc(d)+'</li>').join('')+'</ul></details>':'')+
     '<div class="row"><button class="btn sm primary" id="kretry">Tekrar dene</button><button class="btn sm" id="kpick">Başka dosya seç</button><button class="btn sm" id="kclose">Kapat</button></div></div>';
-  if(denKind==='g'&&!aiOK()&&!denBusy)h+='<p class="hint" style="margin:0">'+(window.PWA?'PDF karneler yapay zekâ olmadan okunur. Fotoğraf ya da taranmış karne için Ayarlar → Yapay zekâ bölümüne bir anahtar gir.':'PDF karneler yapay zekâ olmadan okunur; fotoğraftan okuma bu görünümde yok.')+'</p>';
-  h+=seg('dex',[['','Tümü'],['TYT','TYT'],['AYT','AYT']],denEx);
+  if(denKind==='g'&&!aiOK()&&!denBusy){
+    const hint=window.PWA?'PDF karneler doğrudan okunur. Fotoğraf veya taranmış karne için Ayarlar → Yapay zekâ'+(Visual.classic?'':' → Belge okuma')+' bölümüne bir anahtar gir.':'PDF karne yükleyebilirsin. Bu görünüm fotoğraftan okumayı desteklemiyor.';
+    h+=Visual.classic?'<p class="hint" style="margin:0">'+hint+'</p>':
+      '<details class="upload-guide"><summary>Hangi karneleri yükleyebilirim?</summary><p>'+hint+'</p></details>';
+  }
+  if(Visual.classic)h+=exam;
   {const k=[];if(denKind==='g'){const L=Object.values(D).filter(x=>!denEx||x.exam===denEx).sort((a,b)=>a.date<b.date?1:-1),tn=x=>{const nets=Object.values(examGroups(x)).map(netOf).filter(v=>v!=null);return nets.length?nfmt(nets.reduce((a,v)=>a+v,0)):'—'};
       k.push(['Deneme',String(L.length)]);if(L.length)k.push(['Son net',tn(L[0]),L[0].exam+' · '+dt(L[0].date)]);else k.push(['Son net','—'])}
     else{const B=brDone(),q=B.reduce((a,t)=>[a[0]+(+t.karne.d||0),a[1]+(+t.karne.y||0),a[2]+(+t.karne.b||0)],[0,0,0]),n=q[0]+q[1]+q[2];
@@ -4600,19 +4727,26 @@ function renderDen(){const topics=topicAnalysis(),dt=s=>parse(s).getDate()+' '+M
     const YB=denKind==='g'?Object.values(D).filter(x=>!denEx||x.exam===denEx).reduce((a,x)=>Object.values(examGroups(x)).reduce((b,o)=>[b[0]+(+o.y||0),b[1]+(+o.b||0)],a),[0,0]):brDone().reduce((a,t)=>[a[0]+(+t.karne.y||0),a[1]+(+t.karne.b||0)],[0,0]);
     k.push(['Yanlış',String(YB[0])],['Boş',String(YB[1])]);
     h+='<div class="dkpi">'+k.map((x,i)=>'<div><span>'+Visual.icon(['den','prog','ser','circle'][i])+' '+x[0]+'</span><b class="num">'+esc(x[1])+'</b>'+(x[2]?'<small>'+esc(x[2])+'</small>':'')+'</div>').join('')+'</div>'}
-  h+=YksLab.menu(true)+netBox();
-  h+=topicBox(topics);
-  if(denKind==='b')h+=decisionReport(brDone());
+  const tools=YksLab.menu(true),trend=netBox();
+  const analysis=topicBox(topics)+(denKind==='b'?decisionReport(brDone()):'');
   const dens=(denKind==='g'?Object.values(D).filter(x=>!denEx||x.exam===denEx).map(x=>({x,date:x.date})):branchRecords().map(t=>({t,date:t.date}))).sort((a,b)=>a.date<b.date?1:-1);
-  h+=lossSummary(dens);
+  const losses=lossSummary(dens);
   const roundButton=(exam,branch)=>exam.extraRound||roundGroups(exam,branch).length?
     '<button class="btn sm" data-round="'+esc(exam.id)+'">'+(exam.extraRound?.results?'İkinci tur sonucu':exam.extraRound?'İkinci tura dön':'İkinci tur')+'</button>':'';
-  h+='<div class="box"><h3>'+(denKind==='g'?'Denemeler':'Branş denemeleri')+' · '+dens.length+'</h3>'+(dens.length?'<div class="dlist">'+dens.map(({x,t})=>{if(t?.karne?.d===null)return '<button class="dden" data-bt="'+esc(t.id)+'"><b>'+esc(denT(t))+'</b><span>'+t.karne.b+' boş · puanlama bekliyor</span></button>'+roundButton(t,true);if(t)return '<button class="dden" data-bt="'+esc(t.id)+'"><span><b>'+esc(denT(t))+'</b><span class="m">'+dt(t.date)+' · '+esc(dkey(t))+' · '+(+t.karne.d||0)+' D · '+(+t.karne.y||0)+' Y · '+(+t.karne.b||0)+' B</span></span><span class="nets"><span class="pchip">Net <b class="num">'+String(Math.round(net(t.karne)*100)/100).replace('.',',')+'</b></span></span></button>'+roundButton(t,true);
+  const records='<div class="box"><h3>'+(denKind==='g'?'Denemeler':'Branş denemeleri')+' · '+dens.length+'</h3>'+(dens.length?'<div class="dlist">'+dens.map(({x,t})=>{if(t?.karne?.d===null)return '<button class="dden" data-bt="'+esc(t.id)+'"><b>'+esc(denT(t))+'</b><span>'+t.karne.b+' boş · puanlama bekliyor</span></button>'+roundButton(t,true);if(t)return '<button class="dden" data-bt="'+esc(t.id)+'"><span><b>'+esc(denT(t))+'</b><span class="m">'+dt(t.date)+' · '+esc(dkey(t))+' · '+(+t.karne.d||0)+' D · '+(+t.karne.y||0)+' Y · '+(+t.karne.b||0)+' B</span></span><span class="nets"><span class="pchip">Net <b class="num">'+String(Math.round(net(t.karne)*100)/100).replace('.',',')+'</b></span></span></button>'+roundButton(t,true);
       const gs=Object.entries(examGroups(x));const yb=gs.reduce((s,[,o])=>Object.values(o.k||{}).reduce((t,v)=>[t[0]+(+v[0]||0),t[1]+(+v[1]||0)],s),[0,0]);
       const nets=gs.map(([g,o])=>[g,netOf(o)]).filter(v=>v[1]!=null);
       return '<button class="dden" data-den="'+x.id+'"><span><b>'+esc(x.ad)+'</b><span class="m">'+dt(x.date)+' · '+x.exam+' · '+yb[0]+' Y · '+yb[1]+' B</span></span>'+(nets.length?'<span class="nets">'+nets.map(([g,n])=>'<span class="pchip">'+esc(g.replace(/^(TYT-AYT|TYT|AYT) /,''))+' <b class="num">'+n.toFixed(2).replace(/\.?0+$/,'')+'</b></span>').join('')+'</span>':'')+'</button>'+roundButton(x,false)}).join('')+'</div>':'<p class="hint" style="margin:0">'+(denKind==='g'?'Karne yükleyerek ya da elle girerek ilk denemeni ekle.':denShelfTxt())+'</p>')+
     (denKind==='b'?'<p class="hint" style="margin:0">Branş denemeleri genel deneme sayılarına ve netlerine karışmaz. Denemeye dokununca sonucunu düzenleyebilirsin.</p>':'')+'</div>';
-  $('denview').innerHTML=h+'</div>';wireNet();wireScores(dens);
+  if(Visual.classic)h+=tools+trend+analysis+losses+records;
+  else h+=panelGroup('exam-sections','Deneme bölümleri',[
+    ['results','Sonuçlar',records+tools],
+    ['trend','Net gelişimi',trend],
+    ['analysis','Analiz',analysis+losses]
+  ]);
+  $('denview').innerHTML=h+'</div>';
+  if(!Visual.classic)wirePanels('exam-sections',key=>{if(key==='trend')drawNet()});
+  wireNet();wireScores(dens);
   $('denview').querySelectorAll('#dex button').forEach(b=>b.onclick=()=>{denEx=b.dataset.v;renderDen()});
   $('denview').querySelectorAll('#dkind button').forEach(b=>b.onclick=()=>{denKind=b.dataset.v;try{localStorage.setItem('mk-dkind',denKind)}catch(e){}denSer='';_nsel=-1;renderDen();scrollTo({top:0})});
   if($('dbadd'))$('dbadd').onclick=()=>{F={cat:'den',date:cur>=today?cur:today,refs:[],manual:false,note:'',speed:S.speed};applyLast();if(denEx&&F.exam!==denEx){F.exam=denEx;F.ders='';F.kaynak=''}drawForm()};
