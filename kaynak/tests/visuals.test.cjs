@@ -72,3 +72,28 @@ test('Firestore sayacı önbelleği ve başarısız yazmaları atlar, boş sorgu
   await meter.read({});
   assert.equal(JSON.parse(localStorage.getItem(key)).write,0);
 });
+test('Gün özeti .vstrip ile biter, Önceliklendir düğmesi şeridin sonuna eklenebilir',()=>{
+  const v=charts();
+  for(const ocean of [false,true]){
+    const html=v.day({ocean,plan:60,done:0,goal:300,total:1,count:0});
+    assert.match(html,/^<div class="vsky">/);
+    const strip=html.lastIndexOf('<div class="vstrip">');
+    assert.ok(strip>0&&!html.slice(strip).includes('vsky'));
+    assert.match(html.slice(strip),/Plan <b>60<\/b>/);
+    assert.match(html,/Hedefe <b>300<\/b> kaldı/);
+  }
+  assert.match(v.day({ocean:true,plan:60,done:0,goal:300,total:2,count:1}),/<b>1\/2<\/b><span class="vword"> tamamlandı<\/span>/);
+});
+test('Takvim başı ince şerit, Önceliklendir en az 44 px dokunma alanı bırakır',()=>{
+  const css=source('layout.css');
+  const rule=sel=>{const i=css.indexOf(sel+'{');assert.ok(i>=0,sel);return css.slice(i+sel.length+1,css.indexOf('}',i))};
+  const px=(r,k)=>+new RegExp('(?:^|;)'+k+':(-?[\\d.]+)px').exec(r)[1];
+  assert.match(rule('#hchips .hc>span'),/flex-direction:row/);
+  const btn=rule('#sum .vstrip #coach-day'),hit=rule('#sum .vstrip #coach-day:after');
+  const inset=+/inset:(-?\d+)px/.exec(hit)[1];
+  assert.ok(px(btn,'min-height')-2*inset>=44);
+  assert.ok(px(rule('#sum .vstrip'),'min-height')>=44);
+  assert.match(rule('#sum .vstrip #coach-day .vi'),/display:block/);
+  // Hafta şeridi kaydırma alanı ve klasik düzen bu dosyada küçültülmez.
+  assert.doesNotMatch(css,/\.week\{[^}]*height|#days\{[^}]*height|\.classic/);
+});
