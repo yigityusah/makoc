@@ -85,3 +85,17 @@ test('çıkmış soru tablosunda her satırın yıl dizisi tutarlı',()=>{
     assert.ok(numbers.every(n=>Number.isInteger(n)&&n>=0));
   }
 });
+test('açılır menüler tüm araçları başlık, sayı ve açıklamayla gösterir',()=>{
+  const lab=setup();
+  const tools=html=>Array.from(html.matchAll(/data-yks="(\w+)"/g),m=>m[1]);
+  const study=lab.menu(false),exams=lab.menu(true);
+  assert.deepEqual(tools(study).slice().sort(),['books','geo','memory','past','sim','types']);
+  assert.deepEqual(tools(exams).slice().sort(),['analysis','order','pair','types']);
+  assert.match(study,/<summary><span>YKS · Çalışma araçları<\/span><small>6 araç<\/small><\/summary>/);
+  assert.match(exams,/<summary><span>YKS · Deneme araçları<\/span><small>4 araç<\/small><\/summary>/);
+  for(const html of [study,exams]){
+    assert.equal((html.match(/class="yl-top"/g)||[]).length,2);
+    assert.equal((html.match(/<button type="button" data-yks/g)||[]).length,tools(html).length);
+    assert.equal((html.match(/<small>[^<]{12,}<\/small><\/button>/g)||[]).length,tools(html).length);
+  }
+});
