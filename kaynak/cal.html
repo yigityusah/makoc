@@ -1412,6 +1412,8 @@ function renderHead(){const el=$('hchips');if(!el)return;const W=dayWork(),yk=S.
     ch('',IC.w,nf1(wk/60)+' sa','bu hafta','Bu hafta çalıştığın süre')}
 let _dprev=null;
 /*COACH*/
+/*WEEKLY*/
+/*MAKRONO*/
 /*YKS_LAB*/
 /*VISUALS*/
 /*MAKONU*/
@@ -1426,6 +1428,7 @@ function renderDay(){
     $('sum').insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day">'+Visual.icon('spark')+' Bugün için önceliklendir</button>');
     $('coach-day').onclick=()=>openSchedule();
   }
+  renderWarmTests();
   $('lh').textContent=ts.length?ts.length+' görev':'Görevler';
   const cs=$('csort'),sm=S.csort||'m';cs.innerHTML=CSORT.map(([v,l])=>'<option value="'+v+'"'+(v===sm?' selected':'')+'>'+(v==='m'?(sm==='m'?'Sırala':l):v===sm?'↕ '+CSORT_SHORT[v]:l)+'</option>').join('');cs.closest('.csort').hidden=ts.length<2;cs.classList.toggle('on',sm!=='m');
   if(!ts.length){$('tasks').innerHTML=Visual.empty(edit);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
@@ -2799,7 +2802,7 @@ function delRut(rid){const r=(S.rut||{})[rid];if(!r)return;const sk=(S.rskip||{}
   {const k={...S.rut};delete k[rid];S.rut=k}if(S.rskip){const k={...S.rskip};delete k[rid];S.rskip=k}saveSettings();closeSheet();render();
   toast('Rutin silindi'+(gone.length?' · '+gone.length+' gelecek görev kaldırıldı':''),()=>{S.rut={...(S.rut||{}),[rid]:r};if(sk)S.rskip={...(S.rskip||{}),[rid]:sk};saveSettings();gone.forEach(t=>{T[t.id]=t;saveTask(t)});_rutEnd='';render()})}
 function nextOrder(d){const ts=dayTasks(d);return ts.length?Math.max(...ts.map(t=>t.order??0))+1:0}
-function copyTo(t,d){const n={...t,id:uid(),date:d,done:false,order:nextOrder(d)};delete n.originalDate;delete n.shifts;delete n.loss;delete n.lab;delete n.labTime;delete n.seen;delete n.actual;delete n.karne;delete n.extraRound;delete n.dy;delete n.res;delete n.rid;delete n.rdate;put(n);return n}
+function copyTo(t,d){const n={...t,id:uid(),date:d,done:false,order:nextOrder(d)};delete n.makronoRef;delete n.pact;delete n.originalDate;delete n.shifts;delete n.loss;delete n.lab;delete n.labTime;delete n.seen;delete n.actual;delete n.karne;delete n.extraRound;delete n.dy;delete n.res;delete n.rid;delete n.rdate;put(n);return n}
 /* yarım görev başka güne taşınınca: yapılan kısım eski günde "tamamlandı" olarak kalır, kalan kısım taşınır */
 const SPLITS={};
 function remFrac(t){const sn=new Set(t.done?[]:(t.seen||[])),R=(t.refs||[]).filter(r=>ITEM[r]);if(!sn.size||!R.length)return 1;
@@ -2812,14 +2815,14 @@ function splitPart(t){if(t.done)return null;const sn=(t.seen||[]).filter(r=>(t.r
   c.id=uid();c.done=true;c.actual=pact||Math.max(1,(+t.dk||0)-rd);c.dk=Math.max(1,(+t.dk||0)-rd);delete c.rid;delete c.rdate;delete c.seen;delete c.pact;delete c.est;
   if(bySeen){c.refs=sn.slice();t.refs=(t.refs||[]).filter(r=>!sn.includes(r));const its=x=>x.map(r=>ITEM[r]).filter(Boolean);c.soru=its(c.refs).reduce((a,it)=>a+(it.soru||0),0);t.soru=its(t.refs).reduce((a,it)=>a+(it.soru||0),0);
     if(t.res){c.res={};const r2={};Object.entries(t.res).forEach(([k,v])=>{(sn.includes(k)?c.res:r2)[k]=v});t.res=r2;if(!Object.keys(r2).length)delete t.res;if(Object.keys(c.res).length)c.dy=Object.values(c.res).reduce((a,v)=>({d:a.d+v.d,y:a.y+v.y,b:a.b+v.b}),{d:0,y:0,b:0});else delete c.res}}
-  delete t.seen;delete t.pact;delete t.dy;t.dk=Math.max(1,rd);put(c);SPLITS[t.id]={cid:c.id,snap};return c}
+  delete t.makronoRef;delete t.seen;delete t.pact;delete t.dy;t.dk=Math.max(1,rd);put(c);SPLITS[t.id]={cid:c.id,snap};return c}
 function moveTo(t,d){const o=t.date;if(d!==o){splitPart(t);trackShift(t,o,d)}t.date=d;t.order=nextOrder(d);put(t);return o}
 /* taşımadan önce sor: bugüne kadar olan bitmemiş görevlerde yapılan kısım eski günde kalsın */
 const mvAsk=(t,d)=>!t.done&&t.date<=today&&d!==t.date;
 function askMove(list,d,done,off){const need=list.filter(t=>mvAsk(t,d));
   const go=()=>{const back=list.map(t=>({t,o:t.date,ord:t.order,snap:JSON.parse(JSON.stringify(t))})),fin=[];
     list.forEach(t=>{const r=DR[t.id];if(r&&r.on){const R=(t.refs||[]).filter(x=>ITEM[x]),hasR=(t.cat==='sb'||t.cat==='video')&&R.length,sn=hasR?R.filter(x=>r.sn.has(x)):[],dk=parseInt(r.dk,10);
-        if(hasR&&sn.length&&sn.length>=R.length){t.done=true;t.finishedOn=today;t.actual=dk>0?dk:(+t.dk||0);delete t.seen;delete t.pact;put(t);fin.push(t);return}
+        if(hasR&&sn.length&&sn.length>=R.length){t.done=true;t.finishedOn=today;t.actual=dk>0?dk:(+t.dk||0);delete t.seen;delete t.pact;put(t);fin.push(t);rememberWarmVideo(t);return}
         if(sn.length)t.seen=sn;else delete t.seen;if(dk>0)t.pact=dk;else delete t.pact}
       moveTo(t,d);if(off){t.off=d;put(t)}});
     closeSheet();buzz(12);render();
@@ -2922,6 +2925,7 @@ function openVid(t0){const id=t0.id,g=()=>T[id]||t0;
     const left=its.filter(it=>!sn.has(it.k)).reduce((a,it)=>a+it.sn/60/sp,0);
     return '<div class="vhd"><span class="cs">'+esc([t.kaynak,sp+'x'].filter(Boolean).join(' · '))+'</span><b class="num" id="vcount">'+(t.done?'Tamamlandı':n+'/'+its.length+' izlendi')+'</b></div>'+
       '<div class="bar vbar"><i class="d" style="width:'+(its.length?n/its.length*100:0)+'%"></i></div>'+
+      (t.done?'':'<a class="btn sm" id="mk-video-focus" href="makrono://focus">Makrono’da odaklan</a>')+
       '<div class="ilist vlist" id="vlist">'+its.map((it,i)=>{const on=sn.has(it.k);return '<div class="vrow'+(on?' on':'')+'" data-ref="'+esc(it.k)+'">'+
         '<button class="vck" aria-pressed="'+on+'" aria-label="'+(on?'İzlenmedi yap':'İzlendi olarak işaretle')+'"'+(t.done?' disabled':'')+'>'+CHECK+'</button>'+
         '<span class="vt"><span class="n">'+esc(it.ad)+'</span><span class="m">'+esc(fmt(it.sn/60/sp))+' · '+(TUR[it.tur]||'Video')+'</span></span>'+
@@ -2931,7 +2935,8 @@ function openVid(t0){const id=t0.id,g=()=>T[id]||t0;
     return '<div class="vfoot"><button class="btn" id="vedit">Düzenle</button><button class="btn '+(t.done?'':'primary')+'" id="vdone">'+(t.done?'Tamamlanmadı yap':all?'Hepsi izlendi · Tamamla':'Tamamla')+'</button></div>'};
   openSheet('<div class="ph"><h2>'+esc(g().title)+'</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="vbody">'+body()+'</div><div class="pf" id="vpf">'+foot()+'</div>');
   $('close').onclick=closeSheet;
-  const wireF=()=>{$('vedit').onclick=()=>openAdd(g());
+  const wireF=()=>{if($('mk-video-focus'))$('mk-video-focus').onclick=()=>Makrono.remember(g());
+    $('vedit').onclick=()=>openAdd(g());
     $('vdone').onclick=()=>{const t=g();if(t.done){const old={finishedOn:t.finishedOn,grade:t.grade,actual:t.actual};t.done=false;delete t.actual;put(t);render();closeSheet();toast('Tamamlanma kaldırıldı',()=>{t.done=true;t.finishedOn=old.finishedOn;t.grade=old.grade;if(old.actual!=null)t.actual=old.actual;put(t);render()});return}
       closeSheet();setTimeout(()=>openDone(g()),200)}};wireF();
   $('vbody').addEventListener('click',e=>{if(e.target.closest('.yt'))return;const row=e.target.closest('.vrow');if(!row)return;const t=g();if(t.done)return;
@@ -3662,7 +3667,7 @@ function saveForm(){
     cur=d;weekStart=monday(cur);closeSheet();render();toast(made.length+' deneme eklendi',()=>{made.forEach(t=>del(t.id));render()});return}
   const t={id:F.id||uid(),date:F.date||cur,cat:F.cat,done:F.edit?!!T[F.id]?.done:false,note:F.note||'',dk:+F.dk||0,
     order:F.edit&&T[F.id]?.date===F.date?T[F.id].order:nextOrder(F.date)};
-  if(F.edit&&T[F.id]){const o=T[F.id];if(o.actual!=null)t.actual=o.actual;if(o.karne)t.karne=o.karne;if(o.res){const r2=Object.fromEntries(Object.entries(o.res).filter(([r])=>F.refs.includes(r)));if(Object.keys(r2).length){t.res=r2;t.dy=Object.values(r2).reduce((a,v)=>({d:a.d+v.d,y:a.y+v.y,b:a.b+v.b}),{d:0,y:0,b:0})}}else if(o.dy)t.dy=o.dy;if(o.rev)t.rev=o.rev;if(o.seen&&(F.cat==='video'||F.cat==='sb')){const sn=o.seen.filter(r=>F.refs.includes(r));if(sn.length)t.seen=sn}if(o.pact&&!o.done)t.pact=o.pact}
+  if(F.edit&&T[F.id]){const o=T[F.id];if(o.makronoRef)t.makronoRef=o.makronoRef;if(o.finishedOn&&t.done)t.finishedOn=o.finishedOn;if(o.actual!=null)t.actual=o.actual;if(o.karne)t.karne=o.karne;if(o.res){const r2=Object.fromEntries(Object.entries(o.res).filter(([r])=>F.refs.includes(r)));if(Object.keys(r2).length){t.res=r2;t.dy=Object.values(r2).reduce((a,v)=>({d:a.d+v.d,y:a.y+v.y,b:a.b+v.b}),{d:0,y:0,b:0})}}else if(o.dy)t.dy=o.dy;if(o.rev)t.rev=o.rev;if(o.seen&&(F.cat==='video'||F.cat==='sb')){const sn=o.seen.filter(r=>F.refs.includes(r));if(sn.length)t.seen=sn}if(o.pact&&!o.done)t.pact=o.pact}
   if(F.edit && T[F.id]?.extraRound && F.cat==='den' && (T[F.id].refs?.[0]||'')===(F.refs?.[0]||'')) t.extraRound=T[F.id].extraRound;
   if(F.rev){t.rev=F.rev;if(F.rev.s==='rq')setRQ(F.rev.g,F.rev.k,null)}
   if(isSrc){const ks=uniq(its.map(it=>it.konu)),kn=F.konu||ks[0]||'';
@@ -3763,8 +3768,13 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     sbPart=()=>{const all=sbRaw(sbAll),s1=sbRaw(selL());return Math.max(1,Math.round((+t.dk||0)*(all?s1/all:1)))},fmtN=n=>String(Math.round(n*100)/100).replace('.',','),
     resOf=r=>{const v=RES[r];if(!v||(v.d===''&&v.y===''))return null;const d=Math.max(0,parseInt(v.d,10)||0),y=Math.max(0,parseInt(v.y,10)||0);return {d,y,b:Math.max(0,tq(r)-d-y)}};
   let b='<div class="f"><label>'+esc(CATS[t.cat])+'</label><div class="ct">'+esc(t.title)+'</div><div class="cs">'+esc(subline(t))+'</div></div>'+
-    '<div class="f"><label for="dact">Bitirme süren (dk)</label><input id="dact" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="'+(t.actual!=null?t.actual:isSB?sbPart():Math.max(1,vPart()-(+t.pact||0)))+'">'+
+    '<div class="f"><label for="dact">Bitirme süren (dk)</label><input id="dact" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="'+(t.actual!=null?t.actual:t.makronoRef&&+t.pact>0?0:isSB?sbPart():Math.max(1,vPart()-(+t.pact||0)))+'">'+
     (DM.hd?'<p class="hint" style="margin:0">Kitabın önerdiği süre '+DM.dk+' dk, hedef süre '+DM.hd+' dk.</p>':'')+'</div>';
+  if(!t.done&&t.makronoRef&&+t.pact>0){
+    actEd=true;
+    b+='<p class="hint">Makrono’dan '+fmt(t.pact)+' kaydedildi. Yukarıya yalnızca ek süreyi gir. Başka çalışma yoksa 0 bırak.</p>';
+  }
+  if(!t.done)b+='<div class="coach-actions"><a class="btn sm" id="mk-focus" href="makrono://focus">Makrono’da odaklan</a><small class="hint">Android · Makrono’da görevini seç. Dönüşte süreyi düzenleyebilirsin.</small></div>';
   const genP=!t.done&&(t.cat==='ser'||t.cat==='den'||t.cat==='gd'||(t.cat==='video'&&!vSplit));let half=false;
   if(!t.done&&+t.pact>0&&!isSB)b+='<p class="hint" style="margin:0">Bu görevde daha önce '+fmt(+t.pact)+' çalıştın; yukarıya bu sefer ne kadar çalıştığını yaz.</p>';
   if(genP)b+='<div class="f"><label>Durum</label><div class="seg" id="dstate"><button type="button" data-s="bitti" aria-pressed="true">Bitti</button><button type="button" data-s="yarim" aria-pressed="false">Yarım kaldı</button></div><p class="hint" id="dsth" style="margin:0" hidden>Çalıştığın süre kaydedilir, görev mavi (yarım) kalır; kaldığın yerden devam edip sonra tamamlarsın.</p></div>';
@@ -3938,7 +3948,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
           x.refs=keep;x.soru=keep.reduce((a,r)=>a+tq(r),0);x.dk=dk1;x.est=Math.round(r1)}}
       const pdfFinish=pdfFlow.prepare(x,dR?[dR]:isSB&&dyM!=='yok'?selL():[],r=>dR?DA:ANS[r]);
       const sbOut=isSB&&prevSB&&x.refs.length<prevSB.refs.length?prevSB.refs.length-x.refs.length:0;
-      if(nt){delete nt.finishedOn;trackShift(nt,x.date,nt.date)}if(x.done&&!wasDone)x.finishedOn=today;T[x.id]=x;justDone=x.done?x.id:null;closeSheet();if(nt)put(nt);render();put(x);buzz(18);pdfFinish();if(openRoundAfter){openSecondRound(x.id,true);return}if(x.done&&!wasDone&&x.rev){gradeReview(x.rev.g,x.rev.k,x.rev.s,x);return}if(x.done)setTimeout(()=>celebrate(cb0,x),380);
+      if(nt){delete nt.makronoRef;delete nt.finishedOn;trackShift(nt,x.date,nt.date)}if(x.done&&!wasDone){x.finishedOn=today;rememberWarmVideo(x)}T[x.id]=x;justDone=x.done?x.id:null;closeSheet();if(nt)put(nt);render();put(x);buzz(18);pdfFinish();if(openRoundAfter){openSecondRound(x.id,true);return}if(x.done&&!wasDone&&x.rev){gradeReview(x.rev.g,x.rev.k,x.rev.s,x);return}if(x.done)setTimeout(()=>celebrate(cb0,x),380);
       if(isGD&&!gdX&&gdMode){const H={exam:x.exam,ad:x.title,date:x.date,tid:x.id};if(gdMode==='file'){setTimeout(()=>readKarne(gdFiles,{hint:H}),250);return}
         setTimeout(()=>openDenEdit({id:uid(),date:x.date,ad:x.title,exam:x.exam,src:'el',g:{},tid:x.id},true),250);return}
       const gun=vTo===today?'bugüne':vTo===addD(today,1)?'yarına':nice(vTo)+' gününe';
@@ -3949,6 +3959,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     catch(err){saved=false;toast('Kaydedilemedi: '+err.message)}};
   $('dsave').addEventListener('click',e=>{e.preventDefault();finish()});
   $('dact').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish()}});
+  if($('mk-focus'))$('mk-focus').onclick=()=>Makrono.remember(t);
   const durationInput=$('dact');
   setTimeout(()=>{if(durationInput?.isConnected&&document.activeElement===document.body)durationInput.select()},50);
 }
@@ -3979,30 +3990,31 @@ function renderWeekView(){
   if(!weekStart)weekStart=monday(cur);
   const days=[...Array(7)].map((_,i)=>addD(weekStart,i)),sun=days[6];
   const ts=Object.values(T).filter(t=>t.date>=days[0]&&t.date<=sun),oi=S.off>=0&&S.off<=6?+S.off:6,offD=days[oi];
-  const plan=ts.reduce((a,t)=>a+(+t.dk||0),0),done=ts.reduce((a,t)=>a+spent(t),0),open=ts.filter(t=>!t.done),gone=open.filter(t=>t.date<=today),movable=gone.filter(t=>t.date<offD);
+  const stats=StudyWeek.summary(Object.values(T),weekStart),targets=StudyWeek.draw(weekStart,stats);
+  const plan=ts.reduce((a,t)=>a+(+t.dk||0),0),done=stats.total,open=ts.filter(t=>!t.done),gone=open.filter(t=>t.date<=today),movable=gone.filter(t=>t.date<offD);
   const a=parse(days[0]),z=parse(sun);
   let h='<div class="vw"><div class="week"><button class="nav" id="wprev" aria-label="Önceki hafta">'+Visual.icon('left')+'</button><h2 style="flex:1;text-align:center;font-size:1.05rem">'+a.getDate()+' '+MN[a.getMonth()]+' – '+z.getDate()+' '+MN[z.getMonth()]+'</h2><button class="nav" id="wnext" aria-label="Sonraki hafta">'+Visual.icon('right')+'</button></div>';
-  const dsum=d=>ts.filter(t=>t.date===d).reduce((a,t)=>a+spent(t),0),dv=days.map(dsum),pastN=days.filter(d=>d<=today).length,avgN=days[0]>today?7:pastN||1;
+  const dsum=d=>stats.days[d]||0,dv=days.map(dsum),pastN=days.filter(d=>d<=today).length,avgN=days[0]>today?7:pastN||1;
   h+='<div class="kpis num"><div class="kpi"><span>'+Visual.icon('cal')+' Planlanan</span><b>'+esc(fmt(plan))+'</b></div><div class="kpi"><span>'+Visual.icon('clock')+' Çalışılan</span><b>'+esc(fmt(done))+'</b></div>'+
     '<div class="kpi"><span>'+Visual.icon('done')+' Tamamlanan görev</span><b>'+(ts.length-open.length)+'/'+ts.length+'</b></div><div class="kpi"><span>'+Visual.icon('prog')+' Günlük ortalama</span><b>'+esc(fmt(done/avgN))+'</b></div></div>';
   const daily=days.map((d,i)=>({title:dmy(d),label:DN[i],actual:dv[i],
     plan:ts.reduce((n,t)=>t.date===d?n+(+t.dk||0):n,0)}));
   h+=Visual.columns('vdaily',daily,days.includes(today)?days.indexOf(today):dv.indexOf(Math.max(...dv)),S.target*60);
+  h+=targets.html;
   const GA=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'],GD=['pazartesiye','salıya','çarşambaya','perşembeye','cumaya','cumartesiye','pazara'];
   h+='<div class="box"><h3>Bitmeyen görevler</h3><div class="offd"><span class="m">Off day (telafi günü)</span><div class="dchips" id="offd">'+DN.map((g,i)=>'<button type="button" data-o="'+i+'" aria-pressed="'+(i===oi)+'">'+g+'</button>').join('')+'</div></div>'+
     (movable.length?'<p class="hint" style="margin:0">'+(oi?GA[oi]+' öncesinde bitmeyen ':'')+movable.length+' görev ('+esc(fmt(movable.reduce((a,t)=>a+remDk(t),0)))+') var. Taşıdıkların '+GA[oi].toLocaleLowerCase('tr')+' günü de bitmezse ertesi gün kendiliğinden silinir; yaptığın kısım tamamlandı olarak kalır.</p><button class="btn primary" id="tosun">Bitmeyenleri '+GD[oi]+' taşı</button>':'<p class="hint" style="margin:0">'+(oi?GA[oi]+' gününe taşınacak görev yok.':'Pazartesi telafi günü; önceki günlerin bitmeyenleri için takvimdeki “Bugüne taşı”yı kullan.')+'</p>')+
     (gone.length?'<div class="dl">'+gone.sort((x,y)=>x.date<y.date?-1:1).map(t=>'<div><span><span class="dsw" style="--dc:'+dcolor(dkey(t))+'"></span>'+esc(t.title)+' <span class="m">· '+esc(CATS[t.cat])+'</span></span><span class="m">'+DN[(parse(t.date).getDay()+6)%7]+'</span><span class="num">'+esc(fmt(+t.dk||0))+'</span></div>').join('')+'</div>':'')+'</div>';
   // ders bazında
-  const by={};ts.forEach(t=>{const k=dkey(t)||'Diğer';const o=by[k]||(by[k]={p:0,d:0});o.p+=+t.dk||0;o.d+=spent(t)});
-  h+=Visual.subjects(by);
+  h+=Visual.subjects(stats.by);
   const report=weeklyCoach(days[0],sun,ts,plan,done);h+=report.html+weeklyTiming(ts);
   h+='<div class="box"><h3>Yapay zekâdan program önerisi</h3><p class="hint" style="margin:0">Verilerini ve hazır promptu kopyala, ChatGPT ya da Claude’a yapıştır.</p><button class="btn" id="aixw">Verileri hazırla ve kopyala</button> <button class="btn" id="aix-return-week">AI yanıtını uygula</button></div>';
   // son 8 hafta + tüm zamanlar
-  const all=Object.values(T),wsum=w=>all.filter(t=>t.date>=w&&t.date<=addD(w,6)).reduce((a,t)=>a+spent(t),0),weeks=[...Array(8)].map((_,i)=>addD(weekStart,-7*(7-i)));
+  const all=Object.values(T),wsum=w=>StudyWeek.summary(all,w).total,weeks=[...Array(8)].map((_,i)=>addD(weekStart,-7*(7-i)));
   h+=Visual.columns('vweeks',weeks.map(w=>({title:dmy(w)+' – '+dmy(addD(w,6)),label:dmy(w),actual:wsum(w)})),7);
   const total=all.reduce((a,t)=>a+spent(t),0),soru=all.filter(t=>t.done&&t.cat==='sb').reduce((a,t)=>a+(t.soru||0),0);
   h+='<p class="hint" style="margin:0">Şimdiye kadar toplam <b>'+esc(fmt(total))+'</b> çalıştın, soru bankalarından <b>'+soru+'</b> soru çözdün.</p></div>';
-  $('weekview').innerHTML=h;
+  $('weekview').innerHTML=h;StudyWeek.wire(weekStart,targets.names);
   Visual.wireColumns('vdaily');Visual.wireColumns('vweeks');
  $('coach-week').onclick=()=>openSchedule({start:days[0],end:sun,issues:report.issues});
   $('wprev').onclick=()=>{weekStart=addD(weekStart,-7);render()};$('wnext').onclick=()=>{weekStart=addD(weekStart,7);render()};
@@ -5019,6 +5031,8 @@ function fixRefs(t){if(!t||typeof t!=='object'||t.fm||(+t.u||0)>=REMAP_CUT)retur
 try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){loadS(d.S);T=d.T||{};Object.values(T).forEach(fixRefs)}}catch(e){}
 const S_BOOT=clone(S);
 applyTheme();render();status('Bu cihazda saklanıyor');Makonu.refresh();
+addEventListener('hashchange',Makrono.receive);
+setTimeout(Makrono.receive,0);
 refreshGeoLive();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshGeoLive()});
 
