@@ -367,3 +367,5 @@ body:not(.classic) .setpb .sec[open]>summary{background:var(--mark-soft);margin-
   #week-sections-goals,#week-sections-report,#exam-sections-analysis,#exam-sections-results{
     width:min(100%,820px);margin-inline:auto}
 }
+body:not(.classic) #sum>.coach-line{padding:12px 15px}
+body:not(.classic) #sum>.coach-line .coach-actions{margin:4px 0 0}

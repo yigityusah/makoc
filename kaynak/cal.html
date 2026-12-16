@@ -1423,7 +1423,14 @@ function renderDay(){
   const ts=viewTasks(cur),done=ts.reduce((a,t)=>a+spent(t),0),plan=ts.reduce((a,t)=>a+(+t.dk||0),0),goal=S.target*60;
   const previous=_dprev?.date===cur?_dprev.ratio:0;
   _dprev={date:cur,ratio:goal?Math.min(1,done/goal):0};
-  $('sum').innerHTML=Visual.day({done,plan,goal,count:ts.filter(t=>t.done).length,total:ts.length,previous,ocean:S.tema==='oky'});
+  const count=ts.filter(t=>t.done).length;
+  $('sum').innerHTML=Visual.day({done,plan,goal,count,total:ts.length,previous,ocean:S.tema==='oky'});
+  const describe=(query,label)=>{
+    const el=$('sum').querySelector(query);
+    if(el){el.setAttribute('role','img');el.setAttribute('aria-label',label)}
+  };
+  describe('.sea-count',ts.length+' görevden '+count+' tanesi tamamlandı');
+  describe('.vgauge','Günlük hedefin tamamlanma oranı yüzde '+(goal?Math.min(100,Math.round(100*done/goal)):0));
   if(cur===today&&ts.some(t=>!t.done)){
     const strip=$('sum').querySelector('.vstrip');
     (strip||$('sum')).insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day" aria-label="Bugün için önceliklendir">'+Visual.icon('spark')+(strip?' Önceliklendir':' Bugün için önceliklendir')+'</button>');
@@ -4032,6 +4039,13 @@ function wirePanels(id,onChange){
     try{localStorage.setItem('mk-panel-'+id,key)}catch{}
     onChange?.(key);
   });
+  buttons.forEach((b,i)=>b.onkeydown=e=>{
+    if(e.altKey||e.metaKey||e.ctrlKey)return;
+    const n=buttons.length;
+    const next={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key];
+    if(!Number.isInteger(next))return;
+    e.preventDefault();buttons[next].focus();buttons[next].click();
+  });
 }
 function renderWeekView(){
   if(!weekStart)weekStart=monday(cur);
@@ -4501,7 +4515,7 @@ function netBox(){const L=netSeries();
     (denTbl?'<div class="ntbl"><table><thead><tr><th>Tarih</th><th>Deneme</th><th>D</th><th>Y</th><th>B</th><th>Net</th></tr></thead><tbody>'+P.slice().reverse().map(p=>'<tr><td>'+esc(parse(p.date).getDate()+' '+MN[parse(p.date).getMonth()].slice(0,3))+'</td><td>'+esc(p.ad)+'</td><td class="num">'+p.d+'</td><td class="num">'+p.y+'</td><td class="num">'+p.b+'</td><td class="num"><b>'+nfmt(p.n)+'</b></td></tr>').join('')+'</tbody></table></div>':'')+
     '</div>'}
 function drawNet(){
-  if($('nchart'))Visual.drawNet(netSeries().find(x=>x.k===denSer),S.netGoals?.[denKind+'|'+denSer]);
+  if($('nchart')&&!$('exam-sections-trend')?.hidden)Visual.drawNet(netSeries().find(x=>x.k===denSer),S.netGoals?.[denKind+'|'+denSer]);
 }
 function wireNet(){const P=$('denview');P.querySelectorAll('#nser button').forEach(b=>b.onclick=()=>{denSer=b.dataset.s;_nsel=-1;renderDen()});
   P.querySelectorAll('[data-net-subject]').forEach(b=>b.onclick=()=>{
@@ -4669,7 +4683,7 @@ function renderDen(){const topics=topicAnalysis(),dt=s=>parse(s).getDate()+' '+M
   else if(kErr)h+='<div class="box kerr"><b>Karne okunamadı</b><p class="hint" style="margin:0">'+esc(kErr.msg)+'</p>'+(kErr.det&&kErr.det.length?'<details><summary class="hint">Ayrıntılar</summary><ul class="kdet">'+kErr.det.map(d=>'<li>'+esc(d)+'</li>').join('')+'</ul></details>':'')+
     '<div class="row"><button class="btn sm primary" id="kretry">Tekrar dene</button><button class="btn sm" id="kpick">Başka dosya seç</button><button class="btn sm" id="kclose">Kapat</button></div></div>';
   if(denKind==='g'&&!aiOK()&&!denBusy){
-    const hint=window.PWA?'PDF karneler yapay zekâ olmadan okunur. Fotoğraf ya da taranmış karne için Ayarlar → Yapay zekâ bölümüne bir anahtar gir.':'PDF karneler yapay zekâ olmadan okunur; fotoğraftan okuma bu görünümde yok.';
+    const hint=window.PWA?'PDF karneler doğrudan okunur. Fotoğraf veya taranmış karne için Ayarlar → Yapay zekâ'+(Visual.classic?'':' → Belge okuma')+' bölümüne bir anahtar gir.':'PDF karne yükleyebilirsin. Bu görünüm fotoğraftan okumayı desteklemiyor.';
     h+=Visual.classic?'<p class="hint" style="margin:0">'+hint+'</p>':
       '<details class="upload-guide"><summary>Hangi karneleri yükleyebilirim?</summary><p>'+hint+'</p></details>';
   }

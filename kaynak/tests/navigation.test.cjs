@@ -15,7 +15,7 @@ function fixture(storage={}){
       assert.ok(markup.includes('id="'+target+'" aria-label='));
       nodes[target]={hidden:markup.match(new RegExp('id="'+target+'"[^>]*>'))[0].includes(' hidden')};
       const attrs={'aria-controls':target,'aria-pressed':value};
-      return {dataset:{panelKey:key},setAttribute:(k,v)=>attrs[k]=v,getAttribute:k=>attrs[k]};
+      return {dataset:{panelKey:key},focus(){this.focused=true},click(){this.onclick()},setAttribute:(k,v)=>attrs[k]=v,getAttribute:k=>attrs[k]};
     });
     nodes[id]={querySelectorAll:()=>buttons};
     wirePanels(id,key=>changes.push(key));
@@ -59,4 +59,18 @@ test('İlerleme seçimleri klasik ve modern düzende birer kez yer alır',()=>{
     assert.match(result,/data-x="AYT" aria-pressed="true"/);
     assert.match(result,/data-t="kay" aria-pressed="true"/);
   }
+});
+
+test('Ok tuşları bölümü ve odağı birlikte taşır, tarayıcı kısayolları korunur',()=>{
+  const {buttons,active}=fixture().render();
+  const key=(i,key,altKey=false)=>buttons[i].onkeydown({key,altKey,preventDefault(){}});
+  key(0,'ArrowLeft',true);
+  assert.deepEqual(active(),['overview']);
+  key(0,'ArrowLeft');
+  assert.deepEqual(active(),['report']);
+  assert.equal(buttons[2].focused,true);
+  key(2,'ArrowRight');
+  assert.deepEqual(active(),['overview']);
+  key(0,'End');key(2,'Home');
+  assert.deepEqual(active(),['overview']);
 });
