@@ -369,3 +369,6 @@ body:not(.classic) .setpb .sec[open]>summary{background:var(--mark-soft);margin-
 }
 body:not(.classic) #sum>.coach-line{padding:12px 15px}
 body:not(.classic) #sum>.coach-line .coach-actions{margin:4px 0 0}
+
+/* Uzun araç açıklamaları sağdaki okla çakışmasın. */
+:is(#progview,#denview) .yl-menu button{padding-inline-end:30px}
