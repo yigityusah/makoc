@@ -77,3 +77,22 @@ test('ilk plan tarihi kalır, öne alma erteleme sayılmaz',()=>{
   assert.equal(t.originalDate,today);
   assert.equal(vm.runInContext('postponed',c)(t),1);
 });
+const polinom=(c,id,date,k)=>{c.D[id]={date,exam:'AYT',g:{'AYT Matematik':{k}}};};
+test('tek denemede iki alt konu hatası deneme sayısını ikiye çıkarmaz',()=>{
+  const c=setup();
+  polinom(c,'d1',today,{'Kalan Teoremi':[1,0],'Çarpan Teoremi':[0,2]});
+  const m=c.coachIndex().misses.get('AYT Matematik|Polinomlar');
+  assert.equal(m.n,3);
+  assert.equal(m.dates.length,1);
+  assert.equal(m.last,today);
+});
+test('aynı gün ayrı deneme sayılır, sıfır hatalı alt konu sayılmaz, en son tarih korunur',()=>{
+  const c=setup(),past=addD(today,-3);
+  polinom(c,'d1',today,{'Kalan Teoremi':[1,0],'Çarpan Teoremi':[0,2]});
+  polinom(c,'d2',today,{'Kalan Teoremi':[0,1],'Polinomlarda Bölme':[0,0]});
+  polinom(c,'d3',past,{'Çarpan Teoremi':[1,1]});
+  const m=c.coachIndex().misses.get('AYT Matematik|Polinomlar');
+  assert.equal(m.n,6);
+  assert.equal(m.dates.length,3);
+  assert.equal(m.last,today);
+});
