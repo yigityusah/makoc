@@ -2247,10 +2247,11 @@ function renderMonth(){const first=monthCur+'-01',last=mEnd(monthCur),start=mond
 function setMonth(on){monthOpen=on;if(on)monthCur=cur.slice(0,7);try{localStorage.setItem('mk-mo',on?'1':'0')}catch(e){}_rutEnd='';render()}
 function subline(t){const s0=subline0(t);return !t.done&&+t.pact>0?[s0,fmt(+t.pact)+' çalışıldı'].filter(Boolean).join(' · '):s0}
 function subline0(t){
-  if(t.cat==='sb'){const n=seenN(t);return [t.kaynak,!t.done&&n?n+'/'+t.refs.length+' test bitti':t.refs.length+' test',t.soru!=null?t.soru+' soru':'',t.dy?t.dy.d+' D · '+t.dy.y+' Y':''].filter(Boolean).join(' · ')}
+  const size=t.refs?.length||0;
+  if(t.cat==='sb'){const n=seenN(t);return [t.kaynak,!t.done&&n?n+'/'+size+' test bitti':size?size+' test':'',t.soru!=null?t.soru+' soru':'',t.dy?t.dy.d+' D · '+t.dy.y+' Y':''].filter(Boolean).join(' · ')}
   if(t.cat==='ser')return t.note||'';
   if(t.cat==='gd'){const x=t.den&&D[t.den],n=x?Object.values(examGroups(x)).reduce((a,o)=>{const v=netOf(o);return v==null?a:a+v},0):null;return [t.exam,t.soru?t.soru+' soru':'',n!=null?'Net '+nfmt(n):t.done?'karne eklenmedi':''].filter(Boolean).join(' · ')}
-  if(t.cat==='video'){const n=seenN(t);return [t.kaynak,!t.done&&n?n+'/'+t.refs.length+' izlendi':t.refs.length+' video',(t.speed||S.speed)+'x'].filter(Boolean).join(' · ')}
+  if(t.cat==='video'){const n=seenN(t);return [t.kaynak,!t.done&&n?n+'/'+size+' izlendi':size?size+' video':'',(t.speed||S.speed)+'x'].filter(Boolean).join(' · ')}
   if(t.cat==='den')return [t.kaynak,t.soru?t.soru+' soru':'',t.karne?.d!=null?'Net '+net(t.karne).toFixed(2):''].filter(Boolean).join(' · ');
   return t.note||'';
 }
@@ -5838,6 +5839,7 @@ function progHead(){const mode= '<div class="seg pseg" id="ptab">'+[['konu','Kon
 }
 function wireHead(){$('pex').onclick=e=>{const b=e.target.closest('button');if(!b)return;PV.ex=b.dataset.x;pvSave();renderProg()};
   $('ptab').onclick=e=>{const b=e.target.closest('button');if(!b)return;PV.tab=b.dataset.t;pvSave();renderProg();scrollTo({top:0})}}
+let prioritiesExpanded=false;
 function renderProg(){pvInit();const st=itemStatus(),dd=doneDates();
   if(PV.src&&!SRC.some(s=>s.id===PV.src))PV.src=null;
   if(PV.src){renderSrcDet(SRC.find(s=>s.id===PV.src),st,dd);return}
@@ -5866,13 +5868,14 @@ function renderProg(){pvInit();const st=itemStatus(),dd=doneDates();
     more.className='list-more';
     const rows=[...$('progview').querySelectorAll('.prr2')].slice(3);
     const show=expanded=>{
+      prioritiesExpanded=expanded;
       rows.forEach(row=>row.hidden=!expanded);
       more.setAttribute('aria-expanded',String(expanded));
       more.textContent=expanded?'Daha az göster':'Tümünü göster ('+PR.length+')';
     };
     $('progview').querySelector('.ppri2').appendChild(more);
     more.onclick=()=>show(more.getAttribute('aria-expanded')!=='true');
-    show(false);
+    show(prioritiesExpanded);
   }
   $('progview').querySelectorAll('.pdr').forEach(b=>b.onclick=()=>{PV.g=b.dataset.g;_pOpen=-1;render();scrollTo({top:0})});
   $('progview').querySelectorAll('.prr2').forEach(b=>b.onclick=()=>{PV.g=b.dataset.g;_pOpen=+b.dataset.i;_pFlash=_pOpen;render();
@@ -8335,8 +8338,21 @@ function wirePanels(id,onChange){
     e.preventDefault();buttons[next].focus();buttons[next].click();
   });
 }
+// Takvimi yalnızca ziyaret etmek rapor haftasını değiştirmez.
+// Takvimde yeni bir gün seçilirse rapor o haftadan başlar.
+let reportPosition=null;
+function reportStart(){
+  if(Visual.classic){reportPosition=null;return weekStart||monday(cur)}
+  if(reportPosition?.day!==cur)reportPosition=null;
+  return reportPosition?.start||monday(cur);
+}
+function navigateReport(start){
+  reportPosition=Visual.classic?null:{day:cur,start};
+  weekStart=start;
+  render();
+}
 function renderWeekView(){
-  if(!weekStart)weekStart=monday(cur);
+  weekStart=reportStart();
   const days=[...Array(7)].map((_,i)=>addD(weekStart,i)),sun=days[6];
   const ts=Object.values(T).filter(t=>t.date>=days[0]&&t.date<=sun),oi=S.off>=0&&S.off<=6?+S.off:6,offD=days[oi];
   const stats=StudyWeek.summary(Object.values(T),weekStart),targets=StudyWeek.draw(weekStart,stats);
@@ -8374,12 +8390,13 @@ function renderWeekView(){
   $('weekview').innerHTML=h+'</div>';
   if(!Visual.classic){
     wirePanels('week-sections');
-    if($('week-reset'))$('week-reset').onclick=()=>{weekStart=monday(today);render()};
+    if($('week-reset'))$('week-reset').onclick=()=>navigateReport(monday(today));
   }
   StudyWeek.wire(weekStart,targets.names);
   Visual.wireColumns('vdaily');Visual.wireColumns('vweeks');
  $('coach-week').onclick=()=>openSchedule({start:days[0],end:sun,issues:report.issues});
-  $('wprev').onclick=()=>{weekStart=addD(weekStart,-7);render()};$('wnext').onclick=()=>{weekStart=addD(weekStart,7);render()};
+  $('wprev').onclick=()=>navigateReport(addD(weekStart,-7));
+  $('wnext').onclick=()=>navigateReport(addD(weekStart,7));
   if($('tosun'))$('tosun').onclick=()=>askMove(movable,offD,null,true);
   $('aixw').onclick=openAIX;$('aix-return-week').onclick=resumeAIPlan;
   $('weekview').querySelectorAll('#offd [data-o]').forEach(x=>x.onclick=()=>{S.off=+x.dataset.o;saveSettings();render()});
@@ -8419,8 +8436,16 @@ function openSettings(){themeFont('def');themeFont('orm');
     sec('hes','Hesap ve yedek',window.PWA?'Google hesabı, Firebase kotası, yedekler':'Yedekler','<div id="mk-quota"></div><div class="box" id="bkbox"></div>')+
     (window.PWA_BOXES?sec('ai',Visual.classic?'Yapay zekâ':'Belge okuma','Karne ve içindekiler okuma anahtarları','',1)+'<div hidden id="pwah">'+PWA_BOXES()+'</div>':'')+'</div>');
   if($('pwah')){const ac=$('acbox'),ai=$('aibox'),ib=$('instbox');if(ac)$('sec-hes').prepend(ac);if(ib)$('sec-hes').prepend(ib);if(ai)$('sec-ai').append(ai);[...$('pwah').children].forEach(x=>$('sec-hes').append(x));$('pwah').remove()}
-  if(!Visual.classic){
-    const list=$('panel').querySelector('.setpb');
+  const list=$('panel').querySelector('.setpb');
+  const originalSections=[...list.querySelectorAll('details.sec')];
+  function groupSettings(){
+    list.querySelectorAll('.settings-title').forEach(h=>h.remove());
+    const aiTitle=list.querySelector('[data-sec="ai"] .st b');
+    if(aiTitle)aiTitle.textContent=Visual.classic?'Yapay zekâ':'Belge okuma';
+    if(Visual.classic){
+      originalSections.forEach(section=>list.appendChild(section));
+      return;
+    }
     for(const [name,ids] of [
       ['Çalışma planı',['plan','rut','tek']],['Görünüm ve sekmeler',['gor']],
       ['Yapay zekâ',['aix','ai']],['Kitaplık ve hesap',['pdf','hes']]
@@ -8434,6 +8459,7 @@ function openSettings(){themeFont('def');themeFont('orm');
       }
     }
   }
+  groupSettings();
   $('panel').querySelectorAll('details.sec').forEach(d=>d.ontoggle=()=>{SO[d.dataset.sec]=d.open||undefined;try{localStorage.setItem('mk-sec',JSON.stringify(SO))}catch(e){}});
   window.Meter?.display();
   $('aixgo').onclick=openAIX;$('aix-return-settings').onclick=resumeAIPlan;
@@ -8442,6 +8468,12 @@ function openSettings(){themeFont('def');themeFont('orm');
   const showBackups=()=>{if(account.open){account.removeEventListener('toggle',showBackups);backupBox()}};
   account.addEventListener('toggle',showBackups);showBackups();
   Books.settings();Makonu.settings();wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
+  $('mk-classic').addEventListener('change',e=>{
+    const toggle=e.target;
+    groupSettings();
+    toggle.focus({preventScroll:true});
+    toggle.scrollIntoView({block:'nearest'});
+  });
   $('close').onclick=closeSheet;
   $('s-learn').onchange=e=>{S.learn=e.target.checked;saveSettings()};
   $('s-speed').onchange=e=>{S.speed=+e.target.value;saveSettings()};

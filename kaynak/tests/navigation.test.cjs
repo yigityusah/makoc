@@ -74,3 +74,24 @@ test('Ok tuşları bölümü ve odağı birlikte taşır, tarayıcı kısayollar
   key(0,'End');key(2,'Home');
   assert.deepEqual(active(),['overview']);
 });
+
+test('Takvime bakınca rapor haftası korunur, gün değişince yeni haftaya geçilir',()=>{
+  const c={Visual:{classic:false},cur:'salı',weekStart:'bu hafta',monday:d=>'hafta-'+d,render(){}};
+  vm.runInNewContext(source('let reportPosition=','function renderWeekView('),c);
+  c.navigateReport('önceki');
+  c.weekStart='bu hafta';
+  assert.equal(c.reportStart(),'önceki');
+  c.cur='cuma';
+  assert.equal(c.reportStart(),'hafta-cuma');
+  c.Visual.classic=true;
+  assert.equal(c.reportStart(),'bu hafta');
+  c.Visual.classic=false;
+  c.cur='salı';
+  assert.equal(c.reportStart(),'hafta-salı');
+});
+test('Kaynak bilgisi eksik bir görev diğer kartların çizilmesini engellemez',()=>{
+  const line=vm.runInNewContext(source('function subline0(', 'const seenN=')+';subline0',{seenN:()=>0,S:{speed:1}});
+  assert.equal(line({cat:'sb',kaynak:'Kitap',soru:10}),'Kitap · 10 soru');
+  assert.equal(line({cat:'video',kaynak:'Ders'}),'Ders · 1x');
+  assert.equal(line({cat:'sb',refs:['x','y']}),'2 test');
+});
