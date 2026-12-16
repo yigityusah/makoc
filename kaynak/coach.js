@@ -134,21 +134,31 @@ function checkCoachPlan(actions,unchanged=0){
 
 function coachIndex(){
   const reviews=new Map(),misses=new Map();
-  function miss(g,k,n,date){
-    if(!n)return;
-    const key=g+'|'+k,o=misses.get(key)||{last:'',n:0,dates:[]};
-    if(date>o.last)o.last=date;
-    o.n+=n;o.dates.push(date);misses.set(key,o);
+  function missGroup(g,topics,date){
+    // Bir denemede aynı üst konunun tüm yanlış ve boşlarını topla.
+    // Aynı gün çözülen farklı denemelerin her biri ayrı sayılır.
+    const totals=new Map();
+    for(const [k,v] of Object.entries(topics||{})){
+      const n=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):+v;
+      if(!n)continue;
+      const key=g+'|'+DenTopics.parent(g,k);
+      totals.set(key,(totals.get(key)||0)+n);
+    }
+    for(const [key,n] of totals){
+      const o=misses.get(key)||{last:'',n:0,dates:[]};
+      if(date>o.last)o.last=date;
+      o.n+=n;o.dates.push(date);misses.set(key,o);
+    }
   }
   for(const x of Object.values(D))for(const [g,o] of Object.entries(examGroups(x)))
-    for(const [k,v] of Object.entries(o.k||{}))miss(g,DenTopics.parent(g,k),(+v[0]||0)+(+v[1]||0),x.date);
+    missGroup(g,o.k,x.date);
   for(const t of Object.values(T)){
     if(t.rev){
       const key=t.rev.g+'|'+t.rev.k;
       if(!reviews.has(key))reviews.set(key,[]);
       reviews.get(key).push(t);
     }
-    if(t.done&&t.cat==='den')for(const [k,n] of Object.entries(t.karne?.konu||{}))miss(dkey(t),k,+n,t.date);
+    if(t.done&&t.cat==='den')missGroup(dkey(t),t.karne?.konu,t.date);
   }
   return {reviews,misses};
 }
