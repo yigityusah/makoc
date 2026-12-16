@@ -106,7 +106,7 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     if(classic)return classicDay({done,plan,goal,count,total});
     const gap=Math.round(goal)-Math.round(done);
     const note=gap>0?`Hedefe <b>${fmt(gap)}</b> kaldı`:gap<0?`Hedefi <b>${fmt(-gap)}</b> aştın`:'Günlük hedef tamamlandı';
-    const tasks=ocean&&total?`<span class="sea-count${count===total?' all':''}">${icon('done')}<b>${count}/${total}</b> tamamlandı</span>`:
+    const tasks=ocean&&total?`<span class="sea-count${count===total?' all':''}">${icon('done')}<b>${count}/${total}</b><span class="vword"> tamamlandı</span></span>`:
       `<span>${icon('done')} Görev <b>${count}/${total}</b></span>`;
     return `<div class="vsky">${ocean?sea:horizon}
       <div class="vnow"><h2>${cur===today?'Bugün · '+esc(dmy(cur)):esc(nice(cur))}</h2>
