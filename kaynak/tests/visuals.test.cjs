@@ -97,3 +97,45 @@ test('Takvim başı ince şerit, Önceliklendir en az 44 px dokunma alanı bıra
   // Hafta şeridi kaydırma alanı ve klasik düzen bu dosyada küçültülmez.
   assert.doesNotMatch(css,/\.week\{[^}]*height|#days\{[^}]*height|\.classic/);
 });
+test('Planlama modu planı günlük hedefle karşılaştırır, Uygulama çalışılan süreyi',()=>{
+  const v=charts();
+  const plan=v.day({mode:'plan',plan:537,done:60,goal:480,total:14,count:2});
+  assert.match(plan,/^<div class="vsky vplan">/);
+  assert.match(plan,/class="vmode">Planlama/);
+  assert.match(plan,/<strong>537<\/strong>/);
+  assert.match(plan,/Plan hedefi <b>57<\/b> aşıyor/);
+  assert.match(plan,/%100/);
+  assert.match(plan,/Çalışılan <b>60<\/b>/);
+  assert.doesNotMatch(plan,/Hedefe <b>/);
+  assert.match(v.day({mode:'plan',plan:400,done:0,goal:480,total:3,count:0}),/Planda <b>80<\/b> eksik/);
+  assert.match(v.day({mode:'plan',plan:480,done:0,goal:480,total:3,count:0}),/Plan hedefle aynı/);
+  const apply=v.day({mode:'apply',plan:537,done:60,goal:480,total:14,count:2});
+  assert.match(apply,/^<div class="vsky">/);
+  assert.match(apply,/Hedefe <b>420<\/b> kaldı/);
+  assert.match(apply,/Plan <b>537<\/b>/);
+});
+test('Geçmiş gün için hedef notu geçmiş zamanla yazılır',()=>{
+  const ctx={document:{body:{classList:{toggle(){}}}},localStorage:storage(),$:()=>({}),
+    today:'2026-12-14',cur:'2026-12-10',dmy:()=>'',nice:()=>'10 Aralık',fmt:String,esc:String};
+  const v=vm.runInNewContext(source('visuals.js').replace('Visual.init();','Visual;'),ctx);
+  assert.match(v.day({plan:300,done:180,goal:300,total:2,count:1}),/Hedefin <b>120<\/b> altında kaldı/);
+  assert.match(v.day({plan:300,done:320,goal:300,total:2,count:2}),/Hedefi <b>20<\/b> aştın/);
+});
+test('Boş gün: Görev ekle yalnızca Planlama modunda, klasik düzen de moda uyar',()=>{
+  const v=charts();
+  assert.match(v.empty('plan'),/id="vadd"/);
+  assert.doesNotMatch(v.empty('apply'),/id="vadd"/);
+  assert.match(v.empty('apply'),/halkaya iki kez dokun/);
+  const store=storage();store.setItem('mk-classic','1');
+  const ctx={document:{body:{classList:{toggle(){}}}},localStorage:store,$:()=>({}),
+    today:'2026-12-14',cur:'2026-12-14',dmy:()=>'',nice:()=>'14 Aralık',fmt:String,esc:String};
+  const c=vm.runInNewContext(source('visuals.js').replace('Visual.init();','Visual;'),ctx);
+  assert.match(c.empty('apply'),/halkaya iki kez dokun/);
+  assert.match(c.empty('plan'),/Sağ alttaki \+/);
+  const day=c.day({mode:'plan',plan:500,done:0,goal:480,total:3,count:0});
+  assert.match(day,/class="pring"/);
+  assert.match(day,/<small>plan<\/small>/);
+  assert.match(day,/tplan">Planlama/);
+  assert.match(day,/Plan hedefi <b>20<\/b> aşıyor/);
+  assert.match(c.day({plan:500,done:100,goal:480,total:3,count:1}),/Hedefe <b>380<\/b> kaldı/);
+});

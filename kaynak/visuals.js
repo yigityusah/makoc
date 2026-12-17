@@ -9,13 +9,20 @@ const Visual=(()=>{
     $('modern-layout').media=value?'not all':'all';
   }
   layout(classic);
-  function classicDay({done,plan,goal,count,total}){
-    const scale=Math.max(1,goal,done,plan),left=goal-done;
-    return `<div class="sumtop">${gauge(goal?done/goal:0,'hedef')}
-      <div class="sumt"><h2>${esc(nice(cur))}${cur===today?' <span class="tday">Bugün</span>':''}</h2>
+  // Uygulama modunda çalışılan süre, Planlama modunda planlanan süre günlük hedefle karşılaştırılır.
+  function dayNote(planning,shown,goal){
+    const gap=Math.round(goal)-Math.round(shown);
+    if(planning)return gap>0?`Planda <b>${fmt(gap)}</b> eksik`:gap<0?`Plan hedefi <b>${fmt(-gap)}</b> aşıyor`:'Plan hedefle aynı';
+    return gap>0?(cur<today?`Hedefin <b>${fmt(gap)}</b> altında kaldı`:`Hedefe <b>${fmt(gap)}</b> kaldı`):gap<0?`Hedefi <b>${fmt(-gap)}</b> aştın`:'Günlük hedef tamamlandı';
+  }
+  function classicDay({done,plan,goal,count,total,mode}){
+    const planning=mode==='plan',shown=planning?plan:done;
+    const scale=Math.max(1,goal,done,plan);
+    return `<div class="sumtop">${gauge(goal?shown/goal:0,planning?'plan':'hedef')}
+      <div class="sumt"><h2>${esc(nice(cur))}${cur===today?' <span class="tday">Bugün</span>':''}${planning?' <span class="tday tplan">Planlama</span>':''}</h2>
       <div class="sumk num"><span><small>Plan</small><b>${fmt(plan)}</b></span><span><small>Çalışılan</small><b>${fmt(done)}</b></span><span><small>Görev</small><b>${count}/${total}</b></span></div></div></div>
       <div class="bar"><i class="d" style="width:${100*done/scale}%"></i><i class="p" style="width:${100*Math.max(0,plan-done)/scale}%"></i></div>
-      <div class="sline num"><span>Günlük hedef <b>${fmt(goal)}</b></span><span>${left>=0?'Hedefe kalan':'Hedef aşıldı'} <b>${fmt(left)}</b></span></div>`;
+      <div class="sline num"><span>Günlük hedef <b>${fmt(goal)}</b></span><span>${dayNote(planning,shown,goal)}</span></div>`;
   }
 function bars(vals,labels,goal,nowIdx,fmtv){
   const mx=Math.max(goal||0,...vals,1);
@@ -102,21 +109,22 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     if(state==='part')return `<span class="task-state">${icon('clock')}Yarım</span>`;
     return '';
   }
-  function day({done,plan,goal,count,total,previous,ocean}){
-    if(classic)return classicDay({done,plan,goal,count,total});
-    const gap=Math.round(goal)-Math.round(done);
-    const note=gap>0?`Hedefe <b>${fmt(gap)}</b> kaldı`:gap<0?`Hedefi <b>${fmt(-gap)}</b> aştın`:'Günlük hedef tamamlandı';
-    const tasks=ocean&&total?`<span class="sea-count${count===total?' all':''}">${icon('done')}<b>${count}/${total}</b><span class="vword"> tamamlandı</span></span>`:
+  function day({done,plan,goal,count,total,previous,ocean,mode}){
+    if(classic)return classicDay({done,plan,goal,count,total,mode});
+    const planning=mode==='plan',shown=planning?plan:done,note=dayNote(planning,shown,goal);
+    const tasks=planning?'':ocean&&total?`<span class="sea-count${count===total?' all':''}">${icon('done')}<b>${count}/${total}</b><span class="vword"> tamamlandı</span></span>`:
       `<span>${icon('done')} Görev <b>${count}/${total}</b></span>`;
-    return `<div class="vsky">${ocean?sea:horizon}
-      <div class="vnow"><h2>${cur===today?'Bugün · '+esc(dmy(cur)):esc(nice(cur))}</h2>
-        <div class="velapsed"><strong>${fmt(done)}</strong> <span>/ ${fmt(goal)}</span></div>
+    return `<div class="vsky${planning?' vplan':''}">${ocean?sea:horizon}
+      <div class="vnow"><h2>${planning?'<span class="vmode">Planlama</span>':''}${cur===today?'Bugün · '+esc(dmy(cur)):esc(nice(cur))}</h2>
+        <div class="velapsed"><strong>${fmt(shown)}</strong> <span>/ ${fmt(goal)}</span></div>
         <div class="vnote">${note}</div>
-      </div>${gauge(goal?done/goal:0,'hedef',previous)}
-    </div><div class="vstrip"><span>${icon('clock')} Plan <b>${fmt(plan)}</b></span>${tasks}</div>`;
+      </div>${gauge(goal?shown/goal:0,planning?'plan':'hedef',previous)}
+    </div><div class="vstrip">${planning?`<span>${icon('done')} Çalışılan <b>${fmt(done)}</b></span>`:`<span>${icon('clock')} Plan <b>${fmt(plan)}</b></span>`}${tasks}</div>`;
   }
-  function empty(edit){
-    if(classic)return '<div class="empty">Bu gün için görev yok. Sağ alttaki + ile görev ekleyebilirsin.</div>';
+  // Uygulama modunda görev eklenmez; boş gün Planlama'ya nasıl geçileceğini söyler.
+  function empty(mode){
+    const planning=mode==='plan';
+    if(classic)return '<div class="empty">Bu gün için görev yok. '+(planning?'Sağ alttaki + ile görev ekleyebilirsin.':'Program hazırlamak için halkaya iki kez dokun.')+'</div>';
     return `<div class="vempty">
       <svg viewBox="0 0 180 98" width="152" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
         <path d="M23 60C5 23 66 1 108 12s60 27 47 54-115 30-132-6Z" fill="var(--mark-soft)"/>
@@ -131,8 +139,8 @@ function bars(vals,labels,goal,nowIdx,fmtv){
          <path d="m100 65 20-32 11 7-20 32Z" fill="var(--mark)"/>
          <path d="m106 61 15-23" stroke="var(--sheet)" opacity=".55"/>
         </g></svg>
-      <b>Bu gün için görev yok</b>${edit?'<span>Başka bir günden buraya görev sürükleyebilirsin.</span>':''}
-      <button class="btn primary" id="vadd">${icon('plus')} Görev ekle</button></div>`;
+      <b>Bu gün için görev yok</b>${planning?`<button class="btn primary" id="vadd">${icon('plus')} Görev ekle</button>`:
+      '<span>Program hazırlamak için halkaya iki kez dokun.</span>'}</div>`;
   }
 
   // Gün ve hafta grafikleri süreleri dakika olarak alır. Saat ekseni ve bilgi satırı aynı değerleri kullanır.
