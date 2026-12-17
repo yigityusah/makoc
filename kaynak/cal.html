@@ -1141,9 +1141,11 @@ function itemOf(s,r,i){const k=s.id+'#'+i;ITEM[k]=s.type==='video'?{k,src:s,konu
 SRC.forEach(s=>s.items.forEach((r,i)=>itemOf(s,r,i)));
 /* Public append-only feed. Existing geo-v#n references are never remapped. */
 const GEO_LIVE_KEY='mk-live-kenan-2027-v1',GEO_LIVE_URL='https://raw.githubusercontent.com/yigityusah/makoc/main/live-kenan-2027.json';
-function appendGeoLive(payload){
-  const s=SRC.find(x=>x.id==='geo-v'),rows=payload?.rows;
-  if(!s||payload?.version!==1||payload?.source!=='geo-v'||payload?.playlist!=='PLXBLXrG0S1vI'||!Array.isArray(rows)||rows.length<=s.items.length||rows.length>500)return 0;
+function appendGeoLive(payload){return appendCampaignLive(payload,'geo-v','PLXBLXrG0S1vI')}
+function appendSonerLive(payload){return appendCampaignLive(payload,'aytmat-soner-2027-v','PLVTVRAtCWOQU')}
+function appendCampaignLive(payload,id,playlist){
+  const s=SRC.find(x=>x.id===id),rows=payload?.rows;
+  if(!s||payload?.version!==1||payload?.source!==id||payload?.playlist!==playlist||!Array.isArray(rows)||rows.length<=s.items.length||rows.length>(s.expectedItems||500))return 0;
   if(s.items.some((r,i)=>rows[i]?.[4]!==r[4]))return 0;
   const seen=new Set(s.items.map(r=>r[4])),added=rows.slice(s.items.length);
   for(const row of added){
@@ -1155,21 +1157,27 @@ function appendGeoLive(payload){
   for(const row of added){const i=s.items.length;s.items.push(row);itemOf(s,row,i)}
   return added.length
 }
-try{appendGeoLive(JSON.parse(localStorage.getItem(GEO_LIVE_KEY)||'null'))}catch(e){}
+const SONER_LIVE_KEY='mk-live-soner-2027-v1',SONER_LIVE_URL='https://raw.githubusercontent.com/yigityusah/makoc/main/live-soner-2027.json';
+const LIVE_CAMPAIGNS=[[GEO_LIVE_KEY,GEO_LIVE_URL,appendGeoLive],[SONER_LIVE_KEY,SONER_LIVE_URL,appendSonerLive]];
+for(const [key,,append] of LIVE_CAMPAIGNS)try{append(JSON.parse(localStorage.getItem(key)||'null'))}catch(e){}
 let geoLiveChecked=0;
 async function refreshGeoLive(){
   if(location.hostname!=='yigityusah.github.io'||!location.pathname.startsWith('/makoc/')||Date.now()-geoLiveChecked<15*60*1000)return;
   geoLiveChecked=Date.now();
-  try{
-    const res=await fetch(GEO_LIVE_URL,{cache:'no-store',credentials:'omit'});
-    if(!res.ok)return;
-    const data=await res.json(),n=appendGeoLive(data);
-    if(!n)return;
-    try{localStorage.setItem(GEO_LIVE_KEY,JSON.stringify(data))}catch(e){}
-    _spd=null;
-    if(PP&&$('ppout'))drawPar();else render()
-  }catch(e){/* Offline mode keeps the last valid catalog. */}
+  const added=await Promise.all(LIVE_CAMPAIGNS.map(async([key,url,append])=>{
+    try{
+      const res=await fetch(url,{cache:'no-store',credentials:'omit'});
+      if(!res.ok)return 0;
+      const data=await res.json(),n=append(data);
+      if(n)try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}
+      return n
+    }catch(e){return 0 /* Offline mode keeps the last valid catalog. */}
+  }));
+  if(!added.some(Boolean))return;
+  _spd=null;
+  if(PP&&$('ppout'))drawPar();else render()
 }
+function campaignOpen(s){return Number.isInteger(s?.expectedItems)&&s.items.length<s.expectedItems}
 
 const SRCG0=[...new Set(SRC.map(s=>s.exam+' '+s.ders))];
 /* ---------- kullanıcının eklediği kaynaklar (bu cihazda + hesabında) ---------- */
@@ -1617,10 +1625,10 @@ function srcLine(o){const a=[];
   else if(o.s.type==='den'){a.push(o.nd+'/'+o.n+' deneme');if(o.nets.length)a.push('ort. net '+nf1(o.nets.reduce((x,y)=>x+y,0)/o.nets.length))}
   else{a.push(o.nd+'/'+o.n+' test',ntr(o.qd)+'/'+ntr(o.q)+' soru');const t=accTxt(o.acc);if(t)a.push(t)}
   return a.join(' · ')}
-function srcLine2(o){const a=[];if(o.last)a.push('Son: '+dmy(o.last));if(o.np)a.push(o.np+' '+o.unit+' planlı');if(o.nd<o.n)a.push('Kalan ≈ '+fmt(o.rem));else a.push('Bitti');return a.join(' · ')}
+function srcLine2(o){const a=[];if(o.last)a.push('Son: '+dmy(o.last));if(o.np)a.push(o.np+' '+o.unit+' planlı');if(o.nd<o.n)a.push('Kalan ≈ '+fmt(o.rem));else if(!campaignOpen(o.s))a.push('Bitti');if(campaignOpen(o.s))a.push('Kamp devam ediyor');return a.join(' · ')}
 function renderSrcList(st,dd){const RM=resMap(),gi=g=>{const i=GORD.indexOf(g);return i<0?99:i};
   const L=SRC.filter(s=>!s.hidden&&srcIn(s,PV.ex)&&(PV.ft==='all'||!PV.ft||s.type===PV.ft)).map(s=>srcStat(s,st,dd,RM)).sort((a,b)=>gi(a.s.exam+' '+a.s.ders)-gi(b.s.exam+' '+b.s.ders)||(b.last>a.last?1:b.last<a.last?-1:0));
-  const act=L.filter(o=>(o.nd||o.np)&&o.nd<o.n),fin=L.filter(o=>o.n&&o.nd>=o.n),idle=L.filter(o=>!o.nd&&!o.np&&o.n);
+  const act=L.filter(o=>(o.nd||o.np)&&(o.nd<o.n||campaignOpen(o.s))),fin=L.filter(o=>o.n&&o.nd>=o.n&&!campaignOpen(o.s)),idle=L.filter(o=>!o.nd&&!o.np&&o.n);
   act.sort((a,b)=>(b.last>a.last?1:b.last<a.last?-1:0)||b.p-a.p);
   const all=SRC.filter(s=>!s.hidden&&srcIn(s,PV.ex)).map(s=>srcStat(s,st,dd,RM)),sum=f=>all.reduce((a,o)=>a+f(o),0),acc={d:sum(o=>o.s.type==='sb'?o.acc.d:0),y:sum(o=>o.s.type==='sb'?o.acc.y:0),b:sum(o=>o.s.type==='sb'?o.acc.b:0)};
   const card=o=>{const s=o.s,g=s.exam+' '+s.ders;return '<button class="bk" data-src="'+esc(s.id)+'" style="--dc:'+dcolor(g)+'"><span class="bkt"><span class="ck2">'+esc(TYPEL[s.type])+' · '+esc(g)+'</span><b class="num">%'+Math.round(o.p*100)+'</b></span>'+
@@ -2084,6 +2092,7 @@ function drawPar(){const P=PP;fixAnchor(P);const conf=plansOn([P.v,...P.sb]),R=i
   openSheet('<div class="ph"><h2>Paralel plan · '+esc(P.g)+'</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="pb">'+
     '<p class="hint" style="margin:0">Video listesi ve soru bankası birlikte ilerler: bir konunun testleri, o konunun videoları izlendikten sonra gelir.</p>'+
     '<div class="f"><label>Video listesi</label><div class="ppl" id="ppv">'+list(P.V,o=>o.s.id===P.v,'data-pv',P.mv,'v')+'</div></div>'+
+    (campaignOpen(SRC.find(s=>s.id===P.v))?'<p class="hint">Kamp sürüyor. Önizleme, şu ana dek yayımlanan dersleri kapsar; yeni videolar önceden kaydedilmiş görevleri değiştirmez.</p>':'')+
     '<div class="f"><label for="ppspeed">Bu planın video hızı</label><select id="ppspeed">'+SPEEDS.map(v=>'<option value="'+v+'"'+(v===parVideoSpeed(P.speed)?' selected':'')+'>'+String(v).replace('.',',')+'×</option>').join('')+'</select><p class="hint">Önizleme ve bu plandan eklenen video görevleri için kullanılır. Soru bankası sürelerini değiştirmez.</p></div>'+
     '<div class="f"><label>Soru bankası (birden fazla seçebilirsin)</label><div class="ppl" id="ppb">'+list(P.B,o=>P.sb.has(o.s.id),'data-pb',P.mb,'b')+'</div></div>'+
     '<div class="f"><label for="ppmode">Planı nasıl hesaplayalım?</label><select id="ppmode"><option value="weeks"'+(P.mode==='weeks'?' selected':'')+'>Haftadan günlük çalışma yükü</option><option value="hours"'+(P.mode==='hours'?' selected':'')+'>Günlük saatten bitiş tarihi</option></select></div>'+

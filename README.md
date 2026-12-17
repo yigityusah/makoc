@@ -44,3 +44,7 @@ Testler için depo kökünde `node --test kaynak/tests/*.test.cjs` ve `python3 -
 - **Ayarlar → Hesap ve yedek** içindeki sayaç (`meter.js`) bu tarayıcıdaki başarılı Firestore işlemlerini tahmin eder. Bu değerler proje genelini veya faturalandırma durumunu göstermez. [Ücretsiz sınırlar](https://firebase.google.com/docs/firestore/quotas) Pasifik saatine göre hesaplanır. Sayaç için sunucu sorgusu gerekmez.
 - **Ayarlar → Görünüm** içinde Okyanus ve Gün Batımı temaları, Makonu sekmesini gizleme ve **Klasik düzene dön** seçenekleri yer alır. Klasik düzen günlük paneli, hafta grafiklerini ve dört sekmeyi geri getirir. Düzen tercihi cihaza özeldir. Yeni tema seçimi eski temalar gibi eşitlenir.
 - Bu güncellemenin öncesi Makoç için `9fc5d1d`, Makonu için `1cfa5cd` sürümüdür. Kod değişiklikleri iki depoda ayrı tutulur. Geri alma için önce Makoç, ardından Makonu güncellemesi `git revert` ile geri çevrilebilir. Kullanıcı verileri için önce iki uygulamanın ayrı yedeklerini al.
+
+## Soner Akıncı 2027 AYT Matematik canlı kataloğu
+
+`.github/workflows/sync-soner-2027.yml`, yayınevinin Soner Akıncı 2027 oynatma listesi ve resmî kanalın son yüklemelerini yaklaşık 6 saatte bir kontrol eder. Dersin serisi, günü, konusu ve süresi doğrulanınca `live-soner-2027.json` sonuna eklenir. Var olan kimlikler, ilerleme ve takvim görevleri değişmez. Video listesi ve bitiş tahminleri yalnızca yayımlanan dersleri kapsar; PDF, soru metinleri ve kişisel dosya bağlantıları depoya eklenmez.
