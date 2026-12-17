@@ -1567,6 +1567,7 @@ body:not(.classic) #sum>.coach-line .coach-actions{margin:4px 0 0}
 .pmode-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
 .pmode-t b{font-size:.84rem;color:color-mix(in srgb,var(--mark) 70%,var(--ink));white-space:nowrap}
 .pmode-t small{font-size:.74rem;color:var(--muted);line-height:1.35}
+.pmode #pshift{margin-left:auto;background:none}
 .pmode .btn{position:relative;flex:none;min-height:34px;padding:5px 15px;border-radius:99px}
 .pmode .btn:after{content:"";position:absolute;inset:-5px -3px}
 #calview[data-mode=plan] #tasks :is(.card,.task-set){border-style:dashed}
@@ -5866,8 +5867,9 @@ function renderDay(){
   // Planlama şeridi; Uygulama'da yalnızca ilk kez, modun nasıl değiştiğini anlatan bir ipucu.
   let tip=false;try{tip=!planning&&localStorage.getItem('mk-mode-tip')!=='1'}catch(e){}
   const pm=$('pmode');pm.hidden=!planning&&!tip;pm.classList.toggle('tip',tip);
-  pm.innerHTML=planning?'<span class="pmode-t"><b>Planlama modu</b><small>Dokun: düzenle · Bitince halkaya iki kez dokun</small></span><button type="button" class="btn sm" id="pmode-done">Bitti</button>':
+  pm.innerHTML=planning?'<span class="pmode-t"><b>Planlama modu</b><small>Dokun: düzenle</small></span><button type="button" class="btn sm" id="pshift" aria-label="Bu günden itibaren bitmemiş görevleri bir gün ileri kaydır">Günleri kaydır</button><button type="button" class="btn sm" id="pmode-done">Bitti</button>':
     tip?'<span class="pmode-t"><b>Yeni: iki mod</b><small>Program hazırlamak için halkaya iki kez dokun. Uygulamada görevlere dokunup süreyi girersin.</small></span><button type="button" class="btn sm" id="pmode-done">Tamam</button>':'';
+  if(planning)$('pshift').onclick=()=>shiftDays(cur);
   if(!pm.hidden)$('pmode-done').onclick=()=>{if(planning)setCalMode('apply');else{try{localStorage.setItem('mk-mode-tip','1')}catch(e){}render()}};
   $('lh').textContent=ts.length?(Visual.classic?ts.length+' görev':'Görevler · '+ts.length):'Görevler';
   document.querySelector('#calview .lhint').innerHTML=planning?'Basılı tut + sürükle: kopyala<br>Çift dokun + sürükle: taşı':'Dokun: süreyi gir';
@@ -7899,6 +7901,14 @@ function setCalMode(m){if(m===calMode||drag)return;try{localStorage.setItem('mk-
   if($('toast').hidden||!$('undo'))toast(m==='plan'?'Planlama modu: ekle, düzenle, taşı':'Uygulama modu: göreve dokun, süreyi gir');
 }
 // coachSheet bekleyen "Geri al" bildirimini gizlerdi; bu sayfa bildirime dokunmaz.
+// Günleri kaydır: seçili günden itibaren bitmemiş görevler soru sormadan bir gün ileri gider.
+// Rutinler kendi günlerinde kalır; yarım işin yapılan kısmı eski günde kalır (moveTo). Geri alınabilir.
+function shiftDays(from){
+  const list=Object.values(T).filter(t=>!t.done&&!t.rid&&t.date>=from).sort((a,b)=>b.date.localeCompare(a.date));
+  if(!list.length){toast('Kaydırılacak görev yok');return}
+  const back=list.map(t=>[t,moveTo(t,addD(t.date,1))]);buzz(15);render();
+  toast(list.length+' görev bir gün ileri kaydırıldı',()=>{back.reverse().forEach(([t,o])=>unmove(t,o));render()});
+}
 function openWeekTargets(day,key){const start=monday(day),r=StudyWeek.targets(Object.values(T),start),next=calMode==='plan'?'apply':'plan';
   openSheet('<div class="ph"><h2>Haftalık ders hedefleri</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+
     StudyWeek.targetsHtml(r,dmy(start)+' – '+dmy(addD(start,6)))+'</div><div class="pf"><button class="btn" id="wt-mode">'+(next==='apply'?'Uygulama moduna dön':'Planlama moduna geç')+'</button></div>');

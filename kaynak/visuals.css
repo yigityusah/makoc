@@ -386,6 +386,7 @@ body:not(.classic) #sum>.coach-line .coach-actions{margin:4px 0 0}
 .pmode-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
 .pmode-t b{font-size:.84rem;color:color-mix(in srgb,var(--mark) 70%,var(--ink));white-space:nowrap}
 .pmode-t small{font-size:.74rem;color:var(--muted);line-height:1.35}
+.pmode #pshift{margin-left:auto;background:none}
 .pmode .btn{position:relative;flex:none;min-height:34px;padding:5px 15px;border-radius:99px}
 .pmode .btn:after{content:"";position:absolute;inset:-5px -3px}
 #calview[data-mode=plan] #tasks :is(.card,.task-set){border-style:dashed}
