@@ -27,6 +27,41 @@ const StudyWeek = (() => {
     return {by,days,approximate,total:Object.values(days).reduce((a,b)=>a+b,0)};
   }
 
+  // Takvimdeki gün özeti için: hedefi olan dersler önce, sonra o hafta programda veya çalışılmış diğer dersler.
+  function targets(tasks,start) {
+    const stats=summary(tasks,start),names=new Set(Object.keys(stats.by));
+    for(const g of Object.keys(S.weekTargets||{}))if(goal(g,start))names.add(g);
+    const rows=[...names].map(g=>({g,target:goal(g,start),p:stats.by[g]?.p||0,d:stats.by[g]?.d||0})).filter(r=>r.target||r.p||r.d);
+    const order=(a,b)=>b.p-a.p||b.d-a.d||a.g.localeCompare(b.g,'tr');
+    const goals=rows.filter(r=>r.target).sort((a,b)=>b.target-a.target||order(a,b)),other=rows.filter(r=>!r.target).sort(order);
+    const sum=(list,k)=>list.reduce((n,r)=>n+r[k],0);
+    return {goals,other,total:{target:sum(goals,'target'),p:sum(goals,'p'),d:sum(goals,'d')},approximate:stats.approximate};
+  }
+  // Gün özetine dokununca açılan salt okunur sayfa. Düzenleme düğmesi yok; hedefler Hafta sekmesinde değişir.
+  function targetsHtml(r,range) {
+    const pct=(n,mx)=>mx?Math.min(100,100*n/mx).toFixed(1):0;
+    const value=(label,n)=>'<span>'+label+'<b>'+esc(fmt(n))+'</b></span>';
+    const row=({g,target,p,d})=>{
+      const mx=Math.max(target,p,d,1),reached=d>=target;
+      const plan=p<target?'Programda '+fmt(target-p)+' eksik':p>target?'Program hedefi '+fmt(p-target)+' aşıyor':'Program hedefle aynı';
+      return '<article class="wt-row'+(reached?' ok':'')+'" style="--dc:'+dcolor(g)+'">'+
+        '<div class="wt-head"><b><i class="dsw"></i>'+esc(g)+'</b><span class="wt-pct">%'+(reached?100:Math.min(99,Math.floor(100*d/target)))+'</span></div>'+
+        '<div class="wt-bars" style="--t:'+pct(target,mx)+'%" role="img" aria-label="'+esc(g+': hedef '+fmt(target)+', programda '+fmt(p)+', yapılan '+fmt(d))+'">'+
+        '<span class="wt-bar wt-p"><i style="width:'+pct(p,mx)+'%"></i></span><span class="wt-bar wt-d"><i style="width:'+pct(d,mx)+'%"></i></span></div>'+
+        '<div class="wt-vals">'+value('Hedef',target)+value('Programda',p)+value('Yapılan',d)+'</div>'+
+        '<div class="wt-gap">'+esc(plan)+' · '+(reached?'Hedefe ulaştın':esc('Hedefe '+fmt(target-d)+' kaldı'))+'</div></article>';
+    };
+    const t=r.total;
+    let h='<p class="wt-range">'+esc(range)+'</p>';
+    if(r.goals.length)h+='<div class="wt-total">'+value('Hedef',t.target)+value('Programda',t.p)+value('Yapılan',t.d)+'</div>'+
+      '<div class="wt-key"><span class="wt-p">Programda</span><span class="wt-d">Yapılan</span><span class="wt-t">Hedef</span></div>'+r.goals.map(row).join('');
+    else h+='<p class="hint">Bu hafta için ders hedefi yok. Hedefleri Hafta sekmesindeki “Haftalık ders hedefleri” bölümünden koyabilirsin.</p>';
+    if(r.other.length)h+='<h3 class="wt-sub">'+(r.goals.length?'Hedefsiz dersler':'Bu haftanın programı')+'</h3><div class="wt-other">'+
+      r.other.map(({g,p,d})=>'<div style="--dc:'+dcolor(g)+'"><b><i class="dsw"></i>'+esc(g)+'</b>'+value('Programda',p)+value('Yapılan',d)+'</div>').join('')+'</div>';
+    if(!r.goals.length&&!r.other.length)h+='<p class="hint">Bu haftada planlanmış ya da çalışılmış görev yok.</p>';
+    if(r.approximate)h+='<p class="hint">Yapılan sürenin '+esc(fmt(r.approximate))+' kadarı yaklaşık: yarım görevler ve süresi girilmeyenler.</p>';
+    return h;
+  }
   // Dizi en eski tam haftadan yeniye. Son tek bir yoğun haftanın etkisini sınırla.
   function pace(values) {
     const active=values.filter(n=>n>0).sort((a,b)=>a-b);
@@ -159,5 +194,5 @@ const StudyWeek = (() => {
     $('wh-new').onclick=()=>edit(start,options.find(g=>!goal(g,start))||options[0],options);
     $('weekview').querySelectorAll('[data-wh]').forEach(b=>b.onclick=()=>edit(start,names[+b.dataset.wh],options));
   }
-  return {draw,wire,summary,goal,pace,forecast,workedOn,work,library};
+  return {draw,wire,summary,targets,targetsHtml,goal,pace,forecast,workedOn,work,library};
 })();

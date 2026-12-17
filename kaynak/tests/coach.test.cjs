@@ -96,3 +96,16 @@ test('aynı gün ayrı deneme sayılır, sıfır hatalı alt konu sayılmaz, en 
   assert.equal(m.dates.length,3);
   assert.equal(m.last,today);
 });
+test('Önceliklendir: korunan, tekrar, ertelenen, zayıf konu, sonra kendi sıran',()=>{
+  const c=setup();
+  c.pinOf=()=>false;c.parUntouched=()=>true;c.accLow=a=>!!a&&a.low;c.dkey=t=>t.exam+' '+t.ders;
+  const base={cat:'sb',exam:'AYT',ders:'Matematik',konu:'Polinomlar',dk:30};
+  const p=(t,acc={},miss={})=>{const r=c.coachPriority({...base,...t},acc,miss);return [r.tier,r.why]};
+  assert.deepEqual(p({rid:'r'}),[0,'rutin, sabit, seri ya da başlanmış']);
+  assert.deepEqual(p({rev:{g:'x'}}),[1,'tekrar zamanı geldi']);
+  assert.deepEqual(p({shifts:[{from:'2026-12-10',to:'2026-12-12'},{from:'2026-12-12',to:'2026-12-14'}]}),[2,'2 kez ertelendi']);
+  assert.deepEqual(p({},{},{'AYT Matematik|Polinomlar':3}),[3,'denemelerde 3 yanlış/boş']);
+  assert.deepEqual(p({},{'AYT Matematik|0':{low:true}}),[3,'testlerde doğruluk düşük']);
+  assert.deepEqual(p({cat:'video'}),[4,'konu anlatımı']);
+  assert.deepEqual(p({}),[4,'senin sıran']);
+});

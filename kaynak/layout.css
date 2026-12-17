@@ -115,3 +115,10 @@ html.t-oky #sum .vsky .sail{height:54px;max-width:44px}
   #sum .vstrip:has(#coach-day){padding-right:6px}
   #sum .vstrip #coach-day{padding:4px 10px 4px 8px;font-size:.74rem}
 }
+
+/* Planlama modu: gün özeti planı gösterir, gökyüzüne ince bir plan ızgarası düşer. */
+#sum .vsky.vplan:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background:repeating-linear-gradient(0deg,#ffffff1a 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,#ffffff1a 0 1px,transparent 1px 14px)}
+#sum .vmode{display:inline-block;margin-right:7px;padding:1px 8px;border-radius:99px;background:#ffffff2e;color:#fff;font-size:.68rem;font-weight:750;letter-spacing:.02em;vertical-align:1px}
+#sum .vgauge.v100 b{font-size:.76rem;letter-spacing:-.06em}
+#calview[data-mode=plan] #sum{border-color:color-mix(in srgb,var(--mark) 45%,var(--line))}

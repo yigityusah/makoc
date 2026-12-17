@@ -1092,6 +1092,7 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
       <section class="sum" id="sum"></section>
       </div>
       <div class="rcol">
+      <div class="pmode" id="pmode" hidden></div>
       <div class="listh"><h3 id="lh">Görevler</h3><span class="hint lhint">Basılı tut + sürükle: kopyala<br>Çift dokun + sürükle: taşı</span><label class="csort"><span class="sr">Sırala</span><select id="csort" aria-label="Görevleri sırala"></select></label></div>
       <div id="carry"></div>
       <div id="planbar" class="carry planbar" hidden></div>
@@ -1114,7 +1115,7 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
 </div><button class="fab" id="fab" aria-label="Görev ekle"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></nav>
 
 <div id="sheetwrap" hidden><div class="scrim" id="scrim"></div><div class="panel" role="dialog" aria-modal="true" id="panel"></div></div>
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
 const SRC=/*DATA*/;
@@ -1189,7 +1190,7 @@ const kLocal=()=>{try{localStorage.setItem(KLS,JSON.stringify({s:SRC.filter(x=>x
 try{const z=JSON.parse(localStorage.getItem(KLS)||'null');if(z){addSrcs(z.s||[]);KDEL=z.del||[]}}catch(e){}
 
 let S={...DEF,lv:{...DEF.lv},ty:{...DEF.ty},last:{}}, T={};  // T: id -> task
-let today=iso(new Date()), cur=today, weekStart=null, view='cal', edit=false, dropMode='move';
+let today=iso(new Date()), cur=today, weekStart=null, view='cal', calMode='apply'; // Takvim modu: 'apply' (Uygulama, açılışta hep bu) veya 'plan' (Planlama). Kaydedilmez.
 const perQ=it=>it.lv&&S.lv[it.lv]!=null?S.lv[it.lv]:(S.ty[it.tur]??1.5);
 const itemMin=(it,sp,raw)=>it.src.type==='video'?it.sn/60/(sp||S.speed)*(raw?1:facFor(it.src.exam+' '+it.src.ders,'video')):it.soru*perQ(it)*(raw?1:facFor(it.src.exam+' '+it.src.ders,'sb')*tyFac(it));
 const SPEEDS=[1,1.25,1.5,1.75,2];
@@ -1380,7 +1381,7 @@ function names(t,fullTests=false){const its=t.cat==='den'?[]:(t.refs||[]).map(r=
   const sn=new Set(t.done?[]:(t.seen||[])),sh=fullTests?its:its.slice(0,8);return '<span class="chips">'+sh.map(it=>'<i'+(sn.has(it.k)?' class="sn"':'')+'>'+esc(fullTests?it.ad:short(it))+'</i>').join('')+(!fullTests&&its.length>8?'<i>+'+(its.length-8)+'</i>':'')+'</span>'}
 let _cySel={},_cyDay='',_cyOpen=false,_cyOlder=false;
 function renderCarry(){const el=$('carry');if(!el)return;let hide='';try{hide=localStorage.getItem('mk-lo-hide')||''}catch(e){}
-  const backlog=cur===today&&!edit&&hide!==today?Object.values(T).filter(t=>!t.done&&!t.rid&&t.date<today&&!(t.pp&&S.plans?.[t.pp])).sort((a,b)=>a.date.localeCompare(b.date)||(a.order??0)-(b.order??0)):[];
+  const backlog=cur===today&&calMode==='plan'&&hide!==today?Object.values(T).filter(t=>!t.done&&!t.rid&&t.date<today&&!(t.pp&&S.plans?.[t.pp])).sort((a,b)=>a.date.localeCompare(b.date)||(a.order??0)-(b.order??0)):[];
   if(!backlog.length){el.innerHTML='';return}
   if(_cyDay!==today){_cyDay=today;_cySel={};_cyOlder=false}
   const cutoff=addD(today,-7),older=backlog.filter(t=>t.date<cutoff),lo=_cyOlder?backlog:backlog.filter(t=>t.date>=cutoff);
@@ -1429,27 +1430,37 @@ let _dprev=null;
 /*PHOTO*/
 function renderDay(){
   renderCarry();try{planBar()}catch(e){}renderHead();try{INSTALL_UI()}catch(e){}
+  const planning=calMode==='plan';
   const ts=viewTasks(cur),done=ts.reduce((a,t)=>a+spent(t),0),plan=ts.reduce((a,t)=>a+(+t.dk||0),0),goal=S.target*60;
   const previous=_dprev?.date===cur?_dprev.ratio:0;
-  _dprev={date:cur,ratio:goal?Math.min(1,done/goal):0};
+  _dprev={date:cur,ratio:goal?Math.min(1,(planning?plan:done)/goal):0};
   const count=ts.filter(t=>t.done).length;
-  $('sum').innerHTML=Visual.day({done,plan,goal,count,total:ts.length,previous,ocean:S.tema==='oky'});
-  const describe=(query,label)=>{
-    const el=$('sum').querySelector(query);
-    if(el){el.setAttribute('role','img');el.setAttribute('aria-label',label)}
-  };
-  describe('.sea-count',ts.length+' görevden '+count+' tanesi tamamlandı');
-  describe('.vgauge','Günlük hedefin tamamlanma oranı yüzde '+(goal?Math.min(100,Math.round(100*done/goal)):0));
-  if(cur===today&&ts.some(t=>!t.done)){
+  $('sum').innerHTML=Visual.day({done,plan,goal,count,total:ts.length,previous,ocean:S.tema==='oky',mode:calMode});
+  const sea=$('sum').querySelector('.sea-count');
+  if(sea){sea.setAttribute('role','img');sea.setAttribute('aria-label',ts.length+' görevden '+count+' tanesi tamamlandı')}
+  // Halka bir düğmedir: dokununca haftalık ders hedefleri, iki kez dokununca (veya Enter) mod değişir.
+  const ring=$('sum').querySelector('.vgauge,.pring');
+  if(ring){const pct=goal?Math.min(100,Math.round(100*(planning?plan:done)/goal)):0;
+    ring.setAttribute('role','button');ring.tabIndex=0;
+    ring.classList.toggle('v100',pct>=100);
+    ring.setAttribute('aria-label',(planning?'Plan, günlük hedefin yüzde '+pct+'i':'Günlük hedefin yüzde '+pct+'i tamamlandı')+'. '+(planning?'Planlama':'Uygulama')+' modu. Haftalık ders hedeflerini açar; mod değiştirme düğmesi orada.')}
+  if(planning&&cur===today&&ts.some(t=>!t.done)){
     const strip=$('sum').querySelector('.vstrip');
     (strip||$('sum')).insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day" aria-label="Bugün için önceliklendir">'+Visual.icon('spark')+(strip?' Önceliklendir':' Bugün için önceliklendir')+'</button>');
     $('coach-day').onclick=()=>openSchedule();
   }
-  renderWarmTests();
+  if(planning)renderWarmTests();
+  // Planlama şeridi; Uygulama'da yalnızca ilk kez, modun nasıl değiştiğini anlatan bir ipucu.
+  let tip=false;try{tip=!planning&&localStorage.getItem('mk-mode-tip')!=='1'}catch(e){}
+  const pm=$('pmode');pm.hidden=!planning&&!tip;pm.classList.toggle('tip',tip);
+  pm.innerHTML=planning?'<span class="pmode-t"><b>Planlama modu</b><small>Dokun: düzenle · Bitince halkaya iki kez dokun</small></span><button type="button" class="btn sm" id="pmode-done">Bitti</button>':
+    tip?'<span class="pmode-t"><b>Yeni: iki mod</b><small>Program hazırlamak için halkaya iki kez dokun. Uygulamada görevlere dokunup süreyi girersin.</small></span><button type="button" class="btn sm" id="pmode-done">Tamam</button>':'';
+  if(!pm.hidden)$('pmode-done').onclick=()=>{if(planning)setCalMode('apply');else{try{localStorage.setItem('mk-mode-tip','1')}catch(e){}render()}};
   $('lh').textContent=ts.length?(Visual.classic?ts.length+' görev':'Görevler · '+ts.length):'Görevler';
+  document.querySelector('#calview .lhint').innerHTML=planning?'Basılı tut + sürükle: kopyala<br>Çift dokun + sürükle: taşı':'Dokun: süreyi gir';
   const cs=$('csort'),sm=S.csort||'m';cs.innerHTML=CSORT.map(([v,l])=>'<option value="'+v+'"'+(v===sm?' selected':'')+'>'+(v==='m'?(sm==='m'?'Sırala':l):v===sm?'↕ '+CSORT_SHORT[v]:l)+'</option>').join('');cs.closest('.csort').hidden=ts.length<2;cs.classList.toggle('on',sm!=='m');
-  if(!ts.length){$('tasks').innerHTML=Visual.empty(edit);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
-  $('tasks').innerHTML=(edit?ts.map(t=>[t]):taskGroups(ts,sm)).map(taskSet).join('');
+  if(!ts.length){$('tasks').innerHTML=Visual.empty(calMode);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
+  $('tasks').innerHTML=taskGroups(ts,sm).map(taskSet).join('');
 }
 // Yalnız günlük listeyi grupla. Plan, analiz, sonuç ve tekrar kayıtları tekil kalır.
 function taskGroups(tasks,mode){
@@ -1500,12 +1511,11 @@ function dayCard(t,group){
     const state=t.done?'done':((t.cat==='sb'||t.cat==='video')&&seenN(t))||+t.pact>0?'part':'';
     const ocean=S.tema==='oky';
     const flags=(pinOf(t)?'<span class="pinm" aria-label="Hep üstte">'+PIN+'</span>':'')+(t.rid?' <span class="rk" aria-label="Rutin">'+Visual.icon('repeat')+'</span>':'');
-    return '<div class="card cat-'+t.cat+(state?' '+state:'')+(edit?' edit':'')+'" data-id="'+t.id+'" style="--dc:'+dcolor(dkey(t))+'">'+
-    (edit?'<button class="handle" aria-label="Sürükle">≡</button>':'')+
+    return '<div class="card cat-'+t.cat+(state?' '+state:'')+'" data-id="'+t.id+'" style="--dc:'+dcolor(dkey(t))+'">'+
     '<button class="main" data-act="open"><span class="ck">'+(group?flags:Visual.icon(t.done&&!ocean?'done':t.mq?'makonu':t.cat)+flags+(t.mq?'Makonu':CATS[t.cat])+(t.ders?' · '+esc(dkey(t)):''))+'</span>'+
     (group?groupedText(t,group.shared):'<span class="ct">'+esc(t.title)+'</span><span class="cs">'+esc(subline(t))+'</span>'+names(t))+'</button>'+
     '<div class="right">'+(ocean?Visual.taskStatus(state):group&&state?'<span class="set-status">'+(state==='done'?'Tamamlandı':'Yarım')+'</span>':'')+'<span class="dur num">'+(t.done&&t.actual!=null?esc(fmt(t.actual))+'<span class="act">plan '+esc(fmt(+t.dk||0))+'</span>':esc(fmt(+t.dk||0)))+'</span><button class="more" data-act="more" aria-label="Hızlı işlemler" aria-haspopup="dialog">'+DOTS+'</button></div>'+
-    (edit?'<div class="edtools"><button data-act="cpnext">Yarına kopyala</button><button data-act="mvnext">Yarına taşı</button><button data-act="edit">Düzenle</button><button data-act="del">Sil</button></div>':'')+'</div>';
+    '</div>';
 }
 /* ---------- İlerleme ---------- */
 /* Konu ağırlıkları: 2018–2026 YKS konu dağılımı tablolarının (unirehberi.com) yıllık ortalaması.
@@ -2344,7 +2354,7 @@ function wirePlanCards(root){root.querySelectorAll('[data-pflow]').forEach(b=>b.
   root.querySelectorAll('[data-pgo]').forEach(b=>b.onclick=e=>{e.stopPropagation();const pl=S.plans?.[b.dataset.pgo];if(!pl)return;view='prog';pvInit();PV.src=(pl.src||[])[0]||null;render();scrollTo({top:0})})}
 /* takvim: bugün geride kalan planlar */
 function planBar(){const el=$('planbar');if(!el)return;let off='';try{off=localStorage.getItem('mk-pbar')||''}catch(e){}
-  const pls=view==='cal'&&cur===today&&off!==today?PLANS():[],st=pls.length?itemStatus():null,L=pls.map(pl=>({pl,x:planStat(pl,st)})).filter(o=>o.x.behind>0);
+  const pls=view==='cal'&&calMode==='plan'&&cur===today&&off!==today?PLANS():[],st=pls.length?itemStatus():null,L=pls.map(pl=>({pl,x:planStat(pl,st)})).filter(o=>o.x.behind>0);
   el.hidden=!L.length;if(!L.length){el.innerHTML='';return}
   el.innerHTML='<div class="pbh"><b>Plan geride kaldı</b><button class="linkbtn" id="pbhide">Bugün gizle</button></div>'+L.slice(0,3).map(o=>'<div class="pbr"><span><b>'+esc(planName(o.pl))+'</b><span class="m">'+o.x.behind+' '+esc(planUnit(o.pl))+' kaçtı</span></span><button class="btn sm primary" data-pflow="'+o.pl.id+'">Planı kaydır</button></div>').join('')+
     (L.length>3?'<p class="hint" style="margin:0">ve '+(L.length-3)+' plan daha · İlerleme’de</p>':'');
@@ -2777,7 +2787,10 @@ function animIn(){if(view==='makonu'||document.documentElement.classList.contain
   const sx=swipeDir?swipeDir*36+'px':'0px',sy=swipeDir?'0px':'10px';swipeDir=0;
   els.forEach((e,i)=>{e.style.setProperty('--i',i);e.style.setProperty('--sx',sx);e.style.setProperty('--sy',sy);e.classList.add('ain')});setTimeout(()=>els.forEach(e=>e.classList.remove('ain')),1100)}
 function render0(){try{revBadge()}catch(e){}
-  document.querySelectorAll('.tb').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));try{window.TBP&&requestAnimationFrame(TBP)}catch(e){}
+  const capply=view==='cal'&&calMode!=='plan',fabMove=document.body.classList.contains('cal-apply')!==capply;$('calview').dataset.mode=calMode;
+  // + düğmesi genişlerken/daralırken göstergeyi hemen ölçme; geçiş bitince (transitionend) ya da yedek süreyle yerleştir.
+  if(fabMove){document.body.classList.toggle('cal-apply',capply);setTimeout(()=>{try{window.TBP&&TBP()}catch(e){}},460)}
+  document.querySelectorAll('.tb').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));try{if(!fabMove)window.TBP&&requestAnimationFrame(TBP)}catch(e){}
   $('calview').hidden=view!=='cal';$('progview').hidden=view!=='prog';$('weekview').hidden=view!=='week';$('denview').hidden=view!=='den';
   Makonu.display();if(view==='makonu')return;
   if(view==='prog'){renderProg();return}if(view==='week'){renderWeekView();return}if(view==='den'){renderDen();return}
@@ -2901,6 +2914,9 @@ $('days').onclick=e=>{const b=e.target.closest('.day');if(!b||drag)return;cur=b.
 $('prev').onclick=()=>{weekStart=addD(weekStart,-7);cur=weekStart;render()};
 $('next').onclick=()=>{weekStart=addD(weekStart,7);cur=weekStart;render()};
 document.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{view=b.dataset.v;render();scrollTo({top:0})});
+// Açılış hep Uygulama: + düğmesi daha ilk çizimde gizli olsun, kayarak kaybolmasın.
+document.body.classList.toggle('cal-apply',view==='cal'&&calMode!=='plan');
+$('fab').addEventListener('transitionend',e=>{if(e.propertyName==='width')try{window.TBP&&TBP()}catch(x){}});
 /* cam alt çubuk: kayan baloncuk, sürükleme, kaydırınca küçülme */
 (function(){const nav=$('tabbar'),inn=$('tbin'),ind=inn.querySelector('.tbi'),tbs=[...inn.querySelectorAll('.tb')];let dr=null,sup=0,lastY=scrollY,acc=0;
   const sel=()=>inn.querySelector('.tb[aria-selected="true"]')||tbs[0];
@@ -2922,7 +2938,7 @@ document.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{view=b.dataset.v;rend
   addEventListener('resize',()=>snap());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(snap);setTimeout(snap,60);snap()})();
 
 $('setbtn').onclick=openSettings;$('bellbtn').onclick=openNotif;
-$('fab').onclick=()=>view==='makonu'?Makonu.open('/ekle'):openAdd();
+$('fab').onclick=()=>{if(view==='makonu')Makonu.open('/ekle');else if(!(view==='cal'&&calMode!=='plan'))openAdd()};
 /* ---------- bugün butonu, kaydırma, uzun basma ---------- */
 $('month').addEventListener('click',e=>{if(e.target.id==='gotoday'){swipeDir=cur<today?1:-1;cur=today;weekStart=monday(today);monthCur=today.slice(0,7);buzz(6);render()}
   else if(e.target.id==='mtog'){buzz(6);setMonth(!monthOpen)}});
@@ -2930,7 +2946,7 @@ $('mview').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(b.id==='mprev'||b.id==='mnext'){monthCur=mShift(monthCur,b.id==='mprev'?-1:1);_rutEnd='';render();return}
   if(b.dataset.d){cur=b.dataset.d;weekStart=monday(cur);monthCur=cur.slice(0,7);buzz(5);render()}});
 (function(){let sx=0,sy=0,st=0,inWeek=false,inMonth=false,ok=false;const cv=$('calview');
-  cv.addEventListener('touchstart',e=>{ok=!edit&&e.touches.length===1&&!e.target.closest('input,select,textarea,.edtools');if(!ok)return;const t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();inWeek=!!e.target.closest('.week');inMonth=!!e.target.closest('#mview')},{passive:true});
+  cv.addEventListener('touchstart',e=>{ok=e.touches.length===1&&!e.target.closest('input,select,textarea');if(!ok)return;const t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();inWeek=!!e.target.closest('.week');inMonth=!!e.target.closest('#mview')},{passive:true});
   cv.addEventListener('touchend',e=>{if(!ok)return;ok=false;if(lp.fired||lp.dbl||drag)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
     if(Date.now()-st>700||Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx)*0.6)return;const dir=dx<0?1:-1;clearTimeout(lp.t);
     if(inMonth){monthCur=mShift(monthCur,dir);_rutEnd='';render();return}
@@ -2938,19 +2954,19 @@ $('mview').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     swipeDir=dir;render()},{passive:true})})();
 const lp={t:0,x:0,y:0,fired:false,armed:false,card:null,pid:0,dbl:false,swallow:false,last:{id:'',at:0}};let pendOpen=0,ghostUntil=0;
 /* çift dokunuşla açılan sayfaya, aynı dokunuşun 'hayalet' tıklaması düşmesin */
-document.addEventListener('click',e=>{if(Date.now()<ghostUntil){ghostUntil=0;e.stopImmediatePropagation();e.preventDefault()}},true);
-$('tasks').addEventListener('pointerdown',e=>{if(e.button>0)return;const c=e.target.closest('.card');if(!c||e.target.closest('.tick,.more'))return;
+document.addEventListener('click',e=>{if(Date.now()<ghostUntil){ghostUntil=0;lp.swallow=false;e.stopImmediatePropagation();e.preventDefault()}},true);
+$('tasks').addEventListener('pointerdown',e=>{if(e.button>0||calMode!=='plan')return;const c=e.target.closest('.card');if(!c||e.target.closest('.tick,.more')){lp.fired=false;lp.swallow=false;return}
   lp.x=e.clientX;lp.y=e.clientY;lp.fired=false;lp.armed=false;lp.swallow=false;lp.card=c;lp.pid=e.pointerId;clearTimeout(lp.t);
   lp.dbl=lp.last.id===c.dataset.id&&Date.now()-lp.last.at<320;
   if(lp.dbl){clearTimeout(pendOpen);lp.swallow=true;buzz(10);c.classList.add('lifted');try{c.setPointerCapture(lp.pid)}catch(x){}return}
   lp.t=setTimeout(()=>{if(!c.isConnected)return;lp.fired=true;lp.armed=true;buzz(15);c.classList.add('lifted');try{c.setPointerCapture(lp.pid)}catch(x){}},450)});
-$('tasks').addEventListener('pointermove',e=>{const m=Math.abs(e.clientX-lp.x)+Math.abs(e.clientY-lp.y);
+$('tasks').addEventListener('pointermove',e=>{if(calMode!=='plan'||!lp.card)return;const m=Math.abs(e.clientX-lp.x)+Math.abs(e.clientY-lp.y);
   if(lp.dbl&&!drag){if(m>8){lp.card.classList.remove('lifted');startDrag(lp.card,'move')}return}
   if(lp.armed&&!drag){if(m>8){lp.armed=false;lp.card.classList.remove('lifted');startDrag(lp.card,'copy')}return}
   if(!lp.fired&&m>10)clearTimeout(lp.t)});
-$('tasks').addEventListener('pointerup',e=>{clearTimeout(lp.t);const c=lp.card;
-  if(lp.dbl){lp.dbl=false;lp.last={id:'',at:0};c&&c.classList.remove('lifted');if(!drag){const t=c&&T[c.dataset.id];if(t){ghostUntil=Date.now()+450;openTask(t)}}return}
-  if(lp.armed){lp.armed=false;c.classList.remove('lifted');const t=T[c.dataset.id];if(t)openQuick(t);return}
+$('tasks').addEventListener('pointerup',e=>{clearTimeout(lp.t);if(calMode!=='plan')return;const c=lp.card;
+  if(lp.dbl){lp.dbl=false;lp.last={id:'',at:0};c&&c.classList.remove('lifted');if(!drag){const t=c&&T[c.dataset.id];if(t){ghostUntil=Date.now()+450;openAdd(t)}}return}
+  if(lp.armed){lp.armed=false;c.classList.remove('lifted');const t=T[c.dataset.id];if(t){ghostUntil=Date.now()+450;openQuick(t)}setTimeout(()=>{lp.fired=false},350);return}
   if(!lp.fired&&c&&Math.abs(e.clientX-lp.x)+Math.abs(e.clientY-lp.y)<10)lp.last={id:c.dataset.id,at:Date.now()}});
 $('tasks').addEventListener('pointercancel',()=>{clearTimeout(lp.t);lp.dbl=false;if(lp.armed){lp.armed=false}lp.card&&lp.card.classList.remove('lifted')});
 $('tasks').addEventListener('touchmove',e=>{if(lp.armed||lp.dbl||drag)e.preventDefault()},{passive:false});
@@ -2959,7 +2975,6 @@ $('tasks').addEventListener('click',e=>{if(lp.fired||lp.swallow){lp.fired=false;
 $('tasks').addEventListener('contextmenu',e=>{if(e.target.closest('.card'))e.preventDefault()});
 const ytUrl=it=>it.yt?'https://youtu.be/'+it.yt:'https://www.youtube.com/results?search_query='+encodeURIComponent(it.src.name+' '+it.ad);
 const TUR={a:'Konu anlatımı',s:'Soru çözümü',k:'Shorts'},PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
-const openTask=t=>t.cat==='video'&&(t.refs||[]).length?openVid(t):openAdd(t);
 function openVid(t0){const id=t0.id,g=()=>T[id]||t0;
   const body=()=>{const t=g(),sp=t.speed||S.speed,its=(t.refs||[]).map(r=>ITEM[r]).filter(Boolean),sn=new Set(t.done?t.refs:(t.seen||[])),n=its.filter(it=>sn.has(it.k)).length;
     const left=its.filter(it=>!sn.has(it.k)).reduce((a,it)=>a+it.sn/60/sp,0);
@@ -2972,11 +2987,11 @@ function openVid(t0){const id=t0.id,g=()=>T[id]||t0;
         '<a class="yt" href="'+esc(ytUrl(it))+'" target="_blank" rel="noopener" aria-label="'+esc(it.ad)+' – YouTube’da izle">'+PLAY+(it.yt?'İzle':'Ara')+'</a></div>'}).join('')+'</div>'+
       '<p class="hint" style="margin:0">'+(t.done?'Görev tamamlandı; bu videoların hepsi izlendi sayılıyor.':(n<its.length?'Kalan: '+esc(fmt(left))+' ('+sp+'x). ':'')+'<b>İzle</b> videoyu YouTube’da açar. İzlediklerine dokunup işaretle; konu ilerlemene işlenir.')+'</p>'};
   const foot=()=>{const t=g(),all=!t.done&&seenN(t)===(t.refs||[]).length;
-    return '<div class="vfoot"><button class="btn" id="vedit">Düzenle</button><button class="btn '+(t.done?'':'primary')+'" id="vdone">'+(t.done?'Tamamlanmadı yap':all?'Hepsi izlendi · Tamamla':'Tamamla')+'</button></div>'};
+    return '<div class="vfoot">'+(calMode==='plan'?'<button class="btn" id="vedit">Düzenle</button>':'')+'<button class="btn '+(t.done?'':'primary')+'" id="vdone">'+(t.done?'Tamamlanmadı yap':all?'Hepsi izlendi · Tamamla':'Tamamla')+'</button></div>'};
   openSheet('<div class="ph"><h2>'+esc(g().title)+'</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="vbody">'+body()+'</div><div class="pf" id="vpf">'+foot()+'</div>');
   $('close').onclick=closeSheet;
   const wireF=()=>{if($('mk-video-focus'))$('mk-video-focus').onclick=()=>Makrono.remember(g());
-    $('vedit').onclick=()=>openAdd(g());
+    if($('vedit'))$('vedit').onclick=()=>openAdd(g());
     $('vdone').onclick=()=>{const t=g();if(t.done){const old={finishedOn:t.finishedOn,grade:t.grade,actual:t.actual};t.done=false;delete t.actual;put(t);render();closeSheet();toast('Tamamlanma kaldırıldı',()=>{t.done=true;t.finishedOn=old.finishedOn;t.grade=old.grade;if(old.actual!=null)t.actual=old.actual;put(t);render()});return}
       closeSheet();setTimeout(()=>openDone(g()),200)}};wireF();
   $('vbody').addEventListener('click',e=>{if(e.target.closest('.yt'))return;const row=e.target.closest('.vrow');if(!row)return;const t=g();if(t.done)return;
@@ -3389,19 +3404,22 @@ function shiftTaskSeries(task){
   });
 }
 
-function openQuick(t){const lbl=t.done?'Tamamlanmadı yap':'Tamamla',R=t.rid&&(S.rut||{})[t.rid];
+function openQuick(t){const lbl=t.done?'Tamamlanmadı yap':'Tamamla',R=t.rid&&(S.rut||{})[t.rid],planning=calMode==='plan';
+  // Uygulama: yalnız işaretleme. Planlama: yalnız programı değiştiren işlemler.
   openSheet('<div class="ph"><h2>'+esc(t.title)+'</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb"><div class="qa">'+
-    '<div class="qrow"><button class="btn'+(t.done?'':' primary')+'" data-q="done">'+lbl+'</button><button class="btn" data-q="edit">Düzenle</button></div>'+
+    (planning?'<button class="btn primary" data-q="edit">Düzenle</button>'+
     '<button class="btn qpin'+(pinOf(t)?' on':'')+'" data-q="pin">'+PIN+(pinOf(t)?'Hep üstte olmasın':'Takvimde hep üstte göster')+'</button>'+
-    (t.cat==='gd'&&t.done?'<button class="btn primary" data-q="karne">'+(t.den&&D[t.den]?'Karneyi aç':'Karne ekle')+'</button>':'')+
     '<div class="qrow"><button class="btn" data-q="mv">Yarına taşı</button><button class="btn" data-q="cp">Yarına kopyala</button></div>'+
     seriesShiftButton(t)+
     '<div class="qlab">Başka bir güne</div><div class="qd"><input type="date" id="qdate" value="'+addD(t.date,1)+'" aria-label="Gün"><button class="btn" data-q="mvd">Taşı</button><button class="btn" data-q="cpd">Kopyala</button></div>'+
     (R?'<button class="btn" data-q="rut">Rutini düzenle <span class="m">· '+esc(daysLbl(R.days||[]))+'</span></button>':'')+
-    '<button class="btn danger" data-q="del">'+(t.rid?'Sadece bu günü sil':'Sil')+'</button></div></div>');
+    '<button class="btn danger" data-q="del">'+(t.rid?'Sadece bu günü sil':'Sil')+'</button>':
+    '<button class="btn'+(t.done?'':' primary')+'" data-q="done">'+lbl+'</button>'+
+    (t.cat==='gd'&&t.done?'<button class="btn primary" data-q="karne">'+(t.den&&D[t.den]?'Karneyi aç':'Karne ekle')+'</button>':'')+
+    '<p class="hint qmode">Taşımak, düzenlemek veya silmek için Planlama moduna geç: halkaya iki kez dokun.</p>')+'</div></div>');
   $('close').onclick=closeSheet;
   wireSeriesShift();
-  $('panel').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q,d=$('qdate').value;
+  $('panel').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q,d=$('qdate')?.value;
     if(q==='edit'){openAdd(t);return}
     if(q==='pin'){closeSheet();togglePin(t);return}
     if(q==='rut'){openRut(t.rid);return}
@@ -3412,22 +3430,17 @@ function openQuick(t){const lbl=t.done?'Tamamlanmadı yap':'Tamamla',R=t.rid&&(S
     if(q==='cpd'||q==='mvd'){if(!d){$('qdate').focus();return}if(q==='cpd'){const n=copyTo(t,d);closeSheet();render();toast(nice(d)+' gününe kopyalandı',()=>{del(n.id);render()})}else askMove([t],d);return}
     if(q==='del'){if(!armDel(b))return;const old=del(t.id);closeSheet();render();toast('Görev silindi',()=>{put(old);render()})}})}
 $('tasks').addEventListener('click',e=>{
-  const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.card').dataset.id,t=T[id];if(!t)return;
+  const b=e.target.closest('[data-act]'),card=b&&b.closest('.card'),t=card&&T[card.dataset.id];if(!t)return;
   const a=b.dataset.act;
   if(a==='more'){openQuick(t);return}
-  if(a==='edit'){openAdd(t);return}
-  if(a==='tick'){if(t.done){const old={finishedOn:t.finishedOn,grade:t.grade,actual:t.actual,karne:t.karne};t.done=false;delete t.actual;put(t);buzz(8);
-      toast('Tamamlanma kaldırıldı',()=>{t.done=true;t.finishedOn=old.finishedOn;t.grade=old.grade;if(old.actual!=null)t.actual=old.actual;if(old.karne)t.karne=old.karne;put(t);render()})}else{openDone(t);return}}
-  else if(a==='open'){clearTimeout(pendOpen);pendOpen=setTimeout(()=>{if(!drag&&!lp.dbl)(!t.done&&t.cat==='video'&&(t.refs||[]).length?openVid(t):openDone(t))},260);return}
-  else if(a==='cpnext'){copyTo(t,addD(t.date,1));toast('Yarına kopyalandı')}
-  else if(a==='mvnext'){askMove([t],addD(t.date,1));return}
-  else if(a==='del'){if(!armDel(b))return;const old=del(id);toast('Görev silindi',()=>{put(old);render()})}
-  render();
+  // Tek dokunuş biraz bekler: çift dokunuş (Planlama'da taşıma) ya da hızlı ikinci dokunuş açılan sayfaya düşmesin.
+  if(a==='open'){clearTimeout(pendOpen);pendOpen=setTimeout(()=>{if(drag||lp.dbl)return;
+    if(calMode==='plan')openAdd(t);else(!t.done&&t.cat==='video'&&(t.refs||[]).length?openVid(t):openDone(t))},260)}
 });
 
 /* ---------- sürükle bırak ---------- */
 let drag=null;
-function startDrag(card,mode){const r=card.getBoundingClientRect(),g=card.cloneNode(true);g.dataset.mode=mode==='move'?'Taşı':'Kopyala';buzz(8);
+function startDrag(card,mode){if(calMode!=='plan')return;const r=card.getBoundingClientRect(),g=card.cloneNode(true);g.dataset.mode=mode==='move'?'Taşı':'Kopyala';buzz(8);
   g.classList.add('ghost');g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.appendChild(g);
   card.classList.add('dragging');$('calview').classList.add('dragmode');drag={id:card.dataset.id,card,g,mode,dx:lp.x-r.left,dy:lp.y-r.top,target:null};$('calview').classList.toggle('dragcopy',mode==='copy')}
 document.addEventListener('pointermove',e=>{
@@ -3445,7 +3458,9 @@ document.addEventListener('pointermove',e=>{
     const ins=document.createElement('div');ins.className='ins';cards[idx]?cards[idx].before(ins):$('tasks').appendChild(ins);drag.target={idx}}
 });
 document.addEventListener('pointerup',()=>{
-  if(!drag)return;const d=drag;drag=null;d.g.remove();d.card.classList.remove('dragging');$('calview').classList.remove('dragmode','dragcopy');
+  if(!drag)return;const d=drag;drag=null;d.g.remove();
+  // Uzun basmanın bayrağı sürüklemeden sonra kalırsa sonraki kaydırma ve dokunuş yutulur.
+  setTimeout(()=>{if(!drag)lp.fired=false},350);d.card.classList.remove('dragging');$('calview').classList.remove('dragmode','dragcopy');
   document.querySelectorAll('.day.drop,.mc.drop').forEach(x=>x.classList.remove('drop'));document.querySelectorAll('.ins').forEach(x=>x.remove());
   const t=T[d.id];if(!t||!d.target)return render();
   if(d.target.day){
@@ -3453,12 +3468,43 @@ document.addEventListener('pointerup',()=>{
     else if(d.target.day!==t.date){if(mvAsk(t,d.target.day)){setTimeout(()=>askMove([t],d.target.day),0);return render()}const o=moveTo(t,d.target.day);toast(nice(d.target.day)+' gününe taşındı',()=>{unmove(t,o);render()})}
   }else{
     // Bırakma konumu grupların ekrandaki sırasını kullanır.
-    const list=viewTasks(cur),ts=(edit?list:taskGroups(list,S.csort||'m').flat()).filter(x=>x.id!==t.id);
+    const list=viewTasks(cur),ts=taskGroups(list,S.csort||'m').flat().filter(x=>x.id!==t.id);
     ts.splice(d.target.idx,0,t);ts.forEach((x,i)=>{if(x.order!==i){x.order=i;put(x)}});
     if((S.csort||'m')!=='m'){S.csort='m';saveSettings();toast('Sıralama “Benim sıram”a döndü')}
   }
   setTimeout(render,0);
 });
+
+/* ---------- Takvim modları ve gün özeti ---------- */
+function setCalMode(m){if(m===calMode||drag)return;try{localStorage.setItem('mk-mode-tip','1')}catch(e){}
+  const focus=document.activeElement?.closest?.('#sum .vgauge,#sum .pring');
+  calMode=m;clearTimeout(pendOpen);clearTimeout(lp.t);
+  Object.assign(lp,{fired:false,armed:false,dbl:false,swallow:false,card:null,last:{id:'',at:0}});
+  buzz(15);render();
+  if(focus)$('sum').querySelector('.vgauge,.pring')?.focus();
+  // Bekleyen "Geri al" bildirimini silme.
+  if($('toast').hidden||!$('undo'))toast(m==='plan'?'Planlama modu: ekle, düzenle, taşı':'Uygulama modu: göreve dokun, süreyi gir');
+}
+// coachSheet bekleyen "Geri al" bildirimini gizlerdi; bu sayfa bildirime dokunmaz.
+function openWeekTargets(day,key){const start=monday(day),r=StudyWeek.targets(Object.values(T),start),next=calMode==='plan'?'apply':'plan';
+  openSheet('<div class="ph"><h2>Haftalık ders hedefleri</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+
+    StudyWeek.targetsHtml(r,dmy(start)+' – '+dmy(addD(start,6)))+'</div><div class="pf"><button class="btn" id="wt-mode">'+(next==='apply'?'Uygulama moduna dön':'Planlama moduna geç')+'</button></div>');
+  $('close').onclick=closeSheet;
+  $('wt-mode').onclick=()=>{closeSheet();setCalMode(next)};
+  if(key)$('wt-mode').focus()}
+(function(){const WIN=320,sum=$('sum');let last=0,timer=0,quiet=0;
+  const ringOf=e=>e.target.closest?.('.vgauge,.pring');
+  sum.addEventListener('click',e=>{
+    if(e.target.closest('button,a,input,select,textarea,summary,details,label,.coach-line'))return;
+    if(!ringOf(e)){clearTimeout(timer);last=0;openWeekTargets(cur);return}
+    const now=Date.now();if(now<quiet)return;
+    if(now-last<WIN){clearTimeout(timer);last=0;quiet=now+WIN;setCalMode(calMode==='plan'?'apply':'plan');return}
+    last=now;const day=cur;clearTimeout(timer);
+    timer=setTimeout(()=>{last=0;if(view==='cal'&&cur===day&&$('sheetwrap').hidden&&!drag)openWeekTargets(day)},WIN)});
+  // Klavye ve ekran okuyucu: halka sıradan bir düğme gibi sayfayı açar, mod oradaki düğmeyle değişir.
+  sum.addEventListener('keydown',e=>{if(!ringOf(e)||e.repeat||!$('sheetwrap').hidden)return;
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();openWeekTargets(cur,true)}});
+})();
 
 /* ---------- görev ekle / düzenle ---------- */
 let F=null; // form durumu
@@ -3483,7 +3529,7 @@ function openSheet(html){clearTimeout(_sc);const w=$('sheetwrap');w.classList.re
 function closeSheet(){if(W&&W.step===2){try{W.ac&&W.ac.abort()}catch(e){}W=null}const w=$('sheetwrap'),kd=$('panel').dataset.kd;if(kd){kdDel(kd);$('panel').dataset.kd=''}F=null;document.body.style.overflow='';if(w.hidden)return;
   if(document.documentElement.classList.contains('noanim')){w.hidden=true;return}w.classList.add('closing');clearTimeout(_sc);_sc=setTimeout(()=>{w.hidden=true;w.classList.remove('closing')},190)}
 $('scrim').onclick=e=>{e.preventDefault()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')requestClose()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(drag)return;if($('sheetwrap').hidden&&view==='cal'&&calMode==='plan'){setCalMode('apply');return}requestClose()});
 /* ---------- geri tuşu (Android) ---------- */
 let _guard=false,_lastBack=0;
 function ensureGuard(){if(_guard)return;_guard=true;try{history.pushState({mk:'g'},'')}catch(e){}}
@@ -3491,7 +3537,7 @@ addEventListener('pointerdown',ensureGuard,true);addEventListener('keydown',ensu
 addEventListener('popstate',()=>{_guard=false;const w=$('sheetwrap');
   if(!w.hidden&&!w.classList.contains('closing')){requestClose();ensureGuard();return}
   if(document.getElementById('ghost')||document.querySelector('.ghost'))return;
-  if(edit){edit=false;render();ensureGuard();return}
+  if(view==='cal'&&calMode==='plan'){setCalMode('apply');ensureGuard();return}
   if(view==='prog'&&PV&&PV.src){PV.src=null;_bMark=null;render();scrollTo({top:0});ensureGuard();return}
   if(view==='prog'&&PV&&PV.g){PV.g=null;_pOpen=-1;render();scrollTo({top:0});ensureGuard();return}
   if(view!=='cal'){view='cal';render();scrollTo({top:0});ensureGuard();return}
@@ -3622,7 +3668,7 @@ function drawForm(){
       '<p class="hint" style="margin:0">'+(rm==='no'?(F.rutEdit?'Kapatırsan rutin silinir; geçmiş ve tamamlanmış görevler kalır.':'Her gün ya da belirli günlerde tekrar eden bir görevse seç; takvimine kendiliğinden eklenir.'):
         (F.rutEdit?'Değişiklik bugünden sonraki, tamamlanmamış görevlere uygulanır.':'Seçtiğin günlerde takvimine kendiliğinden eklenir. Ayarlar → Rutin görevler’den değiştirebilirsin.'))+'</p></div>'}
   if(F.rutEdit)b+='<button class="btn danger" id="rdel">Rutini sil</button>';
-  if(F.edit&&T[F.id]?.done)b+='<button class="btn" id="bres">'+(F.cat==='den'?'Sonuç ve karneyi düzenle':F.cat==='gd'?(T[F.id].den&&D[T[F.id].den]?'Süreyi ve karneyi düzenle':'Karne ekle · süreyi düzenle'):'Bitirme süresini düzenle')+'</button>';
+  if(F.edit&&T[F.id]?.done&&calMode!=='plan')b+='<button class="btn" id="bres">'+(F.cat==='den'?'Sonuç ve karneyi düzenle':F.cat==='gd'?(T[F.id].den&&D[T[F.id].den]?'Süreyi ve karneyi düzenle':'Karne ekle · süreyi düzenle'):'Bitirme süresini düzenle')+'</button>';
   if(F.edit)b+='<div class="row"><button class="btn" id="bcp">Yarına kopyala</button><button class="btn" id="bmv">Yarına taşı</button><button class="btn danger" id="bdel">Sil</button></div>'+
     seriesShiftButton(T[F.id])+
     '<div class="row"><div class="f" style="flex:1"><label for="cpdate">Başka bir güne kopyala</label><input type="date" id="cpdate"></div><button class="btn" id="bcpd" style="align-self:flex-end;flex:none">Kopyala</button></div>';
