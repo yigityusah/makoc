@@ -75,3 +75,39 @@ test('Hedef düzenleyici saat ve dakika kaydeder, geçersiz girdiyi reddeder',()
   assert.equal(c.w.goal(g,'2026-12-21'),255);
   assert.deepEqual([...c.S.trackSources[g]],['mat']);
 });
+test('Takvim haftalık hedef özeti: hedefli dersler önce, hedefsizler yalnızca programda veya çalışıldıysa',()=>{
+  const {w,S}=context();
+  S.weekTargets['TYT Fizik']={[start]:120};
+  S.weekTargets['TYT Kimya']={[start]:0};
+  const list=[{exam:'AYT',ders:'Matematik',cat:'sb',date:start,dk:90,done:true,finishedOn:start,actual:100},
+    {exam:'AYT',ders:'Matematik',cat:'sb',date:addD(start,2),dk:60},
+    {exam:'TYT',ders:'Türkçe',cat:'sb',date:addD(start,1),dk:40},
+    {exam:'TYT',ders:'Kimya',cat:'sb',date:addD(start,9),dk:40}];
+  const r=JSON.parse(JSON.stringify(w.targets(list,start)));
+  assert.deepEqual(r.goals.map(x=>[x.g,x.target,x.p,x.d]),[[g,300,150,100],['TYT Fizik',120,0,0]]);
+  assert.deepEqual(r.other.map(x=>[x.g,x.p,x.d]),[['TYT Türkçe',40,0]]);
+  assert.deepEqual(r.total,{target:420,p:150,d:100});
+  S.weekTargets={};
+  assert.equal(w.targets([],start).goals.length+w.targets([],start).other.length,0);
+});
+test('Haftalık hedef sayfası salt okunur: düzenleme düğmesi yok, değerler ve boşluklar doğru',()=>{
+  const {w,S}=context();
+  S.weekTargets['TYT Fizik']={[start]:120};
+  const list=[{exam:'AYT',ders:'Matematik',cat:'sb',date:start,dk:90,done:true,finishedOn:start,actual:100},
+    {exam:'AYT',ders:'Matematik',cat:'sb',date:addD(start,2),dk:60},
+    {exam:'TYT',ders:'Türkçe',cat:'sb',date:addD(start,1),dk:40,pact:10},
+    {exam:'TYT',ders:'Fizik',cat:'sb',date:start,dk:150,done:true,finishedOn:start,actual:130}];
+  const html=w.targetsHtml(w.targets(list,start),'14 Ara – 20 Ara');
+  assert.doesNotMatch(html,/<button|<input|data-wh/);
+  assert.match(html,/14 Ara – 20 Ara/);
+  assert.match(html,/Programda 150 eksik · Hedefe 200 kaldı/);
+  assert.match(html,/Program hedefi 30 aşıyor · Hedefe ulaştın/);
+  assert.match(html,/class="wt-row ok"/);
+  assert.match(html,/Hedefsiz dersler[\s\S]*TYT Türkçe/);
+  assert.match(html,/yaklaşık/);
+  S.weekTargets={};
+  const none=w.targetsHtml(w.targets(list.slice(2,3),start),'');
+  assert.match(none,/ders hedefi yok/);
+  assert.match(none,/Bu haftanın programı/);
+  assert.match(w.targetsHtml(w.targets([],start),''),/planlanmış ya da çalışılmış görev yok/);
+});
