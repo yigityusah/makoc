@@ -45,7 +45,7 @@ const StudyWeek = (() => {
       const mx=Math.max(target,p,d,1),reached=d>=target;
       const plan=p<target?'Programda '+fmt(target-p)+' eksik':p>target?'Program hedefi '+fmt(p-target)+' aşıyor':'Program hedefle aynı';
       return '<article class="wt-row'+(reached?' ok':'')+'" style="--dc:'+dcolor(g)+'">'+
-        '<div class="wt-head"><b><i class="dsw"></i>'+esc(g)+'</b><span class="wt-pct">%'+Math.round(100*Math.min(d,target)/target)+'</span></div>'+
+        '<div class="wt-head"><b><i class="dsw"></i>'+esc(g)+'</b><span class="wt-pct">%'+(reached?100:Math.min(99,Math.floor(100*d/target)))+'</span></div>'+
         '<div class="wt-bars" style="--t:'+pct(target,mx)+'%" role="img" aria-label="'+esc(g+': hedef '+fmt(target)+', programda '+fmt(p)+', yapılan '+fmt(d))+'">'+
         '<span class="wt-bar wt-p"><i style="width:'+pct(p,mx)+'%"></i></span><span class="wt-bar wt-d"><i style="width:'+pct(d,mx)+'%"></i></span></div>'+
         '<div class="wt-vals">'+value('Hedef',target)+value('Programda',p)+value('Yapılan',d)+'</div>'+

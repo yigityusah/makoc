@@ -1442,7 +1442,8 @@ function renderDay(){
   const ring=$('sum').querySelector('.vgauge,.pring');
   if(ring){const pct=goal?Math.min(100,Math.round(100*(planning?plan:done)/goal)):0;
     ring.setAttribute('role','button');ring.tabIndex=0;
-    ring.setAttribute('aria-label',(planning?'Plan, günlük hedefin yüzde '+pct+'i':'Günlük hedefin yüzde '+pct+'i tamamlandı')+'. '+(planning?'Planlama':'Uygulama')+' modu. Dokun: haftalık ders hedefleri. İki kez dokun veya Enter: '+(planning?'Uygulama':'Planlama')+' moduna geç.')}
+    ring.classList.toggle('v100',pct>=100);
+    ring.setAttribute('aria-label',(planning?'Plan, günlük hedefin yüzde '+pct+'i':'Günlük hedefin yüzde '+pct+'i tamamlandı')+'. '+(planning?'Planlama':'Uygulama')+' modu. Haftalık ders hedeflerini açar; mod değiştirme düğmesi orada.')}
   if(planning&&cur===today&&ts.some(t=>!t.done)){
     const strip=$('sum').querySelector('.vstrip');
     (strip||$('sum')).insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day" aria-label="Bugün için önceliklendir">'+Visual.icon('spark')+(strip?' Önceliklendir':' Bugün için önceliklendir')+'</button>');
@@ -2786,9 +2787,10 @@ function animIn(){if(view==='makonu'||document.documentElement.classList.contain
   const sx=swipeDir?swipeDir*36+'px':'0px',sy=swipeDir?'0px':'10px';swipeDir=0;
   els.forEach((e,i)=>{e.style.setProperty('--i',i);e.style.setProperty('--sx',sx);e.style.setProperty('--sy',sy);e.classList.add('ain')});setTimeout(()=>els.forEach(e=>e.classList.remove('ain')),1100)}
 function render0(){try{revBadge()}catch(e){}
-  const capply=view==='cal'&&calMode!=='plan';$('calview').dataset.mode=calMode;
-  if(document.body.classList.contains('cal-apply')!==capply){document.body.classList.toggle('cal-apply',capply);setTimeout(()=>{try{window.TBP&&TBP()}catch(e){}},460)}
-  document.querySelectorAll('.tb').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));try{window.TBP&&requestAnimationFrame(TBP)}catch(e){}
+  const capply=view==='cal'&&calMode!=='plan',fabMove=document.body.classList.contains('cal-apply')!==capply;$('calview').dataset.mode=calMode;
+  // + düğmesi genişlerken/daralırken göstergeyi hemen ölçme; geçiş bitince (transitionend) ya da yedek süreyle yerleştir.
+  if(fabMove){document.body.classList.toggle('cal-apply',capply);setTimeout(()=>{try{window.TBP&&TBP()}catch(e){}},460)}
+  document.querySelectorAll('.tb').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));try{if(!fabMove)window.TBP&&requestAnimationFrame(TBP)}catch(e){}
   $('calview').hidden=view!=='cal';$('progview').hidden=view!=='prog';$('weekview').hidden=view!=='week';$('denview').hidden=view!=='den';
   Makonu.display();if(view==='makonu')return;
   if(view==='prog'){renderProg();return}if(view==='week'){renderWeekView();return}if(view==='den'){renderDen();return}
@@ -2912,6 +2914,9 @@ $('days').onclick=e=>{const b=e.target.closest('.day');if(!b||drag)return;cur=b.
 $('prev').onclick=()=>{weekStart=addD(weekStart,-7);cur=weekStart;render()};
 $('next').onclick=()=>{weekStart=addD(weekStart,7);cur=weekStart;render()};
 document.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{view=b.dataset.v;render();scrollTo({top:0})});
+// Açılış hep Uygulama: + düğmesi daha ilk çizimde gizli olsun, kayarak kaybolmasın.
+document.body.classList.toggle('cal-apply',view==='cal'&&calMode!=='plan');
+$('fab').addEventListener('transitionend',e=>{if(e.propertyName==='width')try{window.TBP&&TBP()}catch(x){}});
 /* cam alt çubuk: kayan baloncuk, sürükleme, kaydırınca küçülme */
 (function(){const nav=$('tabbar'),inn=$('tbin'),ind=inn.querySelector('.tbi'),tbs=[...inn.querySelectorAll('.tb')];let dr=null,sup=0,lastY=scrollY,acc=0;
   const sel=()=>inn.querySelector('.tb[aria-selected="true"]')||tbs[0];
@@ -2949,8 +2954,8 @@ $('mview').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     swipeDir=dir;render()},{passive:true})})();
 const lp={t:0,x:0,y:0,fired:false,armed:false,card:null,pid:0,dbl:false,swallow:false,last:{id:'',at:0}};let pendOpen=0,ghostUntil=0;
 /* çift dokunuşla açılan sayfaya, aynı dokunuşun 'hayalet' tıklaması düşmesin */
-document.addEventListener('click',e=>{if(Date.now()<ghostUntil){ghostUntil=0;e.stopImmediatePropagation();e.preventDefault()}},true);
-$('tasks').addEventListener('pointerdown',e=>{if(e.button>0||calMode!=='plan')return;const c=e.target.closest('.card');if(!c||e.target.closest('.tick,.more'))return;
+document.addEventListener('click',e=>{if(Date.now()<ghostUntil){ghostUntil=0;lp.swallow=false;e.stopImmediatePropagation();e.preventDefault()}},true);
+$('tasks').addEventListener('pointerdown',e=>{if(e.button>0||calMode!=='plan')return;const c=e.target.closest('.card');if(!c||e.target.closest('.tick,.more')){lp.fired=false;lp.swallow=false;return}
   lp.x=e.clientX;lp.y=e.clientY;lp.fired=false;lp.armed=false;lp.swallow=false;lp.card=c;lp.pid=e.pointerId;clearTimeout(lp.t);
   lp.dbl=lp.last.id===c.dataset.id&&Date.now()-lp.last.at<320;
   if(lp.dbl){clearTimeout(pendOpen);lp.swallow=true;buzz(10);c.classList.add('lifted');try{c.setPointerCapture(lp.pid)}catch(x){}return}
@@ -2961,7 +2966,7 @@ $('tasks').addEventListener('pointermove',e=>{if(calMode!=='plan'||!lp.card)retu
   if(!lp.fired&&m>10)clearTimeout(lp.t)});
 $('tasks').addEventListener('pointerup',e=>{clearTimeout(lp.t);if(calMode!=='plan')return;const c=lp.card;
   if(lp.dbl){lp.dbl=false;lp.last={id:'',at:0};c&&c.classList.remove('lifted');if(!drag){const t=c&&T[c.dataset.id];if(t){ghostUntil=Date.now()+450;openAdd(t)}}return}
-  if(lp.armed){lp.armed=false;c.classList.remove('lifted');const t=T[c.dataset.id];if(t)openQuick(t);return}
+  if(lp.armed){lp.armed=false;c.classList.remove('lifted');const t=T[c.dataset.id];if(t){ghostUntil=Date.now()+450;openQuick(t)}setTimeout(()=>{lp.fired=false},350);return}
   if(!lp.fired&&c&&Math.abs(e.clientX-lp.x)+Math.abs(e.clientY-lp.y)<10)lp.last={id:c.dataset.id,at:Date.now()}});
 $('tasks').addEventListener('pointercancel',()=>{clearTimeout(lp.t);lp.dbl=false;if(lp.armed){lp.armed=false}lp.card&&lp.card.classList.remove('lifted')});
 $('tasks').addEventListener('touchmove',e=>{if(lp.armed||lp.dbl||drag)e.preventDefault()},{passive:false});
@@ -3471,7 +3476,7 @@ document.addEventListener('pointerup',()=>{
 });
 
 /* ---------- Takvim modları ve gün özeti ---------- */
-function setCalMode(m){if(m===calMode)return;try{localStorage.setItem('mk-mode-tip','1')}catch(e){}
+function setCalMode(m){if(m===calMode||drag)return;try{localStorage.setItem('mk-mode-tip','1')}catch(e){}
   const focus=document.activeElement?.closest?.('#sum .vgauge,#sum .pring');
   calMode=m;clearTimeout(pendOpen);clearTimeout(lp.t);
   Object.assign(lp,{fired:false,armed:false,dbl:false,swallow:false,card:null,last:{id:'',at:0}});
@@ -3480,10 +3485,13 @@ function setCalMode(m){if(m===calMode)return;try{localStorage.setItem('mk-mode-t
   // Bekleyen "Geri al" bildirimini silme.
   if($('toast').hidden||!$('undo'))toast(m==='plan'?'Planlama modu: ekle, düzenle, taşı':'Uygulama modu: göreve dokun, süreyi gir');
 }
-function openWeekTargets(day){const start=monday(day),r=StudyWeek.targets(Object.values(T),start);
-  coachSheet('Haftalık ders hedefleri',StudyWeek.targetsHtml(r,dmy(start)+' – '+dmy(addD(start,6))),
-    '<button class="btn" id="wt-mode">'+(calMode==='plan'?'Uygulama moduna dön':'Planlama moduna geç')+'</button>');
-  $('wt-mode').onclick=()=>{closeSheet();setCalMode(calMode==='plan'?'apply':'plan')}}
+// coachSheet bekleyen "Geri al" bildirimini gizlerdi; bu sayfa bildirime dokunmaz.
+function openWeekTargets(day,key){const start=monday(day),r=StudyWeek.targets(Object.values(T),start),next=calMode==='plan'?'apply':'plan';
+  openSheet('<div class="ph"><h2>Haftalık ders hedefleri</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+
+    StudyWeek.targetsHtml(r,dmy(start)+' – '+dmy(addD(start,6)))+'</div><div class="pf"><button class="btn" id="wt-mode">'+(next==='apply'?'Uygulama moduna dön':'Planlama moduna geç')+'</button></div>');
+  $('close').onclick=closeSheet;
+  $('wt-mode').onclick=()=>{closeSheet();setCalMode(next)};
+  if(key)$('wt-mode').focus()}
 (function(){const WIN=320,sum=$('sum');let last=0,timer=0,quiet=0;
   const ringOf=e=>e.target.closest?.('.vgauge,.pring');
   sum.addEventListener('click',e=>{
@@ -3493,9 +3501,9 @@ function openWeekTargets(day){const start=monday(day),r=StudyWeek.targets(Object
     if(now-last<WIN){clearTimeout(timer);last=0;quiet=now+WIN;setCalMode(calMode==='plan'?'apply':'plan');return}
     last=now;const day=cur;clearTimeout(timer);
     timer=setTimeout(()=>{last=0;if(view==='cal'&&cur===day&&$('sheetwrap').hidden&&!drag)openWeekTargets(day)},WIN)});
-  sum.addEventListener('keydown',e=>{if(!ringOf(e)||e.repeat)return;
-    if(e.key==='Enter'){e.preventDefault();setCalMode(calMode==='plan'?'apply':'plan')}
-    else if(e.key===' '){e.preventDefault();openWeekTargets(cur)}});
+  // Klavye ve ekran okuyucu: halka sıradan bir düğme gibi sayfayı açar, mod oradaki düğmeyle değişir.
+  sum.addEventListener('keydown',e=>{if(!ringOf(e)||e.repeat||!$('sheetwrap').hidden)return;
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();openWeekTargets(cur,true)}});
 })();
 
 /* ---------- görev ekle / düzenle ---------- */
@@ -3521,7 +3529,7 @@ function openSheet(html){clearTimeout(_sc);const w=$('sheetwrap');w.classList.re
 function closeSheet(){if(W&&W.step===2){try{W.ac&&W.ac.abort()}catch(e){}W=null}const w=$('sheetwrap'),kd=$('panel').dataset.kd;if(kd){kdDel(kd);$('panel').dataset.kd=''}F=null;document.body.style.overflow='';if(w.hidden)return;
   if(document.documentElement.classList.contains('noanim')){w.hidden=true;return}w.classList.add('closing');clearTimeout(_sc);_sc=setTimeout(()=>{w.hidden=true;w.classList.remove('closing')},190)}
 $('scrim').onclick=e=>{e.preventDefault()};
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('sheetwrap').hidden&&view==='cal'&&calMode==='plan'){setCalMode('apply');return}requestClose()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(drag)return;if($('sheetwrap').hidden&&view==='cal'&&calMode==='plan'){setCalMode('apply');return}requestClose()});
 /* ---------- geri tuşu (Android) ---------- */
 let _guard=false,_lastBack=0;
 function ensureGuard(){if(_guard)return;_guard=true;try{history.pushState({mk:'g'},'')}catch(e){}}

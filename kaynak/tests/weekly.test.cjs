@@ -111,3 +111,11 @@ test('Haftalık hedef sayfası salt okunur: düzenleme düğmesi yok, değerler 
   assert.match(none,/Bu haftanın programı/);
   assert.match(w.targetsHtml(w.targets([],start),''),/planlanmış ya da çalışılmış görev yok/);
 });
+test('Hedefe ulaşılmadan yüzde 100 gösterilmez',()=>{
+  const {w}=context();
+  const html=w.targetsHtml(w.targets([{exam:'AYT',ders:'Matematik',cat:'sb',date:start,dk:300,done:true,finishedOn:start,actual:299}],start),'');
+  assert.match(html,/wt-pct">%99</);
+  assert.doesNotMatch(html,/wt-row ok/);
+  const full=w.targetsHtml(w.targets([{exam:'AYT',ders:'Matematik',cat:'sb',date:start,dk:300,done:true,finishedOn:start,actual:300}],start),'');
+  assert.match(full,/wt-row ok[\s\S]*%100/);
+});
