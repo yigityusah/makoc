@@ -112,7 +112,8 @@ const StudyWeek = (() => {
         '<div class="wh-detail">'+(v.weeks?'Son '+v.weeks+' hafta ort. '+fmt(v.average)+' / hafta':'Tam hafta kaydı yok')+
         (v.items?' · '+selected.length+' kaynak'+(v.count&&!v.unknown?' · ≈ '+fmt(Math.ceil(v.left))+' kaldı':''):'')+'</div>'+
         '<strong class="wh-date">'+status+'</strong>'+
-        (v.targetAt?'<div class="wh-detail">Güncel hedefin tamamını ayırırsan ≈ '+dateLabel(v.targetAt)+'</div>':'')+'</article>';
+        (v.targetAt?'<div class="wh-detail">Güncel hedefin tamamını ayırırsan ≈ '+dateLabel(v.targetAt)+'</div>':'')+
+        (selected.some(s=>s.expectedItems>s.items.length)?'<div class="wh-detail">Devam eden kamp: süre ve tarihler yalnız yayımlanan dersleri kapsar.</div>':'')+'</article>';
     });
     return {names,html:'<section class="box wh-panel"><div class="wh-head"><h3>Haftalık ders hedefleri</h3><button class="btn sm" id="wh-new">+ Ders</button></div>'+
       '<p class="hint">Plan, çalışma ve hedef seçili haftaya ait. Bitiş tahminleri bugün itibarıyla seçtiğin kaynakları kapsar.</p>'+
