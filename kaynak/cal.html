@@ -3492,14 +3492,15 @@ function openWeekTargets(day,key){const start=monday(day),r=StudyWeek.targets(Ob
   $('close').onclick=closeSheet;
   $('wt-mode').onclick=()=>{closeSheet();setCalMode(next)};
   if(key)$('wt-mode').focus()}
-(function(){const WIN=320,sum=$('sum');let last=0,timer=0,quiet=0;
+// Telefonda iki dokunuş arası 0,3 sn'yi aşabiliyor; pencere geniş tutulur.
+(function(){const WIN=480,sum=$('sum');let last=0,timer=0,quiet=0;
   const ringOf=e=>e.target.closest?.('.vgauge,.pring');
   sum.addEventListener('click',e=>{
     if(e.target.closest('button,a,input,select,textarea,summary,details,label,.coach-line'))return;
     if(!ringOf(e)){clearTimeout(timer);last=0;openWeekTargets(cur);return}
     const now=Date.now();if(now<quiet)return;
     if(now-last<WIN){clearTimeout(timer);last=0;quiet=now+WIN;setCalMode(calMode==='plan'?'apply':'plan');return}
-    last=now;const day=cur;clearTimeout(timer);
+    last=now;const day=cur;clearTimeout(timer);const r=ringOf(e);r.classList.add('tap1');setTimeout(()=>r.classList.remove('tap1'),WIN);buzz(6);
     timer=setTimeout(()=>{last=0;if(view==='cal'&&cur===day&&$('sheetwrap').hidden&&!drag)openWeekTargets(day)},WIN)});
   // Klavye ve ekran okuyucu: halka sıradan bir düğme gibi sayfayı açar, mod oradaki düğmeyle değişir.
   sum.addEventListener('keydown',e=>{if(!ringOf(e)||e.repeat||!$('sheetwrap').hidden)return;
