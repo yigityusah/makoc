@@ -1115,6 +1115,9 @@ details.coach,.coach details{padding:12px 14px;background:var(--sheet);border:1p
 .wh-date{font-size:.9rem}
 .wh-panel summary{cursor:pointer;color:var(--ink);font-weight:600}
 .wh-inputs input{box-sizing:border-box;width:100%}
+.coach-how{margin:0 0 10px;font-size:.82rem;color:var(--muted)}.coach-how summary{cursor:pointer;font-weight:650;color:var(--ink)}
+.coach-how ol{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
+.coach-sum{margin:4px 0 8px;font-size:.86rem}
 
 .yl,.yl-menu{min-width:0;overflow-wrap:anywhere;color:var(--ink)}
 .yl{display:flex;flex-direction:column;gap:13px}
@@ -2814,15 +2817,25 @@ function weeklyCoach(start,end,ts,plan,done){
 function coachFixed(t){
   return !!(t.rid||t.pp||pinOf(t)||t.seriesDays?.length||!parUntouched(t));
 }
+// Önceliklendirme sırası. Puan yerine sıralı basamaklar: her görev ilk uyduğu basamakta durur,
+// aynı basamakta önce daha çok ertelenen, sonra konu anlatımı (video), sonra kendi sıran gelir.
+const COACH_TIERS=['Korunuyor','Tekrar günü','Ertelenmiş','Zayıf konu','Planlı sıra'];
+function coachPriority(t,acc,miss){
+  const g=dkey(t),i=MK[g]?.[t.konu]?.[0],key=g+'|'+MUF[g]?.[i]?.[0],n=postponed(t),wrong=miss[key]||0,low=accLow(acc[g+'|'+i]);
+  if(coachFixed(t))return {tier:0,n,why:'rutin, sabit, seri ya da başlanmış'};
+  if(t.rev)return {tier:1,n,why:'tekrar zamanı geldi'};
+  if(n)return {tier:2,n,why:n+' kez ertelendi'};
+  if(low||wrong)return {tier:3,n,why:wrong?'denemelerde '+wrong+' yanlış/boş':'testlerde doğruluk düşük'};
+  return {tier:4,n,why:t.cat==='video'?'konu anlatımı':'senin sıran'};
+}
 function suggestSchedule(start,end,issues,budget){
   const daily=budget!=null,tasks=Object.values(T),limit=Math.round(S.target*60);
   const first=daily?addD(today,1):addD(end,1),last=addD(first,daily?13:6);
   const load=parExisting({start:first},last),moves=[],kept=[],stuck=[],acc=accMap(),miss=missMap();
   const list=tasks.filter(t=>!t.done&&t.date>=start&&t.date<=end&&(daily||t.date<=today));
-  function score(t){
-    const g=dkey(t),i=MK[g]?.[t.konu]?.[0],key=g+'|'+MUF[g]?.[i]?.[0];
-    return (coachFixed(t)?1000:0)+(t.rev?80:0)+(t.cat==='video'?50:0)+(accLow(acc[g+'|'+i])?30:0)+Math.min(20,miss[key]||0)+Math.min(12,postponed(t)*3);
-  }
+  const pr=new Map(list.map(t=>[t.id,coachPriority(t,acc,miss)]));
+  const before=(a,b)=>{const x=pr.get(a.id),y=pr.get(b.id);
+    return x.tier-y.tier||y.n-x.n||(b.cat==='video')-(a.cat==='video')||(a.order||0)-(b.order||0)};
   const slots=Array.from({length:daily?14:7},(_,i)=>addD(first,i)).filter(d=>d>=today&&wdN(d)!==+(S.off??6));
   const dates=new Map();
   function place(a,t){
@@ -2837,8 +2850,10 @@ function suggestSchedule(start,end,issues,budget){
     load[d]=(load[d]||0)+a.minutes;moves.push({...a,date:d,total:load[d]});return true;
   }
   let remaining=budget||0;
-  for(const t of list.sort((a,b)=>score(b)-score(a)||(a.order||0)-(b.order||0))){
-    const a={move:t.id,from:t.date,label:[t.kaynak,t.title].filter(Boolean).join(' · ')||CATS[t.cat],minutes:remDk(t),updated:t.u||0};
+  // Bugün: süre bitene kadar sırayla al; sığmayan atlanır, sonraki daha kısa iş yine sığabilir.
+  for(const t of list.sort(before)){
+    const p=pr.get(t.id);
+    const a={move:t.id,from:t.date,label:[t.kaynak,t.title].filter(Boolean).join(' · ')||CATS[t.cat],minutes:remDk(t),updated:t.u||0,tier:p.tier,why:p.why};
     if(coachFixed(t)||daily&&a.minutes<=remaining){
       if(daily){remaining-=a.minutes;kept.push({...a,fixed:coachFixed(t),order:t.order??0})}
       continue;
@@ -2847,7 +2862,7 @@ function suggestSchedule(start,end,issues,budget){
   }
   for(const {g,k} of issues){
     if(tasks.some(t=>!t.done&&t.rev?.g===g&&t.rev.k===k))continue;
-    const a={label:k+' · yanlışları tekrar çöz',minutes:20,g,k};
+    const a={label:k+' · yanlışları tekrar çöz',minutes:20,g,k,why:'haftalık raporda sorunlu konu'};
     if(!place(a))stuck.push(a);
   }
   const problems=checkCoachPlan(moves.filter(a=>a.move)).problems;
@@ -2858,17 +2873,22 @@ function openSchedule(week){
   const daily=!week,used=dayTasks(today).reduce((n,t)=>n+spent(t),0);
   coachSheet(daily?'Bugün için önceliklendir':'Sonraki hafta',
     (daily?'<div class="f"><label for="coach-time">Bugün kalan süre (dk)</label><input id="coach-time" type="number" min="0" max="1440" value="'+Math.max(0,Math.round(60*S.target-used))+'"></div>':'')+
-    '<p class="hint">Rutinler, sabitlenenler, seriler, başlanmış işler ve canlı planlar korunur. Yeni tarihler günlük hedefe ve telafi gününe göre seçilir.</p><div id="coach-list"></div>',
+    '<details class="coach-how"><summary>Nasıl sıralanıyor?</summary><ol>'+
+      '<li><b>Korunanlar</b> yerinde kalır: rutin, sabitlenen, seri, başlanmış işler ve canlı planlar.</li>'+
+      '<li><b>Tekrarı gelenler</b>, sonra <b>ertelenenler</b> (en çok ertelenen önce), sonra <b>zayıf konular</b> (denemede yanlış ya da testlerde düşük doğruluk), en son <b>kendi sıran</b>.</li>'+
+      '<li>'+(daily?'Bu sırayla kalan süre dolana kadar bugüne alınır. Sığmayanlar,':'Görevler,')+' günlük hedefi aşmayan ilk boş güne taşınır; telafi günü kullanılmaz.</li></ol></details><div id="coach-list"></div>',
     '<button class="btn primary" id="coach-apply">Önerileri uygula</button>');
   const get=()=>suggestSchedule(week?.start||today,week?.end||today,week?.issues||[],daily?+$('coach-time').value:null);
   let snapshot;
   function draw(){
     const v=get();
-    const rows=a=>'<div class="coach-line"><b>'+esc(a.label)+'</b><small>'+fmt(a.minutes)+(a.fixed?' · korunuyor':'')+(a.date?' → '+esc(nice(a.date))+' · gün toplamı '+fmt(a.total):'')+'</small></div>';
-    $('coach-list').innerHTML=(v.kept.length?'<h3>Bugün kalacak</h3>'+(v.reorder?'<p class="hint">Bugünkü görev sırası da güncellenecek.</p>':'')+v.kept.map(rows).join(''):'')+
+    const rows=(a,i)=>'<div class="coach-line"><b>'+(i!=null?(i+1)+'. ':'')+esc(a.label)+'</b><small>'+fmt(a.minutes)+(a.why?' · '+esc(a.why):'')+(a.date?' → '+esc(nice(a.date)):'')+'</small></div>';
+    const usedMin=v.kept.reduce((n,a)=>n+a.minutes,0),total=daily?+$('coach-time').value||0:0;
+    $('coach-list').innerHTML=(daily?'<p class="coach-sum"><b>Bugün '+v.kept.length+' iş · '+fmt(usedMin)+'</b> / '+fmt(total)+' süre'+(v.moves.length?' · '+v.moves.length+' iş başka güne':'')+'</p>':'')+
+      (v.kept.length?'<h3>Bugün bu sırayla</h3>'+(v.reorder?'<p class="hint">Bugünkü görev sırası da buna göre güncellenecek.</p>':'')+v.kept.map((a,i)=>rows(a,i)).join(''):'')+
       (v.remaining<0?'<p class="ppwarn">Korunan işler süreyi '+fmt(-v.remaining)+' aşıyor.</p>':'')+
-      '<h3>'+esc(nice(v.first))+' – '+esc(nice(v.last))+'</h3>'+(v.moves.map(rows).join('')||'<p>Uygulanacak öneri yok.</p>')+
-      (v.stuck.length?'<p class="ppwarn">Yer bulunamadı. Bunlar değişmeyecek.</p>'+v.stuck.map(rows).join(''):'')+
+      (v.moves.length?'<h3>Başka güne ('+esc(nice(v.first))+' – '+esc(nice(v.last))+')</h3>'+v.moves.map(a=>rows(a)).join(''):daily?'':'<p>Uygulanacak öneri yok.</p>')+
+      (v.stuck.length?'<p class="ppwarn">Yer bulunamadı. Bunlar değişmeyecek.</p>'+v.stuck.map(a=>rows(a)).join(''):'')+
       v.problems.map(p=>'<p class="ppwarn">'+esc(p)+'</p>').join('');
     snapshot=JSON.stringify(v);
     $('coach-apply').disabled=(!v.moves.length&&!v.reorder)||!!v.problems.length||daily&&(!$('coach-time').checkValidity()||!$('coach-time').value);
