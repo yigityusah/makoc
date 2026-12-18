@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 
-from sync_kenan_kara import get, norm, NS, VID
+from sync_kenan_kara import extract_json, get, nested, norm, NS, seconds, VID
 
 ROOT = Path(__file__).resolve().parent.parent
 OVERLAY = ROOT / "live-soner-2027.json"
@@ -35,33 +35,6 @@ def title_key(title):
         return None
     _, topic, pattern = next(t for t in TOPICS if day <= t[0])
     return (day, lesson, topic) if re.fullmatch(pattern, parts[0]) else None
-
-
-def nested(obj, key):
-    if isinstance(obj, dict):
-        for k, val in obj.items():
-            if k == key:
-                yield val
-            yield from nested(val, key)
-    elif isinstance(obj, list):
-        for val in obj:
-            yield from nested(val, key)
-
-
-def seconds(text):
-    if not isinstance(text, str) or not re.fullmatch(r"(?:\d+:)?\d{1,2}:\d{2}", text):
-        return 0
-    parts = [int(p) for p in text.split(":")]
-    if any(p >= 60 for p in parts[1:]):
-        return 0
-    return sum(s * (60 ** i) for i, s in enumerate(reversed(parts)))
-
-
-def extract_json(html, name):
-    m = re.search(r"\b" + re.escape(name) + r"\s*=\s*", html)
-    if not m:
-        raise ValueError(f"YouTube did not return {name}")
-    return json.JSONDecoder().raw_decode(html[m.end():])[0]
 
 
 def playlist_rows(html):
