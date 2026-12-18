@@ -46,6 +46,8 @@ const QuestionPhoto=(()=>{
   const draftKey='mk-question-photo',fields=['test','num','mark','sub','ex','topic','key','mine'];
   const removeImage=id=>idbDo('readwrite',s=>s.delete(id)).catch(()=>{});
   async function resume(){
+    // Uygulama içi kamera. Yüklenemezse giriş telefonun kamerasını açmaya devam eder.
+    loadScript('../makonu/vendor/kamera.js').catch(()=>{});
     // Sekme kapatılırsa sessionStorage silinir. Sahipsiz kalan çekimleri de temizle.
     const cutoff=Date.now()-86400000;
     idbDo('readwrite',s=>s.delete(IDBKeyRange.bound('qp-', 'qp-'+cutoff+'-'))).catch(()=>{});
