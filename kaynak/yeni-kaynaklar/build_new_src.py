@@ -75,12 +75,15 @@ A12 = {
 }
 # Anıl Hoca etiketlerinde "Temel kavram / Problem" ilk 12 sorunun temel kavram sorularıdır; "Oran / Kesir" oran-orantı.
 SP12 = {TK: 'Temel Kavramlar', SG: '', TO: '', OK: 'Oran-Orantı', YO: 'Yüzde Problemleri', SB: 'Bölme ve Bölünebilme'}
+# Kitapların basılı cevap anahtarları (deneme sırasıyla)
+CA12 = ('EBBEBCCBEBBB CEBCCEBBECCE CDEBCEEDDDCC CCDBDCBCDEED EBCBCAACACAB DDDDBDDDCEDC AEECBDCDBEDC BDCBAEDDCADE CDBEABDCECBD EDCCCDCACECD '
+        'DACECEEACBED CACCCAACBCDC BDEBCBDEEBBA CBBDDEDDECCC BBBCDCABAAEC DBCCBBCCDBBC BDDEDCECADAD ADACCEBCBDCB DDECEEDDBBDC DABABBBCBADE').split()
 a12_items = []
 for n in range(1, 21):
     z, ls = A12[n]
     assert len(z) == 12 and len(ls) == 12, n
     q = [[l, konu_of(l, SP12), zz] for l, zz in zip(ls, z)]
-    a12_items.append(['Denemeler', 'Deneme %d' % n, '', 12, 'İlk 12 Soru', '', {'dk': 24, 'z': round(sum(z) / 12, 2), 'q': q}])
+    a12_items.append(['Denemeler', 'Deneme %d' % n, '', 12, 'İlk 12 Soru', '', {'dk': 24, 'ca': CA12[n - 1], 'z': round(sum(z) / 12, 2), 'q': q}])
 
 # ---------- 3) Anıl Hoca Problemler 20+1 Deneme (zorluk haritası) ----------
 PR = {
@@ -102,7 +105,9 @@ hard = sorted((n, i + 1) for n in PR for i, v in enumerate(PR[n]) if v >= 4)
 assert hard == [(2, 9), (10, 10), (11, 6), (11, 7), (13, 10), (14, 8), (17, 7), (17, 10), (18, 4), (20, 1)], hard
 assert (sum(v <= 2.5 for v in allz), sum(3 <= v <= 3.5 for v in allz), sum(v >= 4 for v in allz)) == (74, 116, 10)
 assert abs(sum(allz) / 200 - 2.90) < 0.005
-pr_items = [['Denemeler', 'Deneme %d' % n, '', 10, 'Problem Denemesi', '', {'dk': 25, 'z': ORT[n - 1], 'q': [['', '', v] for v in PR[n]]}] for n in range(1, 21)]
+CAPR = ('DDBAEDDCBC EADCBEBDED DCCBADEEDE CBDCBEADBB ACCAECEDEA BCBDBDEBCD BCCAABCABD CCAEDDBDBC BCCCADCDEC ADCECDBBCC '
+        'CBDEBCBCAC CCEDAADCCB BCACDADBBE ABCDDEDCCC CBEDCDCBCD DBDCECDCAD CBDEDCACDD ACAEDCCEEC CAEDBABDBC DDBDCACDCE').split()
+pr_items = [['Denemeler', 'Deneme %d' % n, '', 10, 'Problem Denemesi', '', {'dk': 25, 'ca': CAPR[n - 1], 'z': ORT[n - 1], 'q': [['', '', v] for v in PR[n]]}] for n in range(1, 21)]
 PRK = ['Sayı ve Kesir Problemleri', 'Yaş Problemleri', 'İşçi Problemleri', 'Hız Problemleri', 'Yüzde Problemleri', 'Karışım Problemleri', 'Grafik Problemleri', 'Oran-Orantı']
 
 for it in eyb_items + a12_items:
