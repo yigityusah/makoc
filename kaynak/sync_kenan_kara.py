@@ -1,10 +1,11 @@
 """Add new videos from Kenan Kara's public 2027 course; existing refs are immutable."""
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
+import time
 import unicodedata
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
@@ -14,6 +15,7 @@ OVERLAY = ROOT / "live-kenan-2027.json"
 CHANNEL = "UC1X0FciySnrdUZld0O_tDXw"
 SERIES = "PLXBLXrG0S1vI"
 FEED = f"https://www.youtube.com/feeds/videos.xml?channel_id={CHANNEL}"
+UPLOADS = f"https://www.youtube.com/channel/{CHANNEL}/videos"
 NS = {"a": "http://www.w3.org/2005/Atom", "y": "http://www.youtube.com/xml/schemas/2015"}
 VID = re.compile(r"[A-Za-z0-9_-]{11}")
 WEEK = re.compile(r"\b(\d{1,2})\s*\.\s*(?:hafta|week)\b")
@@ -28,7 +30,7 @@ def norm(s):
 # More specific phrases first. Unknown lessons are reviewed, never guessed.
 TOPICS = [
     (r"cember.{0,10}anali|dairenin analiti|cember denklemi|analitik cember", "Çemberin Analitiği"),
-    (r"kati cisim|prizma|piramit|silindir|koni\b|kure\b|geometrik cisim|uc boyut", "Katı Cisimler"),
+    (r"kati cisim|prizma|piramit|silindir|koni\b|kure\b|\bkup(ler)?\b|temel diklik|uc dikme|geometrik cisim|uc boyut", "Katı Cisimler"),
     (r"simetri|oteleme|dondurme|donme\b|donusum|yansima", "Dönüşümler (Simetri, Öteleme, Dönme)"),
     (r"dogr(u|unun|uda).{0,8}anali|dogru denklemi", "Doğrunun Analitiği"),
     (r"nokt(a|anin|ada).{0,8}anali", "Noktanın Analitiği"),
@@ -69,8 +71,15 @@ def parse_title(title):
 def get(url):
     request = Request(url, headers={"User-Agent": "Makoç education catalog sync/1.0",
                                     "Accept-Language": "tr-TR,tr;q=0.9", "Cache-Control": "no-cache"})
-    with urlopen(request, timeout=20) as r:
-        return r.read().decode("utf-8")
+    # YouTube occasionally answers 5xx/429 for a moment; retry those, not permanent errors.
+    for wait in (3, 10, None):
+        try:
+            with urlopen(request, timeout=20) as r:
+                return r.read().decode("utf-8")
+        except (URLError, TimeoutError) as exc:
+            if wait is None or isinstance(exc, HTTPError) and exc.code != 429 and exc.code < 500:
+                raise
+            time.sleep(wait)
 
 
 def candidates(xml, known):
@@ -86,6 +95,48 @@ def candidates(xml, known):
                 and VID.fullmatch(vid) and vid not in known and key):
             out.append((key[0], key[1], vid, title, key[2]))
     return sorted({x[2]:x for x in out}.values())
+
+
+def nested(obj, key):
+    if isinstance(obj, dict):
+        for k, val in obj.items():
+            if k == key:
+                yield val
+            yield from nested(val, key)
+    elif isinstance(obj, list):
+        for val in obj:
+            yield from nested(val, key)
+
+
+def seconds(text):
+    if not isinstance(text, str) or not re.fullmatch(r"(?:\d+:)?\d{1,2}:\d{2}", text):
+        return 0
+    parts = [int(p) for p in text.split(":")]
+    if any(p >= 60 for p in parts[1:]):
+        return 0
+    return sum(s * (60 ** i) for i, s in enumerate(reversed(parts)))
+
+
+def extract_json(html, name):
+    m = re.search(r"\b" + re.escape(name) + r"\s*=\s*", html)
+    if not m:
+        raise ValueError(f"YouTube did not return {name}")
+    return json.JSONDecoder().raw_decode(html[m.end():])[0]
+
+
+def upload_rows(html):
+    """Title and duration of the channel's latest recorded uploads (upcoming/live ones show no duration)."""
+    data = extract_json(html, "ytInitialData")
+    if data.get("metadata", {}).get("channelMetadataRenderer", {}).get("externalId") != CHANNEL:
+        raise ValueError("Unexpected YouTube channel page")
+    out = {}
+    for z in nested(data.get("contents", {}), "lockupViewModel"):
+        title = next(nested(z.get("metadata", {}), "title"), {})
+        badges = nested(z.get("contentImage", {}), "thumbnailBadgeViewModel")
+        sec = next((n for b in badges if (n := seconds(b.get("text")))), 0)
+        if sec and isinstance(title, dict):
+            out[z.get("contentId")] = (sec, title.get("content") or "")
+    return out
 
 
 def parse_watch(html, vid):
@@ -104,12 +155,14 @@ def parse_watch(html, vid):
     return sec, title
 
 
-def lesson_row(entry):
+def lesson_row(entry, uploads):
     week, lesson, vid, title, topic = entry
     if not topic:
         return None, f"Needs a topic: {vid} {title}"
     try:
-        sec, checked = parse_watch(get(f"https://www.youtube.com/watch?v={vid}"), vid)
+        sec, checked = uploads.get(vid) or parse_watch(get(f"https://www.youtube.com/watch?v={vid}"), vid)
+        if not 90 <= sec <= 18000:
+            raise ValueError("Invalid or unavailable duration")
         if parse_title(checked) != (week, lesson, topic):
             raise ValueError("Feed and verified metadata disagree")
         section = checked.split("|", 1)[0].strip()
@@ -124,16 +177,22 @@ def run():
     source = next(s for s in data if s["id"] == "geo-v")
     old = source["items"]
     found = candidates(get(FEED), {r[4] for r in old})
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        results = list(pool.map(lesson_row, found))
+    uploads = {}
+    if found:
+        # One page covers every recent duration; watch pages are often rate limited on servers.
+        try:
+            uploads = upload_rows(get(UPLOADS))
+        except (OSError, ValueError) as exc:
+            print(f"Channel page unavailable, using watch pages: {exc}")
     added = []
-    for row, warning in results:
+    for entry in found:
+        row, warning = lesson_row(entry, uploads)
         if warning:
             print(warning)
             # Do not append a later lesson while this earlier candidate still needs review.
             break
         added.append(row)
-    if not added and results:
+    if not added and found:
         raise SystemExit("No candidate could be verified; the catalog was not changed")
     if added:
         source["items"] = [*old, *added]
