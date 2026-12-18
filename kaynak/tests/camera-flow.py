@@ -9,6 +9,7 @@ makonu=root.parent/'makonu'
 assert (makonu/'index.html').exists(), 'Makonu aynı üst dizinde bulunmalı.'
 def route(r):
  u=r.request.url.split('?')[0]
+ if u.endswith('/kamera.js'):return r.abort() # Bu akış telefonun kendi kamerasını dener.
  if u.startswith('https://local.test/makoc/') or u.startswith('https://local.test/makonu/'):
   app,file=u.split('/',4)[3:]; file=file or 'index.html'
   dest=(root if app=='makoc' else makonu)/file
