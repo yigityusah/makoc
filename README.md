@@ -25,14 +25,15 @@ Paralel Plan, 2027 kampının henüz hiç başlamadığı Katı Cisimler için K
 
 Testler için depo kökünde `node --test kaynak/tests/*.test.cjs` ve `python3 -m unittest discover -s kaynak/tests` çalıştırılır.
 
-## Bugünü kur
+## Program kur
 
-Takvimde bugün açıkken görev listesinin üstündeki **Bugünü kur** düğmesi `kaynak/bugun.js` ile çalışır.
+Takvimde bugün açıkken görev listesinin üstündeki **Program kur** düğmesi `kaynak/bugun.js` ile çalışır. Bu haftadan ve gelecek haftadan istenen günler tek tek seçilir. Bugün, Bu hafta ve Gelecek hafta hazır seçimlerdir ve telafi gününü atlar.
 
-- **Makoç önersin:** Sabit, rutin, yarım ve canlı plan görevleri yerinde kalır. Kalan süreye sırayla tekrarı gelenler, son 14 günden kalanlar, zayıf konular ve bugünkü diğer görevler girer. Yer kalırsa haftalık ders hedefinin en gerisindeki derslerin sıradaki video ve testleri eklenir. Haftalık hedef yoksa son dört haftanın ortalaması kullanılır. Telafi gününde yeni iş eklemek kapalı başlar.
-- **Yapay zekâ önersin:** Son 10 genel ve branş denemesi, ortalama çalışma süresi, günlük ve haftalık hedefler, kaynaklar, ilerleme ve seçilebilecek işlerin kodları tek metin olarak kopyalanır. Cevaptaki `{"makoc":"bugun","gun":"YYYY-MM-DD","isler":["kod"]}` kutusu okunup önizlenir. API kullanılmaz. Pano izni verilmişse cevap uygulamaya dönünce kendiliğinden açılır.
-- İki yol da onaydan önce takvime yazmaz. Bugüne sığmayan bugünkü görevler günlük hedefi aşmayan sonraki uygun güne taşınır, geçmişten kalanlar yerinde bekler.
-- **Geri al** aynı gün ve aynı cihazda çalışır. Son 5 kurulum `localStorage` içinde tutulur. Kurulumdan sonra çalışılan veya değiştirilen görevler yerinde kalır.
+- Günlük süre hepsi için birden veya gün gün ayarlanır, haftanın aynı günü için hatırlanır. Seçilmeyen günlerdeki görevlere dokunulmaz.
+- **Makoç önersin:** Sabit, rutin, yarım ve canlı plan görevleri yerinde kalır. Önce tekrarı gelenler, son 14 günden kalanlar ve o günün görevleri girer. Yer kalırsa haftalık ders hedefinin en gerisindeki derslerin sıradaki video ve testleri eklenir. Hedef seçilen günlere yayılır. Haftalık hedef yoksa son haftaların ders dağılımı kullanılır. Telafi gününe yeni iş ancak izin verilirse konur.
+- **Yapay zekâ önersin:** Seçilen günlerin haftası gün gün (biten, yapılmayan, planlı), son 10 genel ve branş denemesi, ortalama çalışma süresi, hedefler, kaynaklar, ilerleme ve seçilebilecek işlerin kodları tek metin olarak kopyalanır. Cevaptaki `{"makoc":"program","gunler":{"YYYY-MM-DD":["kod"]}}` kutusu okunup önizlenir. API kullanılmaz. Pano izni verilmişse cevap uygulamaya dönünce kendiliğinden açılır.
+- İki yol da onaydan önce takvime yazmaz. Seçilen günlere sığmayan görevler, programdan sonraki günlük hedefi aşmayan ilk uygun güne taşınır. Geçmişten kalanlar yerinde bekler.
+- **Geri al** aynı cihazda, programın son günü geçene kadar çalışır. Son 5 kurulum `localStorage` içinde tutulur. Kurulumdan sonra çalışılan veya değiştirilen görevler yerinde kalır.
 
 ## YKS araçları
 

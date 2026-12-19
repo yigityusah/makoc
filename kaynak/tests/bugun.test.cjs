@@ -26,33 +26,37 @@ function setup(){
   return ctx;
 }
 const ids=rows=>Array.from(rows,r=>r.id);
-const on={late:true,fresh:true};
+const on={late:true,fresh:true},taskOnly={late:true,fresh:false};
+const one=min=>[{d:today,min}],week=(start,m=120)=>Array.from({length:6},(_,i)=>({d:addD(start,i),min:m}));
+const plan=(c,days,o=on,off=[])=>{const p=c.B.suggest(days,o);return {p,f:c.B.final(p,days,new Set(off))}};
+const apply=(c,days,o=on)=>{const {p,f}=plan(c,days,o);return c.B.apply(p,f,'makoc',days)};
+const refsOf=r=>r.its?Array.from(r.its,i=>i.k):Array.from(r.t.refs||[]);
+const places=p=>Object.fromEntries(Array.from(p.rows,r=>[r.id,r.to]));
 
-test('geçmişten kalan önce gelir, süre aşılmaz, boşluk hedefin gerisindeki derslerle dolar',()=>{
+test('tek gün: geçmişten kalan önce gelir, süre aşılmaz, boşluk hedefin gerisindeki derslerle dolar',()=>{
   const c=setup();c.add('eski',addD(today,-1),{refs:['mv#0']});c.add('bugun',today,{refs:['mv#1']});
-  const p=c.B.suggest(200,on),f=c.B.final(p,new Set());
+  const {p,f}=plan(c,one(200));
   assert.deepEqual(ids(p.rows).slice(0,2),['eski','bugun']);
-  assert.ok(f.min<=200&&f.min>180-1,String(f.min));
+  assert.ok(f.min<=200&&f.min>=180,String(f.min));
   const used=new Set(Array.from(p.rows,r=>r.g));assert.ok(used.has(G)&&used.has(F));
   assert.equal(f.warn.length,0);
-  const refs=Array.from(p.rows).flatMap(r=>r.its?Array.from(r.its,i=>i.k):Array.from(r.t.refs));
-  assert.equal(new Set(refs).size,refs.length);
+  const refs=Array.from(p.rows).flatMap(refsOf);assert.equal(new Set(refs).size,refs.length);
 });
-test('sabit görev yerinde kalır; sığmayan bugünkü iş taşınır, eski iş bekler',()=>{
+test('sabit görev yerinde kalır; sığmayan bugünkü iş taşınır, eski iş bekler; işaretlenen gününde kalır',()=>{
   const c=setup();c.add('yarim',today,{refs:['fv#0'],pact:5});c.add('a',today,{dk:50});c.add('b',today,{dk:60,order:1});c.add('eski',addD(today,-2),{dk:90});
-  const p=c.B.suggest(80,{late:true,fresh:false}),f=c.B.final(p,new Set());
+  const {p,f}=plan(c,one(80),taskOnly);
   assert.deepEqual(ids(p.fixed),['yarim']);assert.deepEqual(ids(p.rows),['a']);
   assert.deepEqual(ids(f.moves),['b']);assert.ok(f.moves[0].to>today&&wdN(f.moves[0].to)!==6);
   assert.deepEqual(ids(p.wait),['eski']);
+  const g=c.B.final(p,one(80),new Set(['a','b']));assert.deepEqual(ids(g.rows),['b']);assert.deepEqual(ids(g.moves),['a']);
 });
-test('aynı kaynakta önceki öğe sığmazsa sonraki de bugüne alınmaz',()=>{
+test('aynı kaynakta önceki öğe sığmazsa sonraki de alınmaz',()=>{
   const c=setup();c.add('uzun',addD(today,-1),{refs:['mv#0'],dk:200});c.add('kisa',today,{refs:['mv#1'],dk:10});
-  assert.deepEqual(ids(c.B.suggest(60,{late:true,fresh:false}).rows),[]);
+  assert.deepEqual(ids(plan(c,one(60),taskOnly).p.rows),[]);
 });
 test('uygula ve geri al takvimi aynen eski hâline döndürür, yarım görevin bölünmesi de geri gelir',()=>{
   const c=setup();c.add('yarimEski',addD(today,-1),{refs:['mv#0','mv#1'],seen:['mv#0'],pact:15});c.add('a',today,{dk:30});c.add('b',today,{dk:200,order:1});
-  const before=c.look(),p=c.B.suggest(120,on),f=c.B.final(p,new Set());
-  assert.equal(c.B.apply(p,f,'makoc'),true);
+  const before=c.look();assert.equal(apply(c,one(120)),true);
   assert.equal(c.T.yarimEski.date,today);assert.ok(Object.values(c.T).some(t=>t.done&&t.date===addD(today,-1)));
   assert.notEqual(c.look(),before);
   c.B.undo();assert.equal(c.look(),before);
@@ -60,31 +64,66 @@ test('uygula ve geri al takvimi aynen eski hâline döndürür, yarım görevin 
 });
 test('geri alma, sonradan çalışılan görevlere dokunmaz; art arda kurulumlar sırayla geri alınır',()=>{
   const c=setup();c.add('a',addD(today,-1),{dk:30});c.add('b',addD(today,-1),{dk:30,order:1});
-  const run=o=>{const p=c.B.suggest(120,o);return c.B.apply(p,c.B.final(p,new Set()),'makoc')};
-  run({late:true,fresh:false});const mid=c.look();run(on);c.B.undo();assert.equal(c.look(),mid);
+  apply(c,one(120),taskOnly);const mid=c.look();apply(c,one(120));c.B.undo();assert.equal(c.look(),mid);
   c.T.a.done=true;c.T.a.actual=25;c.B.undo();
   assert.equal(c.T.a.date,today);assert.equal(c.T.a.done,true);assert.equal(c.T.b.date,addD(today,-1));assert.match(c.msg,/1 görev/);
 });
 test('öneri gösterildikten sonra görev değişirse uygulanmaz',()=>{
-  const c=setup();c.add('a',addD(today,-1),{dk:30});
-  const p=c.B.suggest(120,on),f=c.B.final(p,new Set());c.T.a={...c.T.a,done:true};
-  assert.equal(c.B.apply(p,f,'makoc'),false);
+  const c=setup();c.add('a',addD(today,-1),{dk:30});const {p,f}=plan(c,one(120));c.T.a={...c.T.a,done:true};
+  assert.equal(c.B.apply(p,f,'makoc',one(120)),false);
+});
+test('çok gün: süre aşılmaz, iki derse yayılır, kaynak sırası korunur',()=>{
+  const c=setup(),days=week('2026-12-21'),{f}=plan(c,days);
+  for(const {d,min} of days)assert.ok((f.load[d]||0)<=min&&f.load[d]>0,d);
+  const first=new Set(Array.from(f.rows).filter(r=>r.to==='2026-12-21').map(r=>r.g));assert.ok(first.has(G)&&first.has(F));
+  for(const id of ['mv','ms','fv']){const k=Array.from(f.rows).flatMap(refsOf).filter(k=>k.startsWith(id+'#')).map(k=>+k.split('#')[1]);assert.deepEqual(k,k.map((_,i)=>i))}
+  assert.equal(f.warn.length,0);
+});
+test('yalnızca seçilen günlere dokunulur; aradaki günün görevi yerinde kalır ve sıra onunla birlikte korunur',()=>{
+  const c=setup();c.add('sali','2026-12-22',{refs:['mv#0']});c.add('cuma','2026-12-25',{dk:200});
+  const days=[{d:'2026-12-21',min:120},{d:'2026-12-23',min:120}],{p,f}=plan(c,days);
+  assert.deepEqual([...new Set(Array.from(f.rows,r=>r.to))].sort(),['2026-12-21','2026-12-23']);
+  assert.ok(!ids(p.rows).includes('sali')&&!ids(f.moves).includes('cuma'));
+  const mv=Array.from(f.rows).filter(r=>refsOf(r).some(k=>k.startsWith('mv#')));assert.ok(mv.length&&mv.every(r=>r.to==='2026-12-23'));
+});
+test('telafi gününe yeni iş konmaz, izin verilirse konur; kalan iş her durumda girer',()=>{
+  const c=setup();c.add('eski',addD(today,-1),{dk:30});const days=[{d:'2026-12-20',min:120}];
+  assert.deepEqual(ids(plan(c,days).p.rows),['eski']);assert.ok(plan(c,days,{...on,offFresh:true}).p.rows.length>1);
+});
+test('haftalık hedef küçükse günlere yayılır, ilk günlere yığılmaz',()=>{
+  const c=setup();c.S.weekTargets={[G]:{'2026-12-14':180},[F]:{'2026-12-14':180}};const {f}=plan(c,week('2026-12-21',240));
+  assert.ok(f.load['2026-12-26']>0);assert.ok(Object.values(f.load).every(m=>m<=120),JSON.stringify(f.load));
+});
+test('planlı görev gününde kalır; geçmişten kalan ilk güne girer; sığmayan sonraki seçili güne gider',()=>{
+  const c=setup();c.add('eski',addD(today,-1),{dk:50});c.add('sali','2026-12-22',{dk:60});c.add('rutin','2026-12-23',{dk:30,rid:'x'});c.add('dolu','2026-12-24',{dk:100});c.add('tasan','2026-12-24',{dk:100,order:1});
+  const days=week('2026-12-21'),{p}=plan(c,days,taskOnly);
+  assert.deepEqual(places(p),{eski:'2026-12-21',sali:'2026-12-22',dolu:'2026-12-24',tasan:'2026-12-25'});assert.deepEqual(ids(p.fixed),['rutin']);
+  assert.equal(c.B.final(p,days,new Set(['tasan'])).load['2026-12-24'],200);
+});
+test('çok günlük program geri alınınca takvim aynen döner; son günü geçene kadar geri alınabilir',()=>{
+  const c=setup();c.add('eski',addD(today,-1),{refs:['mv#0','mv#1'],seen:['mv#0'],pact:10});c.add('sali','2026-12-22',{dk:60});
+  const before=c.look(),days=week('2026-12-21');
+  apply(c,days);assert.ok(Object.values(c.T).length>8);c.B.undo();assert.equal(c.look(),before);
+  apply(c,days);c.today='2026-12-23';c.B.undo();assert.equal(c.look(),before);
+  c.today=today;apply(c,days);c.today='2026-12-28';c.B.undo();assert.match(c.msg,/yok/);
+});
+test('haftalık hedef yoksa süre yine dolar',()=>{
+  const c=setup();c.S.weekTargets={};assert.ok(plan(c,week('2026-12-21')).f.min>=600);assert.ok(plan(c,one(200)).f.min>=180);
 });
 test('yapay zekâ cevabı: düz metin, akıllı tırnak ve son kutu okunur; kendi metni ve yarım cevap reddedilir',()=>{
-  const {B}=setup(),j='{"makoc":"bugun","gun":"2026-12-17","isler":["a","kod=ms#1","a",]}';
-  assert.deepEqual(Array.from(B.readAnswer('Plan\n```json\n'+j+'\n```\nKolay gelsin').codes),['a','ms#1']);
-  assert.deepEqual(Array.from(B.readAnswer(j.replace(/"/g,'”')).codes),['a','ms#1']);
-  assert.deepEqual(Array.from(B.readAnswer('{"isler":["x"]} sonra {"isler":["y"]}').codes),['y']);
-  assert.throws(()=>B.readAnswer('=== MAKOÇ GÜN VERİSİ ==='+j),/gönderdiğin metin/);
-  assert.throws(()=>B.readAnswer('{"isler":["a","b'),/bulunamadı/);
-  assert.throws(()=>B.readAnswer('{"isler":[]}'),/hiç iş/);
-  assert.throws(()=>B.readAnswer(' '),/boş/);
+  const {B}=setup(),read=x=>JSON.parse(JSON.stringify(B.readAnswer(x,one(60)))),j='{"makoc":"program","gunler":{"2026-12-18":["b"],"2026-12-17":["a","kod=ms#1","a",]}}',want=[['2026-12-17',['a','ms#1']],['2026-12-18',['b']]];
+  assert.deepEqual(read('Plan\n```json\n'+j+'\n```\nKolay gelsin'),want);assert.deepEqual(read(j.replace(/"/g,'”')),want);
+  assert.deepEqual(read('{"gunler":{"2026-12-17":["x"]}} yerine {"gunler":{"2026-12-17":["y"]}}'),[[today,['y']]]);
+  assert.deepEqual(read('{"gunler":[{"gun":"2026-12-17","isler":["a"]}]}'),[[today,['a']]]);assert.deepEqual(read('{"isler":["a"]}'),[[today,['a']]]);
+  assert.throws(()=>read('=== MAKOÇ VERİSİ ==='+j),/gönderdiğin metin/);assert.throws(()=>read('{"gunler":{"2026-12-17":["a","b'),/yarım kalmış/);
+  assert.throws(()=>read('Merhaba'),/bulunamadı/);assert.throws(()=>read('{"gunler":{"2026-12-17":[]}}'),/hiç iş/);assert.throws(()=>read(' '),/boş/);
 });
-test('yapay zekâ listesi: sıra korunur, ardışık testler birleşir, geçersiz kodlar alınmaz, seçilmeyen bugünkü iş taşınır',()=>{
+test('yapay zekâ programı günlere yerleşir; geçersiz kod ve seçilmeyen gün alınmaz, yazılmayan planlı iş sonraki güne geçer',()=>{
   const c=setup();c.add('a',today,{dk:30});c.add('eski',addD(today,-3),{dk:30});c.add('bitti',today,{dk:30,done:true});c.add('ileri',addD(today,2),{refs:['fv#0']});
-  const p=c.B.fromAI(JSON.stringify({gun:today,isler:['eski','mv#0','mv#1','yok#1','bitti','fv#0','constructor']})),f=c.B.final(p,new Set());
-  assert.deepEqual(ids(p.rows),['eski','mv#0']);assert.equal(p.rows[1].its.length,2);
-  assert.deepEqual(Array.from(p.bad,b=>b.c),['yok#1','bitti','fv#0','constructor']);
-  assert.deepEqual(ids(f.moves),['a']);
-  const atla=c.B.fromAI('{"isler":["mv#4"]}');assert.ok(c.B.final(atla,new Set()).warn.length>0);
+  const days=[{d:today,min:120},{d:addD(today,1),min:120}],ans={gunler:{[today]:['eski','mv#0','mv#1','yok#1','bitti','fv#0','constructor'],[addD(today,1)]:['mv#0','ms#0'],'2027-01-03':['fv#1']}};
+  const p=c.B.fromAI(JSON.stringify(ans,null,1),days),f=c.B.final(p,days,new Set());
+  assert.deepEqual(places(p),{eski:today,'mv#0':today,'ms#0':addD(today,1)});assert.equal(p.rows[1].its.length,2);
+  assert.deepEqual(Array.from(p.bad,b=>b.c),['yok#1','bitti','fv#0','constructor','2027-01-03']);
+  assert.deepEqual(ids(f.moves),['a']);assert.ok(f.moves[0].to>addD(today,1));
+  const skip=c.B.fromAI('{"gunler":{"2026-12-17":["mv#4"]}}',one(60));assert.ok(c.B.final(skip,one(60),new Set()).warn.length>0);
 });
