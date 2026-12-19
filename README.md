@@ -25,6 +25,15 @@ Paralel Plan, 2027 kampının henüz hiç başlamadığı Katı Cisimler için K
 
 Testler için depo kökünde `node --test kaynak/tests/*.test.cjs` ve `python3 -m unittest discover -s kaynak/tests` çalıştırılır.
 
+## Bugünü kur
+
+Takvimde bugün açıkken görev listesinin üstündeki **Bugünü kur** düğmesi `kaynak/bugun.js` ile çalışır.
+
+- **Makoç önersin:** Sabit, rutin, yarım ve canlı plan görevleri yerinde kalır. Kalan süreye sırayla tekrarı gelenler, son 14 günden kalanlar, zayıf konular ve bugünkü diğer görevler girer. Yer kalırsa haftalık ders hedefinin en gerisindeki derslerin sıradaki video ve testleri eklenir. Haftalık hedef yoksa son dört haftanın ortalaması kullanılır. Telafi gününde yeni iş eklemek kapalı başlar.
+- **Yapay zekâ önersin:** Son 10 genel ve branş denemesi, ortalama çalışma süresi, günlük ve haftalık hedefler, kaynaklar, ilerleme ve seçilebilecek işlerin kodları tek metin olarak kopyalanır. Cevaptaki `{"makoc":"bugun","gun":"YYYY-MM-DD","isler":["kod"]}` kutusu okunup önizlenir. API kullanılmaz. Pano izni verilmişse cevap uygulamaya dönünce kendiliğinden açılır.
+- İki yol da onaydan önce takvime yazmaz. Bugüne sığmayan bugünkü görevler günlük hedefi aşmayan sonraki uygun güne taşınır, geçmişten kalanlar yerinde bekler.
+- **Geri al** aynı gün ve aynı cihazda çalışır. Son 5 kurulum `localStorage` içinde tutulur. Kurulumdan sonra çalışılan veya değiştirilen görevler yerinde kalır.
+
 ## YKS araçları
 
 `kaynak/yks.js` ve `kaynak/yks.css` derlemede uygulamaya gömülür. Çıkmış soruların yaklaşık konu dağılımı `kaynak/agirlik/build_kw.py` içindeki 2018–2026 tablosundan üretilen `past.json` dosyasındadır. ÖSYM kitapçıklarının metni ve cevapları bu dosyada yer almaz.

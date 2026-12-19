@@ -1093,6 +1093,7 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
       </div>
       <div class="rcol">
       <div class="pmode" id="pmode" hidden></div>
+      <div id="kur" hidden></div>
       <div class="listh"><h3 id="lh">Görevler</h3><span class="hint lhint">Basılı tut + sürükle: kopyala<br>Çift dokun + sürükle: taşı</span><label class="csort"><span class="sr">Sırala</span><select id="csort" aria-label="Görevleri sırala"></select></label></div>
       <div id="carry"></div>
       <div id="planbar" class="carry planbar" hidden></div>
@@ -1423,6 +1424,7 @@ function renderHead(){const el=$('hchips');if(!el)return;const W=dayWork(),yk=S.
 let _dprev=null;
 /*COACH*/
 /*WEEKLY*/
+/*BUGUN*/
 /*MAKRONO*/
 /*YKS_LAB*/
 /*VISUALS*/
@@ -1450,6 +1452,7 @@ function renderDay(){
     $('coach-day').onclick=()=>openSchedule();
   }
   if(planning)renderWarmTests();
+  DayBuild.card();
   // Planlama şeridi; Uygulama'da yalnızca ilk kez, modun nasıl değiştiğini anlatan bir ipucu.
   let tip=false;try{tip=!planning&&localStorage.getItem('mk-mode-tip')!=='1'}catch(e){}
   const pm=$('pmode');pm.hidden=!planning&&!tip;pm.classList.toggle('tip',tip);
@@ -4279,6 +4282,22 @@ function aixOptions(its,status){
   return its.filter(it=>!status[it.k]?.done&&!status[it.k]?.plan).slice(0,Math.max(12,AX.h*3));
 }
 function aixInGroup(t){return !dkey(t)||t.cat==='gd'||AX.sel.has(dkey(t))}
+/* Bir dersin konu durumu, kaynakları ve sıradakileri. Haftalık program ve Bugünü kur metinleri ortak kullanır. */
+function aixCourse(g,C,P){
+    P('### '+g+(QN[g]?' (sınavda '+QN[g]+' soru)':''));
+    if(MUF[g]){const KS=konuStat(g,C.dd),done=MUF[g].filter((x,i)=>KS[i]?.t.on).map(x=>x[0]);
+      P('Biten konular ('+done.length+'/'+MUF[g].length+'): '+(done.join(', ')||'henüz yok'));
+      const weak=MUF[g].map((x,i)=>{const a=C.AC[g+'|'+i],q=a?a.d+a.y+a.b:0;return {k:x[0],m:C.MM[g+'|'+x[0]]||0,r:accR(a),q}}).filter(o=>o.m>=3||(o.q>=10&&o.r<.65)).sort((a,b)=>b.m-a.m||a.r-b.r);
+      if(weak.length)P('Zayıf konular: '+weak.slice(0,8).map(o=>o.k+' ('+[o.q>=10?'testlerde %'+Math.round(o.r*100)+' başarı':'',o.m?'denemelerde '+o.m+' yanlış/boş':''].filter(Boolean).join(', ')+')').join('; '));
+      const imp=MUF[g].map((x,i)=>({k:x[0],e:kwE(g,i),on:KS[i]?.t.on})).filter(o=>!o.on&&o.e>=1).sort((a,b)=>b.e-a.e).slice(0,8);
+      if(imp.length)P('Bitmemiş ve sınavda çok soru çıkan konular: '+imp.map(o=>o.k+' (≈'+nf1(o.e)+' soru)').join(', '))}
+    const ss=SRC.filter(s=>!s.hidden&&s.exam+' '+s.ders===g&&isMine(s,C.U)).map(s=>srcStat(s,C.st,C.dd,C.RM)).filter(o=>o.n);
+    if(!ss.length){P('Bu derste kitaplığımda kaynak yok.');return}
+    ss.forEach(o=>{const s=o.s,wk=(S.bookWeeks||{})[s.id];
+      P('- '+TYPEL[s.type]+': '+s.name+' — '+srcLine(o).replace(/<[^>]+>/g,'')+(o.nd<o.n?' · kalan ≈ '+fmt(o.rem):' · bitti')+(C.want&&!o.nd?' · henüz başlamadım, kullanmak istiyorum':'')+(o.np?' · '+o.np+' '+o.unit+' zaten planlı':'')+(wk&&o.nd<o.n?' · hedefim '+wk+' haftada bitirmek':'')+(pl=>pl?' · canlı bitirme planım: '+planRule(pl)+' ('+planState(pl).txt+')':'')(plansOn([s.id])[0]));
+      if(o.nd<o.n){const nx=C.next(o.its,s);
+        if(nx.length)P('  Sıradakiler: '+nx.map(it=>C.tag+it.k+' · '+it.konu+' › '+it.ad+' ('+(s.type==='video'?Math.round(itemMin(it))+' dk':(it.soru?it.soru+' soru, ':'')+Math.round(itemMinS(it))+' dk')+')').join(' | '))}})
+}
 function aixText(){const A=AX,st=itemStatus(),reserved=itemStatus(null,true),dd=doneDates(),RM=resMap(),U=usedSrc(),MM=missMap(),AC=accMap(),L=[],P=x=>L.push(x);
   const DA=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],WD=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
   const dl=d=>{const x=parse(d);return x.getDate()+' '+MN[x.getMonth()]+' '+DA[x.getDay()]};
@@ -4322,19 +4341,8 @@ function aixText(){const A=AX,st=itemStatus(),reserved=itemStatus(null,true),dd=
   P('');P('## Takvimdeki toplam yük (tüm dersler, tamamlanan süre dahil)');
   const booked=parExisting({start},end);for(let i=0;i<A.h;i++){const d=addD(start,i);P(d+': '+fmt(booked[d]||0))}
   P('');P('## Dersler, kaynaklar ve sıradakiler');
-  GS.forEach(g=>{P('');P('### '+g+(QN[g]?' (sınavda '+QN[g]+' soru)':''));
-    if(MUF[g]){const KS=konuStat(g,dd),done=MUF[g].filter((x,i)=>KS[i]?.t.on).map(x=>x[0]);
-      P('Biten konular ('+done.length+'/'+MUF[g].length+'): '+(done.join(', ')||'henüz yok'));
-      const weak=MUF[g].map((x,i)=>{const a=AC[g+'|'+i],q=a?a.d+a.y+a.b:0;return {k:x[0],m:MM[g+'|'+x[0]]||0,r:accR(a),q}}).filter(o=>o.m>=3||(o.q>=10&&o.r<.65)).sort((a,b)=>b.m-a.m||a.r-b.r);
-      if(weak.length)P('Zayıf konular: '+weak.slice(0,8).map(o=>o.k+' ('+[o.q>=10?'testlerde %'+Math.round(o.r*100)+' başarı':'',o.m?'denemelerde '+o.m+' yanlış/boş':''].filter(Boolean).join(', ')+')').join('; '));
-      const imp=MUF[g].map((x,i)=>({k:x[0],e:kwE(g,i),on:KS[i]?.t.on})).filter(o=>!o.on&&o.e>=1).sort((a,b)=>b.e-a.e).slice(0,8);
-      if(imp.length)P('Bitmemiş ve sınavda çok soru çıkan konular: '+imp.map(o=>o.k+' (≈'+nf1(o.e)+' soru)').join(', '))}
-    const ss=SRC.filter(s=>!s.hidden&&s.exam+' '+s.ders===g&&isMine(s,U)).map(s=>srcStat(s,st,dd,RM)).filter(o=>o.n);
-    if(!ss.length){P('Bu derste kitaplığımda kaynak yok.');return}
-    ss.forEach(o=>{const s=o.s,wk=(S.bookWeeks||{})[s.id];
-      P('- '+TYPEL[s.type]+': '+s.name+' — '+srcLine(o).replace(/<[^>]+>/g,'')+(o.nd<o.n?' · kalan ≈ '+fmt(o.rem):' · bitti')+(o.np?' · '+o.np+' '+o.unit+' zaten planlı':'')+(wk&&o.nd<o.n?' · hedefim '+wk+' haftada bitirmek':'')+(pl=>pl?' · canlı bitirme planım: '+planRule(pl)+' ('+planState(pl).txt+')':'')(plansOn([s.id])[0]));
-      if(o.nd<o.n){const nx=aixOptions(o.its,reserved);
-        if(nx.length)P('  Sıradakiler: '+nx.map(it=>'ref='+it.k+' · '+it.konu+' › '+it.ad+' ('+(s.type==='video'?Math.round(itemMin(it))+' dk':(it.soru?it.soru+' soru, ':'')+Math.round(itemMinS(it))+' dk')+')').join(' | '))}})});
+  const C={st,dd,RM,MM,AC,U,tag:'ref=',next:its=>aixOptions(its,reserved)};
+  GS.forEach(g=>{P('');aixCourse(g,C,P)});
   if(A.den){const X=Object.values(D).filter(x=>x&&x.date).sort((a,b)=>a.date<b.date?1:-1).slice(0,6);
     if(X.length){P('');P('## Son genel denemeler');X.forEach(x=>{const e=Object.entries(examGroups(x)).map(([g,o])=>[g,netOf(o)]).filter(z=>z[1]!=null);
       P('- '+dl(x.date)+' · '+(x.exam||'')+' · '+(x.ad||'Deneme')+': toplam '+nfmt(e.reduce((a,z)=>a+z[1],0))+' net ('+e.map(([g,n])=>g.replace(/^(TYT-AYT|TYT|AYT) /,'')+' '+nfmt(n)).join(', ')+')')})}
@@ -5221,6 +5229,7 @@ try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){loadS(d.S);T=d.T|
 const S_BOOT=clone(S);
 applyTheme();render();status('Bu cihazda saklanıyor');Makonu.refresh();
 addEventListener('hashchange',Makrono.receive);
+addEventListener('focus',DayBuild.auto);
 setTimeout(Makrono.receive,0);
 refreshGeoLive();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshGeoLive()});

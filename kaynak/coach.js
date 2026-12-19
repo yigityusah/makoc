@@ -75,8 +75,9 @@ function approveReplace(ids){
 }
 
 // Takvime yazmadan önce seçilen satırları mevcut takvimle birleştir.
-function checkCoachPlan(actions,unchanged=0){
-  const loads={},problems=new Set(),moved=new Set(actions.map(a=>a.move).filter(Boolean));
+// drop: takvimde yokmuş gibi sayılacak görevler. limit:false günlük hedef uyarısını kapatır (Bugünü kur kendi süresini sorar).
+function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true}={}){
+  const loads={},problems=new Set(),moved=new Set([...actions.map(a=>a.move).filter(Boolean),...drop]);
   if(!actions.length)return {actions,unchanged,loads,problems:[]};
   const days=actions.map(a=>a.date).sort(),base=parExisting({start:days[0]},days.at(-1));
   const timeline=new Map(),used=usedSrc(),touched=new Set(),newRefs=new Set(actions.map(a=>a.ref));
@@ -98,7 +99,7 @@ function checkCoachPlan(actions,unchanged=0){
     const t=a.move?T[a.move]:null;
     for(const r of a.ref?[a.ref]:t.refs||[])if(!t?.seen?.includes(r))add(r,a.date,1e12+i,true);
   });
-  for(const [d,m] of Object.entries(loads))if(m>Math.round(S.target*60))problems.add(nice(d)+' · Günlük hedef aşılıyor ('+fmt(m)+' / '+fmt(S.target*60)+').');
+  if(limit)for(const [d,m] of Object.entries(loads))if(m>Math.round(S.target*60))problems.add(nice(d)+' · Günlük hedef aşılıyor ('+fmt(m)+' / '+fmt(S.target*60)+').');
   const after=(a,b)=>a.date>b.date||(a.date===b.date&&a.order>b.order);
   const st=itemStatus(null,true),videos=new Map();
   for(const s of SRC){
