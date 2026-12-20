@@ -7350,7 +7350,7 @@ function mkPool(start=monday(today)){
     el.innerHTML=(notice?'<div class="mp-note" role="status">'+esc(notice)+'</div>':'')+
       '<div class="mp-flex">'+btn('custom','+ Konu')+btn('ref','Kaynak')+btn('routine','Rutin')+btn('goal','Hedef')+'</div>'+
       (mode?addBox():'<div class="mp-flex">'+btn('prev','‹')+'<b class="mp-grow">'+trDate(week)+' – '+trDate(dates[6])+'</b>'+btn('next','›')+'</div>'+
-      '<small>Haftalık plan '+fmt(summary.total.p)+' · Çalışılan '+fmt(summary.total.d)+(target?' · Ders hedefleri '+fmt(target):'')+'</small>'+strip+
+      '<small>Haftalık plan '+fmt(Object.values(stats).reduce((n,r)=>n+r.p,0))+' · Çalışılan '+fmt(summary.total)+(target?' · Ders hedefleri '+fmt(target):'')+'</small>'+strip+
       '<small>Günlük toplam dakika · Hedef '+fmt(S.target*60)+'. Otomatik dağıtım telafi gününü boş bırakır.</small>'+
       (groups.length?'<label><select id="mp-filter" aria-label="Derse göre süz">'+opt('','Tüm dersler · '+fmt(sum(rows.filter(r=>!r.lock)))+' seçilebilir',!filter)+groups.map(g=>opt(g,g,filter===g)).join('')+'</select></label>'+
       groups.filter(g=>!filter||g===filter).map(g=>card(g,stats,a)).join(''):'<p class="mp-note">Etkin planların burada görünür. Kaynaklar’dan plan yapabilir veya konu ekleyebilirsin. Takvime koymak istediğin konuları işaretle ve günlerini seç.</p>')+
