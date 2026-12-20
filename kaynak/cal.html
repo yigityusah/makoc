@@ -1072,6 +1072,7 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
 /*YKS_CSS*/
 /*VISUALS_CSS*/
 /*PHOTO_CSS*/
+/*MK_CSS*/
 </style>
 
 <div id="splash" hidden aria-hidden="true"><svg viewBox="0 0 100 100"><defs><clipPath id="spc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="currentColor"/><g clip-path="url(#spc)"><path class="spf" d="M25.20 66.36 C32.02 57.68 40.08 35.98 46.90 26.68 C49.38 24.20 52.48 24.82 54.34 27.92 C56.20 35.36 57.44 44.66 59.92 50.24 C62.40 55.20 64.88 58.30 67.98 60.16 C71.70 61.71 75.42 62.33 78.52 62.64 C73.56 64.19 65.50 65.43 57.44 65.74 C45.04 66.05 33.88 66.23 25.20 66.36 Z"/></g></svg></div>
@@ -1089,6 +1090,7 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
       <div class="week"><button class="nav" id="prev" aria-label="Önceki hafta">‹</button><div class="days" id="days"></div><button class="nav" id="next" aria-label="Sonraki hafta">›</button></div>
       <div class="month" id="month"></div>
       <div class="box mview" id="mview" hidden></div>
+      <section id="mk-home" hidden></section>
       <section class="sum" id="sum"></section>
       </div>
       <div class="rcol">
@@ -1102,6 +1104,8 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
     </div>
   </div>
   <div id="progview" hidden></div>
+  <div id="mk-tools" hidden></div>
+  <div id="mentorview" hidden></div>
   <div id="weekview" hidden></div>
   <div id="denview" hidden></div>
   <div id="makonuview" hidden></div>
@@ -1112,6 +1116,7 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
   <button class="tb" data-v="week" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Hafta</span></button>
   <button class="tb" data-v="prog" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>İlerleme</span></button>
   <button class="tb" data-v="den" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M8 4H6.5A1.5 1.5 0 0 0 5 5.5v14A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-14A1.5 1.5 0 0 0 17.5 4H16"/><rect x="8.5" y="2.5" width="7" height="3.5" rx="1"/><path d="M9 12l2 2 4-4M9 17h6"/></svg><span>Deneme</span></button>
+  <button class="tb" data-v="mentor" role="tab" hidden><svg></svg><span>Koçum</span></button>
   <button class="tb" data-v="makonu" role="tab"><svg aria-hidden="true"></svg><span>Makonu</span></button>
 </div><button class="fab" id="fab" aria-label="Görev ekle"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></nav>
 
@@ -1430,6 +1435,7 @@ let _dprev=null;
 /*VISUALS*/
 /*MAKONU*/
 /*PHOTO*/
+/*MK_MODULES*/
 function renderDay(){
   renderCarry();try{planBar()}catch(e){}renderHead();try{INSTALL_UI()}catch(e){}
   const planning=calMode==='plan';
@@ -1453,6 +1459,7 @@ function renderDay(){
   }
   if(planning)renderWarmTests();
   DayBuild.card();
+  mkHome(ts,done,goal,count);
   // Planlama şeridi; Uygulama'da yalnızca ilk kez, modun nasıl değiştiğini anlatan bir ipucu.
   let tip=false;try{tip=!planning&&localStorage.getItem('mk-mode-tip')!=='1'}catch(e){}
   const pm=$('pmode');pm.hidden=!planning&&!tip;pm.classList.toggle('tip',tip);
@@ -2496,7 +2503,7 @@ function plansBox(){const L=PLANS().sort((a,b)=>(a.end||'9').localeCompare(b.end
   return '<div class="box pplans"><div class="bxh"><h3>Bitirme planları</h3><button class="btn sm" id="xopen">Sınava kadar planla</button></div>'+
     (L.length?(st=>L.map(pl=>planCard(pl,{title:1,go:1,st})).join(''))(itemStatus()):'<p class="hint" style="margin:0">Henüz canlı planın yok. Bir kaynağın sayfasındaki “Bitirme planı” ile ya da buradan sınava göre kurabilirsin.</p>')+'</div>'}
 
-function examCoverage(g) {
+function examCoverage(g,examType=PV.ex) {
   const topics = new Map(MUF[g].map(([k]) => [k,{questions:0, correct:0, extraMisses:0}]));
   let detailed = 0, partial = 0;
   function add(counts, complete) {
@@ -2509,7 +2516,7 @@ function examCoverage(g) {
     }
   }
   for (const exam of Object.values(D)) {
-    if (exam.exam!==PV.ex) continue;
+    if (exam.exam!==examType) continue;
     const o = exam.g?.[g];
     if (!o) continue;
     const counts = new Map();
@@ -2522,7 +2529,7 @@ function examCoverage(g) {
     add(counts,[o.d,o.y,o.b].every(a=>a!=null) && total>0 && mapped===total && [...counts.values()].every(c=>c.miss<=c.n));
   }
   for (const t of Object.values(T)) {
-    if (!t.done || t.cat!=='den' || t.karne?.d==null || t.exam+' '+t.ders!==g || !srcIn(t,PV.ex)) continue;
+    if (!t.done || t.cat!=='den' || t.karne?.d==null || t.exam+' '+t.ders!==g || !srcIn(t,examType)) continue;
     const qs = t.karne.qs;
     const questions = ITEM[t.refs?.[0]]?.meta?.q;
     const counts = new Map();
@@ -2791,7 +2798,7 @@ function animIn(){if(view==='makonu'||document.documentElement.classList.contain
   let els=view==='cal'?[$('sum'),...$('tasks').children]:[...(root.children.length===1?root.firstElementChild.children:root.children)];els=els.filter(Boolean).slice(0,12);
   const sx=swipeDir?swipeDir*36+'px':'0px',sy=swipeDir?'0px':'10px';swipeDir=0;
   els.forEach((e,i)=>{e.style.setProperty('--i',i);e.style.setProperty('--sx',sx);e.style.setProperty('--sy',sy);e.classList.add('ain')});setTimeout(()=>els.forEach(e=>e.classList.remove('ain')),1100)}
-function render0(){try{revBadge()}catch(e){}
+function render0(){mkNav();try{revBadge()}catch(e){}
   const capply=view==='cal'&&calMode!=='plan',fabMove=document.body.classList.contains('cal-apply')!==capply;$('calview').dataset.mode=calMode;
   // + düğmesi genişlerken/daralırken göstergeyi hemen ölçme; geçiş bitince (transitionend) ya da yedek süreyle yerleştir.
   if(fabMove){document.body.classList.toggle('cal-apply',capply);setTimeout(()=>{try{window.TBP&&TBP()}catch(e){}},460)}
@@ -2799,6 +2806,7 @@ function render0(){try{revBadge()}catch(e){}
   $('calview').hidden=view!=='cal';$('progview').hidden=view!=='prog';$('weekview').hidden=view!=='week';$('denview').hidden=view!=='den';
   if(view!=='prog')Library.leave();
   Makonu.display();if(view==='makonu')return;
+  if(view==='mentor'){mkMentor();return}
   if(view==='prog'){renderProg();return}if(view==='week'){renderWeekView();return}if(view==='den'){renderDen();return}
   renderWeek();renderDay();
 }
@@ -2932,7 +2940,13 @@ $('fab').addEventListener('transitionend',e=>{if(e.propertyName==='width')try{wi
   window.TBP=()=>place();
   function snap(){nav.classList.add('nt');place();void ind.offsetWidth;nav.classList.remove('nt')}
   const at=x=>tbs.filter(b=>!b.hidden).reduce((a,b)=>{const q=b.getBoundingClientRect(),d=Math.abs(q.left+q.width/2-x);return d<a[1]?[b,d]:a},[null,1e9])[0];
-  function go(b){if(!b)return;if(b.dataset.v!==view){nav.classList.add('mv');b.classList.add('hot');clearTimeout(go.t);go.t=setTimeout(()=>{nav.classList.remove('mv');tbs.forEach(t=>t.classList.remove('hot'))},430);buzz(8);view=b.dataset.v;render();scrollTo({top:0})}else place()}
+  function go(b){if(!b)return;
+    if(mkEnabled('home')&&b.dataset.v==='cal'&&(cur!==today||view!=='cal')){
+      cur=today;weekStart=monday(today);monthCur=today.slice(0,7);monthOpen=false;
+      if(view==='cal'){render();scrollTo({top:0});return}
+    }
+    if(mkEnabled('home')&&b.dataset.v==='prog'&&view!=='prog'){Library.open(false);return}
+    if(b.dataset.v!==view){nav.classList.add('mv');b.classList.add('hot');clearTimeout(go.t);go.t=setTimeout(()=>{nav.classList.remove('mv');tbs.forEach(t=>t.classList.remove('hot'))},430);buzz(8);view=b.dataset.v;render();scrollTo({top:0})}else place()}
   function mini(on){if(nav.classList.contains('mini')===on)return;nav.classList.toggle('mini',on);if(!on){ind.style.opacity='0';setTimeout(()=>{snap();ind.style.opacity=''},460)}}
   tbs.forEach(b=>b.onclick=e=>{e.preventDefault();if(sup){sup=0;return}if(nav.classList.contains('mini')){mini(false);return}go(b)});
   inn.addEventListener('pointerdown',e=>{if(nav.classList.contains('mini'))return;dr={x:e.clientX,id:e.pointerId,on:0}});
@@ -2940,7 +2954,7 @@ $('fab').addEventListener('transitionend',e=>{if(e.propertyName==='width')try{wi
     if(dr.on){place(at(e.clientX),e.clientX);const b=at(e.clientX);if(b!==dr.b){dr.b=b;tbs.forEach(t=>{t.style.color=t===b?'var(--mark)':'';t.classList.toggle('hot',t===b)})}}});
   const end=e=>{if(!dr)return;const d=dr;dr=null;if(!d.on)return;sup=1;setTimeout(()=>sup=0,60);nav.classList.remove('drag');tbs.forEach(t=>{t.style.color='';t.classList.remove('hot')});go(at(e.clientX)||sel());place()};
   inn.addEventListener('pointerup',end);inn.addEventListener('pointercancel',e=>{if(dr&&dr.on){dr=null;nav.classList.remove('drag');tbs.forEach(t=>{t.style.color='';t.classList.remove('hot')});place()}else dr=null});
-  addEventListener('scroll',()=>{const y=scrollY,d=y-lastY;lastY=y;if(y<60||view==='den'||view==='week'){acc=0;mini(false);return}acc=(d>0)===(acc>0)?acc+d:d;if(acc>28)mini(true);else if(acc<-22)mini(false)},{passive:true});
+  addEventListener('scroll',()=>{const y=scrollY,d=y-lastY;lastY=y;if(y<60||mkEnabled('home')||view==='den'||view==='week'){acc=0;mini(false);return}acc=(d>0)===(acc>0)?acc+d:d;if(acc>28)mini(true);else if(acc<-22)mini(false)},{passive:true});
   addEventListener('resize',()=>snap());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(snap);setTimeout(snap,60);snap()})();
 
 $('setbtn').onclick=openSettings;$('bellbtn').onclick=openNotif;
@@ -4201,6 +4215,7 @@ function openSettings(){themeFont('def');themeFont('orm');
   const sec=(id,title,sub,inner,nohd)=>'<details class="sec" data-sec="'+id+'"'+(SO[id]?' open':'')+'><summary>'+Visual.icon(id)+'<span class="st"><b>'+title+'</b><span class="m">'+sub+'</span></span></summary><div class="secb'+(nohd?' nohd':'')+'" id="sec-'+id+'">'+inner+'</div></details>';
   openSheet('<div class="ph"><h2>Ayarlar</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb setpb">'+
     sec('pdf','PDF kitaplığı','Cihazdaki kitaplar ve Makonu aktarımı','<div id="pdf-books"></div>')+
+    sec('newcoach','Yeni Makoç','Özellikleri seç veya önceki düzene dön',mkPrefsHtml())+
     sec('gor','Görünüm','Tema, karanlık mod, animasyon, titreşim',themeBox()+'<label class="mq-choice"><input type="checkbox" id="mq-enabled"> Makonu sekmesi ve soru tekrarları</label><label class="mq-choice"><input type="checkbox" id="mk-classic"><span>Klasik düzene dön<small>Önceki günlük paneli, hafta grafikleri ve dört sekme. Bu cihazdaki seçimi istediğin zaman geri alabilirsin.</small></span></label>',1)+
     sec('plan','Plan ve süreler','Günlük hedef, video hızı, senin hızın',b)+
     sec('rut','Rutin görevler','Her gün ya da belirli günlerde tekrar eden görevler',rutBox(),1)+
@@ -4220,7 +4235,7 @@ function openSettings(){themeFont('def');themeFont('orm');
       return;
     }
     for(const [name,ids] of [
-      ['Çalışma planı',['plan','rut','tek']],['Görünüm ve sekmeler',['gor']],
+      ['Çalışma planı',['plan','rut','tek']],['Görünüm ve sekmeler',['newcoach','gor']],
       ['Yapay zekâ',['aix','ai']],['Kitaplık ve hesap',['pdf','hes']]
     ]){
       const heading=document.createElement('h3');
@@ -4240,7 +4255,7 @@ function openSettings(){themeFont('def');themeFont('orm');
   const account=$('sec-hes').closest('details');
   const showBackups=()=>{if(account.open){account.removeEventListener('toggle',showBackups);backupBox()}};
   account.addEventListener('toggle',showBackups);showBackups();
-  Books.settings();Makonu.settings();wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
+  mkWirePrefs();Books.settings();Makonu.settings();wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
   $('mk-classic').addEventListener('change',e=>{
     const toggle=e.target;
     groupSettings();

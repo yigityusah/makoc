@@ -205,9 +205,9 @@ const coachDays=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
 const coachGroup=s=>s.exam+' '+s.ders;
 const makonuLinks=k=>'<div class="coach-actions">'+(k?'<a class="btn sm" target="_blank" rel="noopener" href="https://yigityusah.github.io/makonu/#/sorular?ara='+encodeURIComponent(k)+'">Makonu · yanlışlarım ↗</a>':'')+
   '<a class="btn sm" target="_blank" rel="noopener" href="https://yigityusah.github.io/makonu/#/ekle">Makonu · soru ekle ↗</a></div>';
-function mastery(g,r,coverage){
+function mastery(g,r,coverage,numeric=false){
   const a=r.acc,e=coverage.topics.get(r.k),q=a?a.d+a.y+a.b:0,n=q+e.questions;
-  if(n<10)return 'Veri yetersiz · '+n+'/10';
+  if(n<10)return numeric?null:'Veri yetersiz · '+n+'/10';
   const factors=[];
   if(q)factors.push([a.d/q,5]);
   if(e.questions)factors.push([e.correct/e.questions,4]);
@@ -219,6 +219,7 @@ function mastery(g,r,coverage){
   const mistakes=coverage.index.misses.get(g+'|'+r.k);
   const penalty=last&&mistakes?.last>last?10:0;
   const score=Math.max(0,Math.round(100*factors.reduce((v,[x,w])=>v+x*w,0)/factors.reduce((v,[,w])=>v+w,0))-penalty);
+  if(numeric)return score;
   return (score>=80?'İyi':score>=60?'Pekiştir':'Yeniden çalış')+' · '+score+'/100';
 }
 function comparison(g,i){
