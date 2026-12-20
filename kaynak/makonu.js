@@ -285,7 +285,7 @@ const Makonu=(()=>{
     function sync(){
       check.disabled=classic.checked=Visual.classic;
       check.checked=enabled=preferred&&!classic.checked;
-      tab.hidden=!enabled;
+      tab.hidden=!enabled||(mkEnabled('home')&&view!=='makonu');
     }
     sync();
     check.onchange=classic.onchange=event=>{
@@ -306,5 +306,5 @@ const Makonu=(()=>{
     const u=new URL(a.href);
     if(u.origin===location.origin&&u.pathname==='/makonu/'){e.preventDefault();open(u.hash.slice(1))}
   });
-  return {display,refresh,savePhoto,open,wireTask,reviews,settings,count:()=>enabled&&questions.length?waiting().length:0};
+  return {practiceEnabled:()=>enabled,practiceConnect:connect,practicePlanner:planner,display,refresh,savePhoto,open,wireTask,reviews,settings,count:()=>enabled&&questions.length?waiting().length:0};
 })();
