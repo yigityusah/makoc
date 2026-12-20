@@ -417,7 +417,7 @@ const DayBuild=(()=>{
   const span=r=>{const a=r.start||r.day,b=r.end||r.day;return a===b?a===today?'Bugün':short(a):(a.slice(0,7)===b.slice(0,7)?parse(a).getDate():short(a))+(r.days===2?' ve ':'–')+short(b)};
   function card(){
     const el=$('kur');if(!el)return;
-    el.hidden=cur!==today;if(el.hidden){el.innerHTML='';return}
+    el.hidden=mkEnabled("home")||calMode!=="plan";if(el.hidden){el.innerHTML='';return}
     const r=last();
     el.innerHTML='<button type="button" class="kurb'+(r?' on':'')+'" id="kur-open">'+Visual.icon(r?'done':'spark')+'<span><b>Program kur</b><small>'+(r?esc(span(r))+' kuruldu · Yeniden kur veya geri al':'Günleri seç, işlerini sıraya dizsin')+'</small></span></button>';
     $('kur-open').onclick=open;
@@ -472,7 +472,7 @@ const DayBuild=(()=>{
       (ai?(plan?'<button type="button" class="linkbtn" id="kur-again">Başka bir cevap al</button>':(hasOff?box('kur-off',V.offFresh,'Telafi gününe ('+esc(dayName(days.find(x=>isOff(x.d)).d))+') de yeni iş koyabilir'):'')+libHtml()+aiHtml()):
         box('kur-late',V.late,'Geçmişten kalanları da al')+box('kur-fresh',V.fresh,'Yer kalırsa kitaplığımdan yeni iş ekle')+(hasOff&&V.fresh?box('kur-off',V.offFresh,'Telafi gününe ('+esc(dayName(days.find(x=>isOff(x.d)).d))+') de yeni iş koy'):'')+(V.fresh?libHtml():''))+
       (plan?'<div id="kur-list">'+listHtml(plan,f)+'</div>':''):'<p class="hint">Takvimden en az bir gün seç.</p>')+'</div>',
-      plan?'<button class="btn primary" id="kur-apply"'+(f.changes||one&&f.rows.length?'':' disabled')+'>Takvime uygula</button>':'');
+      plan?(f.rows.some(r=>r.its?.length)?mkPoolButton():'')+'<button class="btn primary" id="kur-apply" '+(f.changes||one&&f.rows.length?'':' disabled')+'>Takvime uygula</button>':'');
     $('kur-sheet').closest('.pb').scrollTop=V.top?0:y;V.top=false;
     const all=(q,fn)=>$('panel').querySelectorAll(q).forEach(fn);
     // Gün veya süre değişince öneri yenilenir. Gelen yapay zekâ cevabı seçilen günlere göre yeniden okunur.
@@ -492,6 +492,7 @@ const DayBuild=(()=>{
     if($('kur-list'))$('kur-list').onchange=e=>{const k=e.target.dataset.k;if(!k)return;if(V.off.has(k))V.off.delete(k);else V.off.add(k);draw()};
     if($('kur-again'))$('kur-again').onclick=()=>{V.ai=null;V.off.clear();V.err='';V.answer='';draw()};
     if($('kur-lib'))$('kur-lib').onclick=()=>{saveUI();Library.open(true)};
+    if($('mk-send'))$('mk-send').onclick=()=>mkSendPlan('week',{days:f.rows.filter(r=>r.its?.length)},{start:days[0].d});
     if($('kur-apply'))$('kur-apply').onclick=()=>{
       if(guided()){
         const over=days.filter(x=>f.load[x.d]>x.min).length;

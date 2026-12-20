@@ -1090,12 +1090,11 @@ html.noanim .tabbar *,html.noanim .tabbar .in{transition:none!important}
       <div class="week"><button class="nav" id="prev" aria-label="Önceki hafta">‹</button><div class="days" id="days"></div><button class="nav" id="next" aria-label="Sonraki hafta">›</button></div>
       <div class="month" id="month"></div>
       <div class="box mview" id="mview" hidden></div>
-      <section id="mk-home" hidden></section>
       <section class="sum" id="sum"></section>
       </div>
       <div class="rcol">
       <div class="pmode" id="pmode" hidden></div>
-      <div id="kur" hidden></div>
+      <section id="mk-home" hidden></section><div id="kur" hidden></div>
       <div class="listh"><h3 id="lh">Görevler</h3><span class="hint lhint">Basılı tut + sürükle: kopyala<br>Çift dokun + sürükle: taşı</span><label class="csort"><span class="sr">Sırala</span><select id="csort" aria-label="Görevleri sırala"></select></label></div>
       <div id="carry"></div>
       <div id="planbar" class="carry planbar" hidden></div>
@@ -1459,7 +1458,7 @@ function renderDay(){
   }
   if(planning)renderWarmTests();
   DayBuild.card();
-  mkHome(ts,done,goal,count);
+  mkHome();
   // Planlama şeridi; Uygulama'da yalnızca ilk kez, modun nasıl değiştiğini anlatan bir ipucu.
   let tip=false;try{tip=!planning&&localStorage.getItem('mk-mode-tip')!=='1'}catch(e){}
   const pm=$('pmode');pm.hidden=!planning&&!tip;pm.classList.toggle('tip',tip);
@@ -2134,7 +2133,7 @@ function drawPar(){const P=PP;fixAnchor(P);const conf=plansOn([P.v,...P.sb]),R=i
     (conf.length?'<div class="ppold"><span>Bu kaynaklar şu canlı planlarda: '+esc(conf.map(planName).join(', '))+'. Yeni plan onların yerine geçer; başlanmamış görevleri kaldırılır.</span></div>':'')+
     (old.length?'<div class="ppold"><span>Bu kaynaklardan önceki paralel plandan kalan '+old.length+' görev var; onlardaki video/testler yeni plana girmez.</span><button type="button" class="btn sm" id="ppdel">Önceki planı kaldır</button></div>':'')+
     '<div id="ppout">'+parOut(R)+'</div></div>'+
-    '<div class="pf"><button class="btn primary" id="ppgo"'+(R.cnt?'':' disabled')+'>'+parAddLabel(R)+'</button></div>');
+    '<div class="pf">'+mkPoolButton()+'<button class="btn primary" id="ppgo"'+(R.cnt?'':' disabled')+'>'+parAddLabel(R)+'</button></div>');
   if(y&&$('pb'))$('pb').scrollTop=y;
   $('close').onclick=closeSheet;
   const P2=$('panel');
@@ -2174,6 +2173,7 @@ function drawPar(){const P=PP;fixAnchor(P);const conf=plansOn([P.v,...P.sb]),R=i
   num('ppwv','wv');num('ppws','ws');
   $('ppst').onchange=e=>{const v=e.target.value;P.start=/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>=today?v:today;drawPar()};
   if($('ppdel'))$('ppdel').onclick=()=>{const gone=old.map(t=>del(t.id));drawPar();toast(gone.length+' görev kaldırıldı',()=>{gone.forEach(t=>t&&put(t));if(PP===P)drawPar();else render()})};
+  if($('mk-send'))$('mk-send').onclick=()=>mkSendPlan('pp',parPlan(P),P);
   $('ppgo').onclick=()=>{fixAnchor(P);if(!approveReplace([P.v,...P.sb]))return;const x=planCommit('par',P);if(x.err){toast(x.err);return}saveSettings();
     PP=null;closeSheet();render();buzz(12);toast(x.made.length+' görev takvime eklendi · bitiş '+trDate(x.rec.end),()=>{planUncommit(x);saveSettings();render()})};
 }
@@ -2437,7 +2437,7 @@ function drawPlan(){const P=SP,s=P.s,V=s.type==='video',g=s.exam+' '+s.ders;fixA
     (others.length?'<div class="ppold"><span>Bu kaynak '+esc(others.map(planName).join(', '))+' planında. Yeni plan onun yerine geçer; o planın başlanmamış görevleri kaldırılır.</span></div>':'')+
     (old.length?'<div class="ppold"><span>Bu kaynaktan önceki planlardan kalan '+old.length+' başlanmamış görev var; onlardaki '+(V?'videolar':'testler')+' yeni plana girmez.</span><button type="button" class="btn sm" id="spdel">Önceki planı kaldır</button></div>':'')+
     '<div id="spout">'+planOut(R)+'</div></div>'+
-    '<div class="pf"><button class="btn primary" id="spgo"'+(R.cnt?'':' disabled')+'>'+planGoLabel(R,P)+'</button></div>');
+    '<div class="pf">'+mkPoolButton()+'<button class="btn primary" id="spgo"'+(R.cnt?'':' disabled')+'>'+planGoLabel(R,P)+'</button></div>');
   if(y&&$('pb'))$('pb').scrollTop=y;
   $('close').onclick=()=>{SP=null;closeSheet()};
   const refresh=()=>{fixAnchor(P);const R2=ign(plansOn([s.id]).map(p=>p.id),()=>soloPlan(P));$('spout').innerHTML=planOut(R2);const b=$('spgo');b.disabled=!R2.cnt;b.textContent=planGoLabel(R2,P)};
@@ -2450,6 +2450,7 @@ function drawPlan(){const P=SP,s=P.s,V=s.type==='video',g=s.exam+' '+s.ders;fixA
   wireDays('spd','spw',P,drawPlan);
   $('spst').onchange=e=>{const v=e.target.value;P.start=/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>=today?v:today;if(P.goal&&P.goal<=P.start)P.goal=addD(P.start,6*7-1);drawPlan()};
   if($('spdel'))$('spdel').onclick=()=>{const gone=old.map(t=>del(t.id));drawPlan();toast(gone.length+' görev kaldırıldı',()=>{gone.forEach(t=>t&&put(t));if(SP===P)drawPlan();else render()})};
+  if($('mk-send'))$('mk-send').onclick=()=>mkSendPlan('sp',soloPlan(P),P);
   $('spgo').onclick=()=>{fixAnchor(P);if(!approveReplace([P.s.id]))return;const x=planCommit('solo',P);if(x.err){toast(x.err);return}
     const keep=soloSer(P);delete keep.goal;delete keep.anchor;S.solo={...(S.solo||{}),[s.id]:keep};
     saveSettings();SP=null;closeSheet();render();buzz(12);
@@ -2480,7 +2481,7 @@ function drawExam(){const P=XP,L=examPick(),C=examCalc(L),pb=$('pb'),y=pb?pb.scr
       (C.ok||!C.sel.length?'':'<p class="hint" style="margin:0">Günlük süreyi artırabilir, boş haftayı azaltabilir ya da bazı kaynakları çıkarabilirsin.</p>')+'</div>'+
     '<div class="f"><label>Kaynaklar · '+selL.length+' seçili</label><div class="ppl">'+selL.map(row).join('')+(P.more?rest.map(row).join(''):rest.length?'<button type="button" class="ppmore" id="xmore">Diğer kaynakları göster ('+rest.length+')</button>':'')+'</div>'+
       '<p class="hint">Süreler senin hızına göre hesaplanır. Görevler bölünmediği için bazı günler biraz farklı olabilir.</p></div>'+
-    '</div><div class="pf"><button class="btn primary" id="xgo"'+(C.sel.length&&goal?'':' disabled')+'>'+(C.sel.length?(C.ok?C.sel.length+' kaynak için plan kur':'Süreyi veya seçimi değiştir'):'Yeni kaynak seç')+(goal?' · bitiş '+esc(trDate(goal)):'')+'</button></div>');
+    '</div><div class="pf">'+mkPoolButton()+'<button class="btn primary" id="xgo"'+(C.sel.length&&goal?'':' disabled')+'>'+(C.sel.length?(C.ok?C.sel.length+' kaynak için plan kur':'Süreyi veya seçimi değiştir'):'Yeni kaynak seç')+(goal?' · bitiş '+esc(trDate(goal)):'')+'</button></div>');
   if(y&&$('pb'))$('pb').scrollTop=y;
   $('close').onclick=()=>{XP=null;closeSheet()};
   $('panel').querySelectorAll('#xex [data-e]').forEach(b=>b.onclick=()=>{P.ex=b.dataset.e;P.sel=null;drawExam()});
@@ -2488,6 +2489,7 @@ function drawExam(){const P=XP,L=examPick(),C=examCalc(L),pb=$('pb'),y=pb?pb.scr
   wireDays('xd','xw',P,drawExam);
   $('panel').querySelectorAll('[data-xs]').forEach(b=>b.onclick=()=>{const id=b.dataset.xs;if(P.sel.has(id))P.sel.delete(id);else P.sel.add(id);drawExam()});
   if($('xmore'))$('xmore').onclick=()=>{P.more=true;drawExam()};
+  if($('mk-send'))$('mk-send').onclick=()=>mkSendPlan('x',examCalc(examPick()),P);
   $('xgo').onclick=()=>{const L2=examPick(),C2=examCalc(L2),g2=C2.dead;
     if(!C2.sel.length||!C2.ok||examSignature(C)!==examSignature(C2)){drawExam();toast('Takvim değişti. Dağılımı kontrol et.');return}
     const done=[],fail=[];
