@@ -1,0 +1,27 @@
+/* Kitaplığım */
+.ktinfo{margin:-4px 2px 0}
+.ktback{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 14px;background:var(--mark-soft);border-radius:var(--rc,12px);font-size:.84rem}
+.ktback .btn{flex:none}
+:is(#kt-ft,#kt-pf){flex-wrap:wrap;overflow:visible}
+.pft button .num{opacity:.65;font-weight:500;margin-left:2px}
+.ktg{gap:0;padding-top:12px;padding-bottom:4px}
+.ktg>h3,.ktd>summary{display:flex;align-items:center;gap:8px}
+.ktg>h3{margin:0 0 6px}.ktg>h3 .m,.ktd>summary .m{margin-left:auto;font-size:.78rem;font-weight:500;color:var(--muted)}
+.ktr{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;border-top:1px solid var(--line)}
+.ktr>.kst{margin-left:-10px;height:48px}
+.ktb,.ktc{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ktn{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ktn b{font-weight:600;font-size:.94rem;line-height:1.3;overflow-wrap:anywhere}
+.ktr .m,.ktn .m{font-size:.78rem;color:var(--muted)}.ktn .sbar{margin-top:3px}
+.ktb .chev{color:var(--muted)}
+.ktp{display:grid;gap:12px;min-width:0}.ktp>*{min-width:0}
+.ktd{border-top:1px solid var(--line)}.ktd:last-child{border-bottom:1px solid var(--line)}
+.ktd>summary{min-height:50px;cursor:pointer;list-style:none}.ktd>summary::-webkit-details-marker{display:none}
+.ktd>summary:after{content:"";width:7px;height:7px;flex:none;margin:0 4px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.ktd[open]>summary:after{transform:rotate(45deg)}
+.ktc{border-top:1px solid var(--line);gap:4px;padding:6px 0}.ktc>.kst{margin-left:-8px}
+.ktc[aria-pressed=true]>.kst{color:var(--mark)}.ktc[aria-pressed=true]>.kst svg{fill:currentColor}
+.klib{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;text-align:left;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:var(--rc,12px);cursor:pointer}
+.klib .vi{width:22px;height:22px;flex:none;color:var(--viz,var(--mark))}
+.klib span{flex:1;min-width:0}.klib b,.klib small{display:block}.klib small{font-size:.8rem;color:var(--muted);margin-top:1px}
+.klib i{font-style:normal;font-size:.82rem;font-weight:650;flex:none}

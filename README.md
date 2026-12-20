@@ -32,8 +32,13 @@ Takvimde bugün açıkken görev listesinin üstündeki **Program kur** düğmes
 - Günlük süre hepsi için birden veya gün gün ayarlanır, haftanın aynı günü için hatırlanır. Seçilmeyen günlerdeki görevlere dokunulmaz.
 - **Makoç önersin:** Sabit, rutin, yarım ve canlı plan görevleri yerinde kalır. Önce tekrarı gelenler, son 14 günden kalanlar ve o günün görevleri girer. Yer kalırsa haftalık ders hedefinin en gerisindeki derslerin sıradaki video ve testleri eklenir. Hedef seçilen günlere yayılır. Haftalık hedef yoksa son haftaların ders dağılımı kullanılır. Telafi gününe yeni iş ancak izin verilirse konur.
 - **Yapay zekâ önersin:** Seçilen günlerin haftası gün gün (biten, yapılmayan, planlı), son 10 genel ve branş denemesi, ortalama çalışma süresi, hedefler, kaynaklar, ilerleme ve seçilebilecek işlerin kodları tek metin olarak kopyalanır. Cevaptaki `{"makoc":"program","gunler":{"YYYY-MM-DD":["kod"]}}` kutusu okunup önizlenir. API kullanılmaz. Pano izni verilmişse cevap uygulamaya dönünce kendiliğinden açılır.
+- Yeni işler iki yolda da yalnızca **Kitaplığım** listesinden seçilir. Cevapta kitaplıkta olmayan bir kaynağın kodu varsa alınmaz. Takvimde zaten duran görevler etkilenmez.
 - İki yol da onaydan önce takvime yazmaz. Seçilen günlere sığmayan görevler, programdan sonraki günlük hedefi aşmayan ilk uygun güne taşınır. Geçmişten kalanlar yerinde bekler.
 - **Geri al** aynı cihazda, programın son günü geçene kadar çalışır. Son 5 kurulum `localStorage` içinde tutulur. Kurulumdan sonra çalışılan veya değiştirilen görevler yerinde kalır.
+
+## Kitaplığım
+
+**İlerleme → Kitaplığım** (`kaynak/kitaplik.js`) seçilen soru bankası, video listesi ve deneme kitaplarını derslere göre gösterir. Program kur içindeki **Kitaplığım** satırı da aynı ekranı açar. Seçim `S.kit` içinde tutulur ve eşitlenir: `1` eklendi, `0` çıkarıldı. Görevde kullanılan ve kullanıcının eklediği kaynaklar, çıkarılmadıkça kendiliğinden listededir. Kaynağı çıkarmak görevleri ve ilerlemeyi silmez. Hafta bölümündeki “Bitiş tahminine dahil et” seçimi yalnızca tahmini etkiler.
 
 ## YKS araçları
 

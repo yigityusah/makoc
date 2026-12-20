@@ -127,3 +127,12 @@ test('yapay zekâ programı günlere yerleşir; geçersiz kod ve seçilmeyen gü
   assert.deepEqual(ids(f.moves),['a']);assert.ok(f.moves[0].to>addD(today,1));
   const skip=c.B.fromAI('{"gunler":{"2026-12-17":["mv#4"]}}',one(60));assert.ok(c.B.final(skip,one(60),new Set()).warn.length>0);
 });
+test('yeni işler yalnızca kitaplıktan seçilir: Makoç önerisi ve yapay zekâ cevabı',()=>{
+  const c=setup();c.isMine=s=>s.id!=='mv';c.S.trackSources={[G]:['mv']};
+  const refs=Array.from(plan(c,one(240)).p.rows).flatMap(refsOf);
+  assert.ok(refs.some(r=>r.startsWith('ms#'))&&!refs.some(r=>r.startsWith('mv#')),refs.join());
+  c.add('eski',addD(today,-1),{refs:['mv#0']});
+  const r=c.B.fromAI('{"makoc":"program","gunler":{"'+today+'":["eski","mv#1","ms#0"]}}',one(200));
+  assert.deepEqual(ids(r.rows),['eski','ms#0']); // Takvimde zaten olan görev alınır.
+  assert.deepEqual(Array.from(r.bad,b=>b.why),['kitaplığında yok']);
+});

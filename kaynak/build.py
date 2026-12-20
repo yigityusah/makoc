@@ -1,8 +1,8 @@
 import json,sys,os
 fb=sys.argv[1] if len(sys.argv)>1 else None
 cal=open('cal.html').read().replace('/*DEN_TOPICS*/',open('den-topics.js').read())
-cal=cal.replace('/*COACH*/',open('coach.js').read()).replace('/*COACH_CSS*/',open('coach.css').read()+'\n'+open('bugun.css').read())
-cal=cal.replace('/*WEEKLY*/',open('weekly.js').read()).replace('/*BUGUN*/',open('bugun.js').read()).replace('/*MAKRONO*/',open('makrono.js').read())
+cal=cal.replace('/*COACH*/',open('coach.js').read()).replace('/*COACH_CSS*/',open('coach.css').read()+'\n'+open('bugun.css').read()+'\n'+open('kitaplik.css').read())
+cal=cal.replace('/*WEEKLY*/',open('weekly.js').read()).replace('/*BUGUN*/',open('bugun.js').read()+'\n'+open('kitaplik.js').read()).replace('/*MAKRONO*/',open('makrono.js').read())
 past=open('agirlik/past.json').read().replace('<',r'\u003c')
 lab=open('yks.js').read().replace('/*PAST_YKS*/null',past)
 cal=cal.replace('/*YKS_LAB*/',lab).replace('/*YKS_CSS*/',open('yks.css').read())
