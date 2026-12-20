@@ -1,5 +1,5 @@
 // Yerel arayüz tercihleri. Kapatmak günlük, rutin ve kitap kayıtlarına dokunmaz.
-const mkFeatures={home:'Bugün ekranı ve yeni menü',pool:'Konu Havuzu',plan:'Akıllı plan önerileri',mastery:'Konu hâkimiyeti',simulation:'YKS simülasyonu',practice:'Yanlış denemesi',advice:'Haftalık koç önerileri'};
+const mkFeatures={home:'Yeni menü ve düzenleme kısayolları',pool:'Konu Havuzu',plan:'Akıllı plan önerileri',mastery:'Konu hâkimiyeti',simulation:'YKS simülasyonu',practice:'Yanlış denemesi',advice:'Haftalık koç önerileri'};
 const mkPreferences=(()=>{try{return JSON.parse(localStorage.getItem('mk-features-v1'))||{}}catch{return {}}})();
 function mkEnabled(k){
   return !Visual.classic && mkPreferences.enabled!==false && mkPreferences[k]!==false;
@@ -58,38 +58,14 @@ function mkNav(){
   if(!modern&&view==='den'&&mkEnabled('practice')&&Makonu.practiceEnabled())z.push(mkLink('practice','makonu','Yanlış denemesi'));
   root.hidden=!z.length;root.innerHTML=z.join('');
 }
-function mkHome(ts,done,goal,count){
-  const root=$('mk-home'),active=mkEnabled('home')&&cur===today&&calMode==='apply';
-  $('calview').classList.toggle('mk-today',active);root.hidden=!active;
-  if(!active){root.innerHTML='';return}
-  const t=ts.find(t=>!t.done),pct=goal?Math.max(0,Math.min(100,Math.round(done*100/goal))):0;
-  const due=Makonu.count();
-  root.innerHTML=`<div class="mk-hero">
-    <button class="mk-meter" data-mk="goals" aria-label="Haftalık hedefleri aç">
-      <span>Bugün · ${count}/${ts.length} görev</span><b>%${pct}</b>
-      <strong>${fmt(done)} <small>/ ${fmt(goal)}</small></strong>
-      <span class="mk-track"><i style="width:${pct}%"></i></span>
-    </button>
-    <div class="mk-next">
-      <small>${t?'Sıradaki çalışma':ts.length?'Tüm görevlerin tamamlandı':'Bugünün planı'}</small>
-      <h2>${t?esc(t.title||t.konu||t.ders||'Çalışma'):ts.length?'Bugünlük tamam':'İlk görevini seç'}</h2>
-      ${t?'<p>'+esc([t.ders&&dkey(t),t.kaynak,remDk(t)>0?fmt(remDk(t)):''].filter(Boolean).join(' · '))+'</p>':''}
-      <div class="mk-pair">
-        ${t?'<button class="btn primary" id="mk-start">Çalışmaya başla</button>':'<button class="btn primary" data-mk="add">Görev ekle</button>'}
-        <button class="btn" data-mk="manual">Elle planla</button>
-      </div>
-    </div>
-  </div><div class="mk-line">
+function mkHome(){
+  const root=$('mk-home');
+  root.hidden=calMode!=='plan'||!mkEnabled('home');
+  root.innerHTML=root.hidden?'':`<div class="mk-line">
     <button data-mk="plan">${Visual.icon('plan')} Program kur</button>
     ${mkEnabled('pool')?'<button data-mk="pool">'+Visual.icon('sb')+' Konu Havuzu</button>':''}
-    ${Makonu.practiceEnabled()?'<button data-mk="makonu">'+Visual.icon('makonu')+' Makonu'+(due?' · '+due:'')+'</button>':''}
+    ${Makonu.practiceEnabled()?'<button data-mk="makonu">'+Visual.icon('makonu')+' Makonu</button>':''}
   </div>`;
-  if(t)$('mk-start').onclick=()=>{
-    const task=T[t.id];if(!task||task.done||task.date!==today)return render();
-    if(task.mq&&Makonu.practiceEnabled())return Makonu.open('/soru/'+encodeURIComponent(task.mq),task.mq,task.id);
-    if(task.cat==='video'&&task.refs?.length)return openVid(task);
-    openDone(task);
-  };
 }
 function mkMentor(){
   const link=mkLink,enabled=mkEnabled;
