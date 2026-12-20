@@ -24,7 +24,7 @@ function mkRouteCompute(g,route,week,locked=new Set(),status=itemStatus(null,tru
   const start=route.start>today?route.start:today,end=route.end||S.yks||YKS0,last=addD(week,6);
   const countDays=d=>Math.max(0,mkCourseDays(start,d<end?d:end,days)-[...locked].filter(k=>k>=start&&k<=d&&k<=end&&days.includes(wdN(k))).length);
   const availableDays=countDays(end),before=countDays(addD(week,-1)),through=countDays(last);
-  const speed=parVideoSpeed(route.speed),taken=new Set(),sources=new Map(),order=new Map(),raw=[];
+  const speed=parVideoSpeed(route.speed),taken=new Set(),sources=new Map(),order=new Map(),firstStage=new Map(),raw=[];
   // Her kaynağın kendi sırası korunur. Ortak konularda önce seçilen aşama gelir.
   for(const [j,stage] of (route.stages||[]).entries()){
     const s=SRC.find(x=>x.id===stage.src&&!x.hidden&&x.exam+' '+x.ders===g);
@@ -34,7 +34,7 @@ function mkRouteCompute(g,route,week,locked=new Set(),status=itemStatus(null,tru
       const it=list[i];if(taken.has(it.k)||!mkStageMatch(it,stage))continue;
       taken.add(it.k);
       const topic=mkTopic(g,it),a=accuracy[g+'|'+MK[g]?.[it.konu]?.[0]];
-      if(!order.has(topic))order.set(topic,order.size);
+      if(!order.has(topic)){order.set(topic,order.size);firstStage.set(topic,j)}
       const min=Math.max(1,Math.round(s.type==='video'?itemMin(it,speed):itemMinS(it))||1);
       const rec={g,it,ref:it.k,topic,i,stage:j,label:stage.label||s.name,optional:!!stage.optional,sub:s.name,
         min,speed:s.type==='video'?speed:0,planned:status[it.k]?.plan||'',done:!!status[it.k]?.done,
@@ -48,14 +48,25 @@ function mkRouteCompute(g,route,week,locked=new Set(),status=itemStatus(null,tru
       sources.get(s.id).push(rec);
     }
   }
-  for(const list of sources.values())list.sort((a,b)=>a.i-b.i);
+  // Kitaptaki ara başlık yalnız o kitapta varsa sıradaki ortak konunun
+  // hemen önüne al. Örneğin iki ek test bütün kitabı kamp sonuna itmesin.
+  for(const list of sources.values()){
+    list.sort((a,b)=>a.i-b.i);
+    let nextShared=null;
+    for(let i=list.length-1;i>=0;i--){
+      const r=list[i];
+      r.rank=order.get(r.topic);
+      if(firstStage.get(r.topic)<r.stage)nextShared=r.rank;
+      else if(r.stage>0&&nextShared!=null)r.rank=Math.min(r.rank,nextShared-0.5);
+    }
+  }
   const queues=[...sources.values()].map(list=>({list,n:0}));
   for(;;){
     let next=null;
     for(const q of queues){
       const r=q.list[q.n];if(!r)continue;
       const best=next?.list[next.n];
-      if(!best||order.get(r.topic)<order.get(best.topic)||(r.topic===best.topic&&r.stage<best.stage))next=q;
+      if(!best||r.rank<best.rank||(r.rank===best.rank&&r.stage<best.stage))next=q;
     }
     if(!next)break;
     raw.push(next.list[next.n++]);

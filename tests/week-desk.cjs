@@ -61,11 +61,19 @@ async function run(browser, width) {
   await click('#mkr-april');
   await page.selectOption('#mkr-src','aytmat-v');
   await click('#mkr-add');
-  const book=await page.evaluate(()=>qa.SRC.find(s=>s.type==='sb'&&s.ders==='Matematik'&&s.exam==='AYT'&&!s.hidden).id);
+  const book='aytmat-or27';
   await page.selectOption('#mkr-src',book);
   await fits();
   await click('#mkr-save');
   assert.equal(await page.evaluate(()=>qa.S.mkRoutes['AYT Matematik'].end),'2027-04-30');
+  // Kitaptaki fazladan Karmaşık Sayılar testleri Parabol'ü kampın sonuna ötelememeli.
+  const order=await page.evaluate(()=>{
+    const g='AYT Matematik';
+    const {raw}=qa.mkRouteCompute(g,qa.S.mkRoutes[g],qa.today);
+    const index=(type,topic)=>raw.findIndex(x=>x.it.src.type===type&&x.it.konu===topic);
+    return [index('video','Parabol'),index('sb','Parabol'),index('video','Türev')];
+  });
+  assert(order[0]>=0 && order[0]<order[1] && order[1]<order[2]);
   await click('[data-toggle]');
   await click('[data-batch]');
   await fits();
