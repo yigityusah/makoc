@@ -9,8 +9,8 @@ cal=cal.replace('/*YKS_LAB*/',lab).replace('/*YKS_CSS*/',open('yks.css').read())
 cal=cal.replace('/*VISUALS*/',open('visuals.js').read()).replace('/*VISUALS_CSS*/',open('visuals.css').read())
 cal=cal.replace('/*MAKONU*/',open('makonu.js').read())
 cal=cal.replace('/*PHOTO*/',open('photo.js').read()+'\n'+open('vendor/sha256.min.js').read()+'\n'+open('physics.js').read()+'\n'+open('books.js').read()).replace('/*PHOTO_CSS*/',open('photo.css').read()+'\n'+open('books.css').read())
-modules=['simulate.js','mastery-map.js','practice.js','topic-pool.js','mentor.js']
-cal=cal.replace('/*MK_MODULES*/','\n'.join(open(m).read() for m in modules)).replace('/*MK_CSS*/',open('mentor.css').read())
+modules=['simulate.js','mastery-map.js','practice.js','week-engine.js','week-review.js','week-drafts.js','roadmap.js','rescue.js','topic-pool.js','mentor.js']
+cal=cal.replace('/*MK_MODULES*/','\n'.join(open(m).read() for m in modules)).replace('/*MK_CSS*/',open('mentor.css').read()+'\n'+open('week-desk.css').read())
 data=open('sources_all.json').read().replace('<','\\u003c')
 cal=cal.replace('/*DATA*/',data).replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
 i=cal.index('</style>')+len('</style>')

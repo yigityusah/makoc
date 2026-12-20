@@ -73,6 +73,7 @@ function mkMentor(){
   $('mentorview').innerHTML=`<div class="mk-cap"><h2>Koçum</h2><button class="btn sm" data-mk="options">Özelleştir</button></div>
    ${enabled('advice')?'<div class="mk-advice"><b>'+Visual.icon('spark')+' Bu hafta</b><p>'+mkWeeklyAdvice()+'</p><button data-mk="goals" class="btn sm">Hedefleri düzenle</button></div>':''}
    <div class="mk-groups">${section('Programım',[
+      enabled('plan')&&link('rescue','spark','Günü kurtar','Kalan süreye göre görevleri gözden geçir'),
       link('manual','ser','Elle planla','Takvimde ekle, düzenle, taşı'),
       enabled('pool')&&link('pool','sb','Konu Havuzu','Derslerini haftaya yerleştir'),
       link('plan','plan','Program kur','Günleri ve süreleri belirle'),
@@ -95,7 +96,7 @@ document.addEventListener('click',e=>{
     add:()=>openAdd(),
     manual:()=>{view='cal';if(calMode!=='plan')setCalMode('plan');else render();scrollTo({top:0})},
     pool:()=>mkPool(view==='week'?reportStart():monday(cur)),plan:()=>DayBuild.open(),ai:()=>DayBuild.openAI(),
-    undo:()=>mkUndoPlan(),goals:()=>openWeekTargets(today),reviews:()=>openNotif(),
+    rescue:()=>mkRescue(),undo:()=>mkUndoPlan(),goals:()=>openWeekTargets(today),reviews:()=>openNotif(),
     makonu:()=>Makonu.open('/'),books:()=>Books.open(),practice:()=>mkPractice(),
     advice:()=>coachSheet('Bu hafta',mkWeeklyAdvice()),mastery:()=>mkMastery(),simulation:()=>mkSimulation(),
     progress:()=>{pvInit();PV.src=PV.g=null;PV.tab='konu';view='prog';pvSave();render();scrollTo({top:0})},

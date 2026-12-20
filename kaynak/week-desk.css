@@ -1,0 +1,54 @@
+/* Ortak, temaya uyumlu haftalık masa */
+.mw-help{font-size:.82rem;line-height:1.5;color:var(--muted)}
+.mw-help>summary,#mkp .mw-help>summary{display:flex;align-items:center;gap:7px;list-style:none;cursor:pointer;padding:4px 0;font-weight:600}
+.mw-help summary span{display:inline-grid;place-items:center;width:19px;height:19px;border:1px solid currentColor;border-radius:50%;font:italic 700 14px Georgia,serif}
+.mw-help p{margin:6px 0}
+#panel:has(#mkp){height:min(94dvh,1020px);max-height:94dvh}
+#panel:has(#mkp) .pb{flex:1;scroll-padding-top:144px}
+#panel:has(#mkp) .ph{padding:10px 0 4px}
+#mkp{grid-template-columns:minmax(0,1fr);--water:color-mix(in srgb,var(--mark) 8%,var(--sheet))}
+#mkp .mp-box{grid-template-columns:minmax(0,1fr);background:var(--sheet)}
+#mkp .btn,#mp-foot .btn{min-height:37px;white-space:normal;line-height:1.24;padding:7px 10px}
+#mkp .mw-head{display:grid;position:sticky;top:0;background:var(--sheet);border-bottom:1px solid var(--line);padding:3px 0 10px;gap:7px;z-index:2}
+.mw-head strong{text-align:center;font-size:.96rem}
+#mkp .mw-head small{font-size:.73rem}
+.mw-head .btn{width:38px;height:36px;font-size:1.1rem}
+.mw-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mw-days button{border:1px solid transparent;color:var(--ink);background:var(--paper);padding:7px 0;min-height:41px;border-radius:10px;position:relative;font:inherit;font-size:.74rem;overflow:hidden;cursor:pointer;font-variant-numeric:tabular-nums}
+.mw-days button b{display:block;margin-top:3px;letter-spacing:-.025em}
+.mw-days button i{position:absolute;bottom:0;left:0;height:3px;background:var(--mark)}
+.mw-days button[aria-pressed=true]{background:var(--ink);color:var(--sheet)}
+.mw-days button:disabled{opacity:.44;cursor:default}
+.mw-days .mw-off{border:1px dashed var(--muted)}
+.mw-days .mw-over{color:#a33b12;background:#fff0df}
+.mw-days .mw-over i{background:#ad390d}
+.mw-courses,.mw-list{display:grid;gap:9px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.mw-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:.83rem;gap:3px}
+#mkp .mw-metrics small{font-size:.72rem;margin-bottom:3px}
+.mw-track{background:var(--paper);height:6px;border-radius:5px;overflow:hidden}
+.mw-track i{display:block;height:100%;background:var(--mark);border-radius:inherit}
+.mw-focus,.mw-empty{background:var(--water);font-size:.84rem;line-height:1.48;padding:11px;border-radius:12px}
+.mw-empty{padding:20px 16px}
+.mw-empty b{font-size:1.12rem}
+.mw-target{background:var(--water);color:var(--ink);font:inherit;font-size:.78rem;font-weight:650;padding:7px 10px;border:none;border-radius:15px;cursor:pointer}
+.mw-topic{font-size:.87rem;line-height:1.4}
+.mw-source{display:flex;justify-content:space-between;gap:9px;font-size:.8rem;line-height:1.35;color:var(--muted)}
+.mw-source b{flex:none;color:var(--ink)}
+.mw-strategy .btn{flex:1;font-size:.8rem}
+.mw-compare{display:grid;grid-template-columns:.6fr 1fr 1fr 1.2fr;gap:6px;align-items:center;font-size:.8rem}
+.mw-bar{flex:0 0 100%;font-size:.84rem}
+.mw-bar small{display:block;line-height:1.35;margin-top:2px;max-height:4.2em;overflow-y:auto;color:var(--muted)}
+#mkp .mw-picked{background:var(--water);border-radius:10px;padding:9px 5px}
+#mkp .mw-picked .mw-days{margin-top:8px}
+#mkp input[type=checkbox]{margin:0}
+#mp-foot{width:100%;font-size:.84rem}
+#mp-foot>small{flex:2;line-height:1.3;color:var(--muted)}
+#mp-foot .btn{font-size:.82rem;min-width:64px}
+@media(max-width:460px){.mw-strip button{font-size:.7rem}.mw-strip button span{display:block;margin-bottom:1px}.mw-strip button b{font-size:.75rem}#mkp .btn{font-size:.79rem;padding:6px 8px}.mw-metrics{font-size:.77rem}}
+@media(min-width:900px){#panel:has(#mkp){width:min(950px,94vw)}.mw-courses{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.mw-courses:has(.mw-list),.mw-courses:has(>:only-child){grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.mw-days button,.mw-track i{transition:background-color .15s,width .18s}.mw-list,.mw-picked{animation:mwEnter .16s ease-out}@keyframes mwEnter{from{opacity:.7;transform:translateY(3px)}}}
+.mw-goals{font-size:.83rem;line-height:1.5;color:var(--muted)}.mw-goals b{color:var(--ink)}
+
+#mkp .mw-batch{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#mkp .mw-batch select{text-overflow:ellipsis}
+#mkp .mw-batch button:not(.btn){background:var(--sheet)}
