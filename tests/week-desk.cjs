@@ -1,5 +1,6 @@
 // Önce kaynak dizininde "python build.py" ile yerel sürümü üret.
 // Playwright ve Chromium kurulu ortamda kökten "node tests/week-desk.cjs" çalıştır.
+// Beş derslik uzun testi de çalıştırmak için FULL_WEEK=1 ayarla.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -32,6 +33,13 @@ async function run(browser, width) {
       [...document.querySelectorAll('.pb')].every(x=>x.scrollWidth<=x.clientWidth+1)),true);
   }
   await page.goto('http://localhost/');
+
+  if(process.env.FULL_WEEK==='1'&&width===375) {
+    await semester(page,action,draft,count);
+    assert.deepEqual(errors,[]);
+    await page.evaluate(()=>localStorage.clear());
+    await page.reload();
+  }
 
   // 18 haftanın uygun günleri, mükerrer kaynak, hız ve isteğe bağlı aşama.
   const metrics=await page.evaluate(()=>{
@@ -149,6 +157,53 @@ async function run(browser, width) {
   assert.deepEqual(errors,[]);
   console.log(width+' px · '+metrics.count+' çalışma · '+proposed.picks.length+' seçim · geçti');
   await page.close();
+}
+
+// Takvim birikerek ilerler. Kitaptaki "Elektrik" gibi birleşik başlıklarda
+// ilgili alt konuların videolarını beklemeyen dağıtım, onay kontrolüne takılır.
+async function semester(page,action,draft,count){
+  const expected=await page.evaluate(()=>{
+    const {S,today,mkPool,mkRouteCompute}=qa;
+    S.mkRoutes={};
+    let total=0;
+    for(const [g,video,sb] of [
+      ['AYT Matematik','aytmat-v','aytmat-or27'],
+      ['TYT-AYT Geometri','geo-v','geo-bs-2027'],
+      ['AYT Fizik','aytfiz-v','aytfiz-or27'],
+      ['AYT Kimya','aytkim-v','aytkim-aydin'],
+      ['AYT Biyoloji','aytbio-v','aytbio-3d']
+    ]){
+      const plan={start:today,end:'2027-04-30',days:g==='AYT Matematik'?[0,1,2,3,4]:[0,1,2,3,4,5],
+        stages:[{src:video},{src:sb}],speed:1.5,pair:true};
+      S.mkRoutes[g]=plan;
+      total+=mkRouteCompute(g,plan,today).count;
+    }
+    qa.saveSettings();
+    mkPool();
+    return total;
+  });
+  let placed=0;
+  for(let i=0;i<19;i++){
+    if(i)await page.evaluate(n=>qa.mkPool(qa.addD(qa.today,n)),7*i);
+    await action('whole');
+    const state=await draft(7*i);
+    assert(await page.isEnabled('[data-pool=commit]'),await page.innerText('#mp-foot'));
+    await action('commit');
+    placed+=state.picks.length;
+    assert.equal(await count(),placed);
+  }
+  const check=await page.evaluate(()=>{
+    const tasks=Object.values(qa.T);
+    const refs=new Set(tasks.flatMap(t=>t.refs));
+    const daily={};
+    for(const t of tasks)daily[t.date]=(daily[t.date]||0)+t.dk;
+    return {unique:refs.size,days:Object.keys(daily),max:Math.max(...Object.values(daily))};
+  });
+  assert.equal(placed,expected);
+  assert.equal(check.unique,expected);
+  assert(check.days.every(d=>d>='2026-12-21'&&d<='2027-04-30'&&new Date(d).getUTCDay()!==0));
+  assert(check.max<=480);
+  console.log('5 ders · 19 hafta · '+expected+' farklı çalışma · en yoğun gün '+check.max+' dk');
 }
 
 (async()=>{

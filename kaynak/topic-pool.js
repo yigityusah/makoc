@@ -247,7 +247,7 @@ function mkPool(start=monday(today)){
         for(const it of all.slice(0,i))if(k(it)>from)from=k(it);
         for(const it of all.slice(i+1))if(k(it)&&k(it)<to)to=k(it);
         if(data){
-          const related=data.raw.filter(x=>x.topic===r.topic&&x.it.src.id!==r.it.src.id&&x.stage<r.stage&&!x.done&&!x.optional);
+          const related=data.raw.filter(x=>mkPriorStage(x,r));
           if(related.some(x=>!k(x.it))){missed++;stop.add(src);continue}
           for(const x of related){if(k(x.it)>from)from=k(x.it);if(x.it.src.type==='video')match=k(x.it)}
         }
@@ -322,7 +322,7 @@ function mkPool(start=monday(today)){
     const placed=new Map(a.filter(x=>x.r.ref).map(x=>[x.r.ref,x.d]));
     for(const {r,d} of a)if(r.kind==='route'&&routeOf(r.g)){
       const data=routeOf(r.g);
-      const missing=data.raw.find(x=>x.topic===r.topic&&x.it.src.id!==r.it.src.id&&x.stage<r.stage&&!x.optional&&!x.done&&(!placed.has(x.ref)&&!x.planned||(placed.get(x.ref)||x.planned)>d));
+      const missing=data.raw.find(x=>mkPriorStage(x,r)&&(!placed.has(x.ref)&&!x.planned||(placed.get(x.ref)||x.planned)>d));
       if(!data.days.includes(wdN(d))||d<data.start||d>data.end){problems.push(r.g+' için ders günü veya tarih aralığı dışında. Bitiş planını kontrol et.');break}
       if(missing){problems.push('Önce '+missing.title+' çalışmasını yerleştir.');break}
     }

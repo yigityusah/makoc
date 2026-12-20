@@ -7,9 +7,13 @@ function mkStageMatch(it,stage){
   const s=mkFold([it.konu,it.ad,it.tur,it.lv,it.sayfa,it.src.type==='video'?VT[it.tur]:''].filter(Boolean).join(' '));
   return !stage.match?.trim()||stage.match.split('|').some(p=>mkFold(p)&&s.includes(mkFold(p)));
 }
-function mkTopic(g,it){
-  const q=MK[g]?.[it.konu]?.[0];
-  return q==null?mkFold(it.konu||it.ad):'u'+q;
+// Bir SB üst başlığı birden fazla alt konuyu kapsayabilir (örneğin Elektrik).
+function mkTopicKeys(g,it){
+  const ids=MK[g]?.[it.konu];
+  return ids?.length?ids.map(i=>'u'+i):[mkFold(it.konu||it.ad)];
+}
+function mkPriorStage(x,r){
+  return x.stage<r.stage&&!x.done&&!x.optional&&x.it.src.id!==r.it.src.id&&x.topics.some(k=>r.topics.includes(k));
 }
 function mkCourseDays(start,end,days){
   if(end<start)return 0;
@@ -33,10 +37,10 @@ function mkRouteCompute(g,route,week,locked=new Set(),status=itemStatus(null,tru
     for(let i=0;i<list.length;i++){
       const it=list[i];if(taken.has(it.k)||!mkStageMatch(it,stage))continue;
       taken.add(it.k);
-      const topic=mkTopic(g,it),a=accuracy[g+'|'+MK[g]?.[it.konu]?.[0]];
-      if(!order.has(topic)){order.set(topic,order.size);firstStage.set(topic,j)}
+      const topics=mkTopicKeys(g,it),topic=topics[0],a=accuracy[g+'|'+MK[g]?.[it.konu]?.[0]];
+      for(const k of topics)if(!order.has(k)){order.set(k,order.size);firstStage.set(k,j)}
       const min=Math.max(1,Math.round(s.type==='video'?itemMin(it,speed):itemMinS(it))||1);
-      const rec={g,it,ref:it.k,topic,i,stage:j,label:stage.label||s.name,optional:!!stage.optional,sub:s.name,
+      const rec={g,it,ref:it.k,topic,topics,i,stage:j,label:stage.label||s.name,optional:!!stage.optional,sub:s.name,
         min,speed:s.type==='video'?speed:0,planned:status[it.k]?.plan||'',done:!!status[it.k]?.done,
         title:uniq([it.konu,it.ad].filter(Boolean)).join(' · ')||s.name};
       if(a&&a.d+a.y+a.b>=10){
@@ -55,8 +59,9 @@ function mkRouteCompute(g,route,week,locked=new Set(),status=itemStatus(null,tru
     let nextShared=null;
     for(let i=list.length-1;i>=0;i--){
       const r=list[i];
-      r.rank=order.get(r.topic);
-      if(firstStage.get(r.topic)<r.stage)nextShared=r.rank;
+      const shared=r.topics.filter(k=>firstStage.get(k)<r.stage);
+      r.rank=shared.length?Math.max(...shared.map(k=>order.get(k))):order.get(r.topic);
+      if(shared.length)nextShared=r.rank;
       else if(r.stage>0&&nextShared!=null)r.rank=Math.min(r.rank,nextShared-0.5);
     }
   }

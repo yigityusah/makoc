@@ -12,7 +12,7 @@ function mkWeekReview(week,assignments,capacities,routes,loads,locks=new Set()){
     const to=x?.key&&dates.filter(d=>possible(x,d)&&(!preferred||preferred(d))).sort((a,b)=>(loads[a]||0)-(loads[b]||0))[0];
     alerts.push({title,detail,level,...(to&&!locks.has(x.d)?{key:x.key,from:x.d,to}:{})});
   }
-  const units=x=>uniq((x.refs||[]).map(k=>ITEM[k]).filter(Boolean).map(it=>mkTopic(x.g,it)));
+  const units=x=>uniq((x.refs||[]).map(k=>ITEM[k]).filter(Boolean).flatMap(it=>mkTopicKeys(x.g,it)));
   for(const d of dates){
     const work=list.filter(x=>x.d===d),day=nice(d);
     const candidates=work.filter(x=>x.key).sort((x,y)=>y.min-x.min);
@@ -37,7 +37,11 @@ function mkWeekReview(week,assignments,capacities,routes,loads,locks=new Set()){
       const same=tests.filter(t=>units(t).some(u=>k.includes(u)));
       if(same.some(t=>t.d>=v.d&&t.d<=addD(v.d,1)))continue;
       const test=same.find(t=>t.key);
-      if(!same.length&&!route.stages.some(s=>SRC.find(x=>x.id===s.src)?.type==='sb'))continue;
+      // Tanıtım videoları ve eşleşen testi olmayan konular için uyarı üretme.
+      if(!same.length&&!route.stages.some(s=>{
+        const src=SRC.find(x=>x.id===s.src&&!x.hidden);
+        return !s.optional&&src?.type==='sb'&&soloItems(src).some(it=>mkStageMatch(it,s)&&mkTopicKeys(g,it).some(u=>k.includes(u)));
+      }))continue;
       note(g+' · Video sonrası test',v.title+' için aynı gün veya ertesi gün eşleşen test görünmüyor.',test,d=>d>=v.d&&d<=addD(v.d,1));break;
     }
   }

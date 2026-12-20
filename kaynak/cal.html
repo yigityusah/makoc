@@ -1138,7 +1138,13 @@ const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
 const nice=s=>{const d=parse(s);return d.getDate()+' '+MN[d.getMonth()]+' '+['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][d.getDay()]};
-const uid=()=>'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const uid=()=>{
+  const key='k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  // Aynı anda toplu yerleştirmede mevcut bir görevin üstüne yazma.
+  if(!T[key])return key;
+  let i=1;while(T[key+i])i++;
+  return key+i;
+};
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg>';
 
 /* kaynak öğeleri */
