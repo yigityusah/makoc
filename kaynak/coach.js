@@ -76,7 +76,7 @@ function approveReplace(ids){
 
 // Takvime yazmadan önce seçilen satırları mevcut takvimle birleştir.
 // drop: takvimde yokmuş gibi sayılacak görevler. limit:false günlük hedef uyarısını kapatır (Bugünü kur kendi süresini sorar).
-function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true}={}){
+function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null}={}){
   const loads={},problems=new Set(),moved=new Set([...actions.map(a=>a.move).filter(Boolean),...drop]);
   if(!actions.length)return {actions,unchanged,loads,problems:[]};
   const days=actions.map(a=>a.date).sort(),base=parExisting({start:days[0]},days.at(-1));
@@ -104,6 +104,8 @@ function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true}={}){
   const st=itemStatus(null,true),videos=new Map();
   for(const s of SRC){
     if(!touched.has(s.id)&&!(s.type==='video'&&!s.hidden&&isMine(s,used)))continue;
+    const routeRefs=routeData?.get(s.exam+' '+s.ders)?.raw.filter(r=>r.it.src.id===s.id);
+    const mandatory=routeRefs?.length?new Set(routeRefs.filter(r=>!r.optional).map(r=>r.ref)):null;
     let last=null,gap=false;
     const g=s.exam+' '+s.ders;
     s.items.forEach((row,i)=>{
@@ -114,7 +116,7 @@ function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true}={}){
         videos.get(key).push({done:st[ref]?.done,x});
       }
       if(st[ref]?.done)return;
-      if(!x){gap=true;return}
+      if(!x){if(!mandatory||mandatory.has(ref))gap=true;return}
       if((gap&&x.changed&&newRefs.has(ref))||(last&&(x.changed||last.changed)&&after(last,x)))
         problems.add(s.name+' · Kaynak sırası bozuluyor. Önceki öğeyi kontrol et.');
       last=x;

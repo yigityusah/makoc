@@ -2,6 +2,20 @@ function mkPoolButton(){
   return mkEnabled('pool')?'<button class="btn" type="button" id="mk-send" title="Takvime yazmadan kaydet">Havuza ekle</button>':'';
 }
 function mkSendPlan(kind,R,P){
+  // Mevcut bitirme planının günlerini, hızını ve kaynaklarını koruyarak
+  // onaylanabilir haftalık planı aç. Karma seçimlerde eski ekleme yolu korunur.
+  if((kind==='sp'||kind==='pp')&&R.cnt){
+    const ids=kind==='sp'?[P.s.id]:[P.v,...P.sb],src=SRC.find(s=>s.id===ids[0]);
+    const g=src&&src.exam+' '+src.ders,prior=S.mkRoutes?.[g];
+    const extra=ids.filter(id=>!prior?.stages?.some(s=>s.src===id));
+    const end=kind==='sp'&&P.fix==='date'?P.goal:planLast(R);
+    if(g&&end&&extra.length){
+      const stages=[...(prior?.stages||[]),...extra.map(id=>({src:id,label:'',match:'',optional:false}))];
+      const seed={start:P.start,end,days:[...P.days],speed:R.speed||P.speed,pair:true,...prior,stages};
+      return mkRoadmap(g,monday(P.start),()=>mkPool(monday(P.start)),seed);
+    }
+    if(prior&&!extra.length)return mkPool(monday(P.start));
+  }
   const refs=new Set(),st=itemStatus(null,true);
   function take(days){
     for(const d of Object.keys(days||{}).sort()){
@@ -33,13 +47,13 @@ function mkPoolPlans(){
   return PLANS().filter(p=>!linked.has(p.id)).map(p=>({id:'auto-'+p.id,pid:p.id,kind:'plan',auto:true,title:planName(p),g:p.p.g||'Diğer'}));
 }
 function mkPoolSummary(){
-  const n=PLANS().length;
-  return n?n+' etkin plan · Haftalık ders hedefleri':'Haftalık hedefler, konular ve rutinler';
+  const n=PLANS().length+Object.keys(S.mkRoutes||{}).length;
+  return n?n+' etkin plan · Haftalık ders hedefleri':'Bitiş tarihini seç, haftanın konularını yerleştir';
 }
 function mkPool(start=monday(today)){
   const entries=()=>Object.values(S.mkTopics||{}),tasks=()=>Object.values(T);
   const sum=a=>a.reduce((v,r)=>v+r.min,0);
-  const stamp=()=>JSON.stringify([today,T,S.mkTopics,S.rut,S.rskip,S.plans,S.pre,S.target,S.speed]);
+  const stamp=()=>JSON.stringify([today,T,S.mkTopics,S.rut,S.rskip,S.plans,S.pre,S.target,S.speed,S.mkRoutes,S.pins,S.off,S.weekTargets,mkOwner]);
   const sig=t=>JSON.stringify(t,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(i=>[i,v[i]])):v);
   const group=t=>dkey(t)||'Diğer';
   let week=monday(typeof start==='string'&&/^\d{4}-\d\d-\d\d$/.test(start)?start:today);
@@ -72,27 +86,78 @@ function mkPool(start=monday(today)){
   coachSheet('Konu Havuzu',css+'<div id="mkp"></div>','<div id="mp-foot"></div>');
   const el=$('mkp'),foot=$('mp-foot'),scroll=el.parentElement;
   const say=msg=>{notice=msg;draw();scroll.scrollTop=0};
+  let batchGroup='',drafts,locks,capacities,routes,routeData,overview=false,showAll=false,ai=[],pinPanel='',saveFailed=false;
+  
+  const validDay=d=>dates.includes(d)&&d>=today;
+  const routeOf=g=>routeData.get(g);
+  const isOff=d=>wdN(d)===+(S.off??6);
+  const assign=a=>a.map(({r,d})=>({key:r.key,g:r.g,d,min:r.min,title:r.title,cat:r.it?.src.type||r.t?.cat||r.routine?.cat||'ser',refs:r.it?[r.ref]:(r.t?.refs||[]),taskId:r.t?.id}));
+  function persist(){
+    const times=Object.fromEntries(rows.filter(r=>picks.has(r.key)).map(r=>[r.key,r.min]));
+    saveFailed=!drafts.write({picks:[...picks],locks:[...locks],capacities,ai,times});
+  }
+  function restore(){
+    const data=drafts.read();
+    locks=new Set((data.locks||[]).filter(d=>d>=today&&monday(d)===week));
+    ai=data.ai||[];
+    capacities=Object.fromEntries(Array.from({length:7},(_,i)=>{const d=addD(week,i);return [d,data.capacities?.[d]??Math.round(S.target*60)]}));
+    picks.clear();collect();
+    const keys=new Map(rows.map(r=>[r.key,r]));
+    let missed=0;
+    for(const [k,ds] of data.picks||[]){
+      const item=keys.get(k);if(!item||item.lock){missed++;continue}
+      const valid=ds.filter(d=>validDay(d)&&!occupied(item,d));
+      if(ds.length!==valid.length)missed++;
+      picks.set(k,valid);
+    }
+    if(missed)notice=missed+' seçim artık uygun değil. Takvimi tekrar kontrol et.';
+    overview=false;pinPanel='';
+  }
+  function loadWeek(){
+    drafts=mkDrafts(week);notice='';batchGroup='';open.clear();filter='';queries.clear();restore();
+  }
   function collect(){
     dates=Array.from({length:7},(_,i)=>addD(week,i));
-    const st=itemStatus(null,true),all=tasks(),list=[];
+    const st=itemStatus(null,true),all=tasks(),list=[],acc=accMap(),seen=new Set();
+    routes=S.mkRoutes||{};routeData=new Map();
+    const byRef=new Map(entries().filter(e=>e.ref).map(e=>[e.ref,e]));
+    for(const [g,route] of Object.entries(routes)){
+      const data=mkRouteCompute(g,route,week,locks,st,acc);
+      routeData.set(g,data);
+      for(const x of data.raw){
+        if(seen.has(x.ref))continue;
+        seen.add(x.ref);
+        if(x.done||x.planned)continue;
+        const z=byRef.get(x.ref);
+        list.push({...x,id:z?.id||'',key:'ref:'+x.ref,kind:'route',lock:'',
+          sub:uniq([x.sub,x.label,x.tip].filter(Boolean)).join(' · ')});
+      }
+    }
+    for(const a of ai){
+      const it=ITEM[a.ref];if(!it||it.src.hidden||st[a.ref]?.done||st[a.ref]?.plan||seen.has(a.ref))continue;
+      seen.add(a.ref);list.push({id:'',key:'ref:'+a.ref,ref:a.ref,kind:'route',it,g:it.src.exam+' '+it.src.ders,
+        due:true,title:it.ad,sub:it.src.name+' · Yapay zekâ',speed:a.speed,min:Math.max(1,Math.round(a.speed?itemMin(it,a.speed):itemMinS(it)))});
+    }
     for(const e of [...entries(),...mkPoolPlans()]){
-      const r={...e,key:e.id,sub:'',lock:''};
+      const r={...e,key:e.id,sub:'',lock:'',due:true};
       if(e.kind==='plan'){
         const p=S.plans?.[e.pid],ts=all.filter(t=>t.pp===e.pid&&!t.done).sort((a,b)=>a.date.localeCompare(b.date)||a.order-b.order);
         if(!p||!ts.length)continue;
-        for(const t of ts)list.push({...r,key:e.id+'_'+t.id,g:dkey(t)||e.g,t,title:uniq([t.konu,t.title].filter(Boolean)).join(" · ")||t.kaynak,min:remDk(t),sub:[e.title,t.kaynak,trDate(t.date)].filter(Boolean).join(' · '),lock:!parUntouched(t)||pinOf(t)||t.rid?'Başlanmış veya sabit':''});
+        for(const t of ts)list.push({...r,key:'task:'+t.id,g:dkey(t)||e.g,t,due:t.date<=dates[6],
+          title:uniq([t.konu,t.title].filter(Boolean)).join(' · ')||t.kaynak,min:remDk(t),
+          sub:[e.title,t.kaynak,t.date<week?'Önceki hafta':null,trDate(t.date)].filter(Boolean).join(' · '),
+          lock:!parUntouched(t)||pinOf(t)||t.rid?'Başlanmış veya sabit':''});
         continue;
       }
       if(e.kind==='ref'){
-        r.it=ITEM[e.ref];
-        const s=st[e.ref];
-        r.sub=r.it?.src.name||'';
-        if(r.it){
-          r.title=uniq([r.it.konu,r.it.ad].filter(Boolean)).join(' · ');
-          r.min=Math.max(1,Math.round(e.speed?itemMin(r.it,e.speed):itemMinS(r.it)));
-          if(s?.plan&&all.some(t=>S.plans?.[t.pp]&&t.refs?.includes(e.ref)))continue;
+        if(seen.has(e.ref))continue;seen.add(e.ref);r.key='ref:'+e.ref;
+        const it=r.it=ITEM[e.ref],s=st[e.ref];
+        if(s?.plan&&all.some(t=>S.plans?.[t.pp]&&t.refs?.includes(e.ref)))continue;
+        if(it){
+          r.title=uniq([it.konu,it.ad].filter(Boolean)).join(' · ');r.sub=it.src.name;
+          r.min=Math.max(1,Math.round(e.speed?itemMin(it,e.speed):itemMinS(it)));
         }
-        r.lock=!r.it?'Kaynak bulunamadı':s?.done?'Tamamlandı':s?.plan?'Takvimde · '+nice(s.plan):'';
+        r.lock=!it?'Kaynak bulunamadı':s?.done?'Tamamlandı':s?.plan?'Takvimde · '+nice(s.plan):'';
       }else if(e.kind==='routine'){
         const a=r.routine=S.rut?.[e.rid];
         if(!a)r.lock='Rutin kaldırıldı';
@@ -106,6 +171,7 @@ function mkPool(start=monday(today)){
         const t=all.find(t=>t.poolKey===e.id);
         if(t)r.lock=t.done?'Tamamlandı':'Takvimde · '+nice(t.date);
       }else r.sub='Tekrarlanabilir';
+      if(r.lock)r.due=false;
       list.push(r);
     }
     rows=list;base=stamp();
@@ -116,7 +182,8 @@ function mkPool(start=monday(today)){
     const a=r.routine;
     return (a&&d>=(a.from||today)&&rutOn(a,d)&&!S.rskip?.[a.id]?.[d])||tasks().some(t=>t.date===d&&(t.poolKey===r.id||(a&&(t.rid===a.id||t.poolRut===a.id))||(!r.it&&t.title===r.title&&group(t)===r.g)));
   }
-  const available=(r,d)=>d>=today&&!r.lock&&!occupied(r,d);
+  const lockedItem=r=>!!(r.t&&locks.has(r.t.date))||(picks.get(r.key)||[]).some(d=>locks.has(d));
+  const available=(r,d)=>validDay(d)&&!r.lock&&!occupied(r,d)&&!locks.has(d)&&!(r.t&&locks.has(r.t.date));
   const active=()=>rows.flatMap(r=>(picks.get(r.key)||[]).map(d=>({r,d})));
   function loads(){
     const v=parExisting({start:week},dates[6]);
@@ -126,22 +193,79 @@ function mkPool(start=monday(today)){
     }
     return v;
   }
-  function distribute(){
-    if([...picks.values()].some(ds=>ds.length)&&!confirm('Her seçim için bir gün önerilecek. Elle seçtiğin günler değişsin mi?'))return;
-    const chosen=rows.filter(r=>picks.has(r.key));
-    for(const r of chosen)picks.set(r.key,[]);
-    const v=loads(),limit=Math.round(S.target*60),last=new Map();
-    for(const r of chosen){
-      const src=r.it?.src.id||r.t?.pp;
-      const d=dates.filter(d=>wdN(d)!==+(S.off??6)&&available(r,d)&&(!src||!last.has(src)||d>=last.get(src))&&(v[d]||0)+r.min<=limit)
-        .sort((a,b)=>(v[a]||0)-(v[b]||0))[0];
-      if(!d)continue;
-      if(src)last.set(src,d);
-      if(r.t)v[r.t.date]=Math.max(0,(v[r.t.date]||0)-r.min);
-      v[d]=(v[d]||0)+r.min;picks.set(r.key,[d]);
+  function distribute(kind){
+    const whole=kind==='whole',fill=kind==='fill',manual=!whole&&!fill;
+    if(whole&&picks.size&&!confirm('Kilitli günler korunur. Diğer taslak seçimlerinin yerine yeni öneri hazırlansın mı?'))return;
+    if(whole)for(const r of rows)if(!lockedItem(r)&&(!filter||r.g===filter))picks.delete(r.key);
+    const v=loads(),placed=new Map(),spent={},stop=new Set(),examined=new Map();
+    const stats=StudyWeek.summary(tasks(),week).by;
+    for(const {r,d} of active()){
+      if(r.ref)placed.set(r.ref,d);
+      if(!r.t||!dates.includes(r.t.date))spent[r.g]=(spent[r.g]||0)+r.min;
     }
-    const missed=[...picks.values()].filter(a=>!a.length).length;
-    say(missed?missed+' konuya uygun gün bulunamadı. Elle gün seç veya işareti kaldır.':'Taslak hazır. Önerilen günleri aşağıdan değiştirebilirsin.');
+    const st=itemStatus(null,true),automatic=whole||fill;
+    // Payı uygun günlerin kalan dakikalarına orantılı böl. Her işin süre
+    // ortası hangi dilime düşüyorsa oraya yerleştir, kaynak sırasını koru.
+    const ideal=new Map(),batches=new Map();
+    for(const x of rows){
+      if(x.lock||lockedItem(x)||picks.get(x.key)?.length||(!picks.has(x.key)&&(manual||x.t||!x.due||x.optional||x.routine)))continue;
+      if(!batches.has(x.g))batches.set(x.g,[]);
+      batches.get(x.g).push(x);
+    }
+    for(const [g,batch] of batches){
+      const data=routeOf(g),target=StudyWeek.goal(g,week)||data?.current||0;
+      const ordered=batch.filter(x=>x.it);
+      let total=sum(ordered);
+      if(!manual&&target)total=Math.min(total,Math.max(0,target-(stats[g]?.p||0)-(spent[g]||0)));
+      const days=dates.filter(d=>validDay(d)&&!locks.has(d)&&!isOff(d)&&(!data||data.days.includes(wdN(d))&&d>=data.start&&d<=data.end));
+      const free=days.map(d=>Math.max(0,capacities[d]-(v[d]||0))),room=free.reduce((x,y)=>x+y,0);
+      if(!room||!total)continue;
+      let m=0,index=0,bound=free[0];
+      for(const r of ordered){
+        while(index+1<days.length&&bound*total<(m+r.min/2)*room)bound+=free[++index];
+        ideal.set(r.key,days[index]);m+=r.min;
+      }
+    }
+    let added=0,missed=0;
+    for(const r of rows){
+      const data=routeOf(r.g),goal=StudyWeek.goal(r.g,week)||data?.current||0;
+      const remaining=goal-(stats[r.g]?.p||0)-(spent[r.g]||0);
+      const chosen=picks.has(r.key);
+      if(lockedItem(r)||r.lock||picks.get(r.key)?.length||(!chosen&&manual))continue;
+      if(!chosen&&automatic&&(!r.due||r.optional||r.t||r.routine||(!r.it&&!goal)||(fill&&!goal)))continue;
+      if(filter&&r.g!==filter&&!chosen)continue;
+      if(!chosen&&r.kind!=='route'&&!goal)continue;
+      const src=r.it?.src.id||r.t?.pp;
+      if(!chosen&&src&&stop.has(src))continue;
+      if(!chosen&&goal&&!(whole&&r.kind==='route'&&!StudyWeek.goal(r.g,week))&&(remaining<=0||r.min>remaining)){
+        if(src)stop.add(src);continue;
+      }
+      let from=week,to=dates[6],match='';
+      if(r.it){
+        const s=r.it.src,all=examined.get(s.id)||soloItems(s);examined.set(s.id,all);
+        const i=all.indexOf(r.it),k=it=>placed.get(it.k)||st[it.k]?.plan;
+        for(const it of all.slice(0,i))if(k(it)>from)from=k(it);
+        for(const it of all.slice(i+1))if(k(it)&&k(it)<to)to=k(it);
+        if(data){
+          const related=data.raw.filter(x=>x.topic===r.topic&&x.stage<r.stage&&!x.done&&!x.optional);
+          if(related.some(x=>!k(x.it))){missed++;stop.add(src);continue}
+          for(const x of related){if(k(x.it)>from)from=k(x.it);if(x.it.src.type==='video')match=k(x.it)}
+        }
+      }
+      const idealDay=ideal.get(r.key);
+      const score=d=>(idealDay?Math.abs(dates.indexOf(d)-dates.indexOf(idealDay))*.7:0)+
+        (match&&routes[r.g]?.pair&&(d===match||d===addD(match,1))?-.38:0)+(v[d]||0)/Math.max(1,capacities[d]);
+      const d=dates.filter(d=>!isOff(d)&&available(r,d)&&d>=from&&d<=to&&(!data||data.days.includes(wdN(d))&&d>=data.start&&d<=data.end)&&(v[d]||0)+r.min<=capacities[d])
+        .sort((a,b)=>score(a)-score(b))[0];
+      if(!d){missed++;if(src)stop.add(src);continue}
+      picks.set(r.key,[d]);added++;
+      if(r.ref)placed.set(r.ref,d);
+      if(!r.t||!dates.includes(r.t.date))spent[r.g]=(spent[r.g]||0)+r.min;
+      if(r.t)v[r.t.date]=Math.max(0,(v[r.t.date]||0)-r.min);
+      v[d]=(v[d]||0)+r.min;
+    }
+    overview=true;pinPanel='';
+    say((added?added+' iş taslağa yerleştirildi.':'Uygun yeni iş bulunamadı.')+(missed?' '+missed+' iş için süreyi veya sırayı kontrol et.':'')+' Takvim değişmedi.');
   }
   function addBox(){
     const glist=GORD.map(g=>opt(g,g,subject===g)).join('');
@@ -194,16 +318,24 @@ function mkPool(start=monday(today)){
   function review(){
     const a=active(),v=loads();
     const actions=a.filter(({r})=>r.it||r.t).map(({r,d})=>r.it?{ref:r.it.k,date:d,minutes:r.min}:{move:r.t.id,date:d,minutes:r.min});
-    const problems=checkCoachPlan(actions,0,{limit:false}).problems;
+    const problems=checkCoachPlan(actions,0,{limit:false,routeData}).problems;
+    const placed=new Map(a.filter(x=>x.r.ref).map(x=>[x.r.ref,x.d]));
+    for(const {r,d} of a)if(r.kind==='route'&&routeOf(r.g)){
+      const data=routeOf(r.g);
+      const missing=data.raw.find(x=>x.topic===r.topic&&x.stage<r.stage&&!x.optional&&!x.done&&(!placed.has(x.ref)&&!x.planned||(placed.get(x.ref)||x.planned)>d));
+      if(!data.days.includes(wdN(d))||d<data.start||d>data.end){problems.push(r.g+' için ders günü veya tarih aralığı dışında. Bitiş planını kontrol et.');break}
+      if(missing){problems.push('Önce '+missing.title+' çalışmasını yerleştir.');break}
+    }
     if(!a.length||[...picks.values()].some(ds=>!ds.length))problems.push('Seçtiğin her konuya gün ata.');
-    if(a.some(({r,d})=>!available(r,d)))problems.push('Aynı görev o günde zaten var.');
-    if(dates.some(d=>a.some(x=>x.d===d)&&(v[d]||0)>S.target*60))problems.push('Günlük hedef aşılıyor. Başka bir gün seç.');
+    if(a.some(({r,d})=>!validDay(d)||r.lock||occupied(r,d)))problems.push('Aynı görev o günde zaten var.');
+    if(dates.some(d=>a.some(x=>x.d===d)&&(v[d]||0)>capacities[d]))problems.push('Günlük hedef aşılıyor. Başka bir gün seç.');
     return {a,v,problems};
   }
   function commit(){
     if(base!==stamp()){picks.clear();collect();return say('Takvim veya havuz değişti. Seçimini yenile.')}
     const {a,problems}=review();
     if(problems.length)return say(problems.join(' '));
+    if(!overview){overview=true;pinPanel='';return say('Kontrolleri incele. Takvime eklemek için tekrar onayla.')}
     const moving=a.filter(x=>x.r.t).length;
     if(!confirm((a.length-moving)+' görev eklenecek, '+moving+' görev taşınacak. Takvime uygulansın mı?'))return;
     const records=[];
@@ -220,7 +352,8 @@ function mkPool(start=monday(today)){
       }
       records.push({id:t.id,before,after:sig(t)});
     }
-    try{localStorage.setItem(LS+'-pool-last',JSON.stringify(records))}catch{}
+    try{localStorage.setItem(LS+'-pool-last-'+mkOwner,JSON.stringify(records))}catch{}
+    picks.clear();ai=[];persist();
     closeSheet();render();toast(a.length+' görev yerleştirildi',()=>undo(records));
   }
   function undo(records){
@@ -228,77 +361,155 @@ function mkPool(start=monday(today)){
     if(!safe.length)return toast('Değişmemiş görev yok');
     if(!confirm(safe.length+' yerleştirme geri alınsın mı? Sonradan değişen veya silinen görevlere dokunulmaz.'))return;
     for(const x of safe)x.before?put(x.before):del(x.id);
-    try{localStorage.removeItem(LS+'-pool-last')}catch{}
+    try{localStorage.removeItem(LS+'-pool-last-'+mkOwner)}catch{}
     closeSheet();render();toast('Yerleştirme geri alındı');
   }
   function previous(){
-    try{const a=JSON.parse(localStorage.getItem(LS+'-pool-last'));if(Array.isArray(a)&&a.some(x=>T[x.id]&&sig(T[x.id])===x.after))return a}catch{}
+    try{const a=JSON.parse(localStorage.getItem(LS+'-pool-last-'+mkOwner));if(Array.isArray(a)&&a.some(x=>T[x.id]&&sig(T[x.id])===x.after))return a}catch{}
     return [];
   }
   function row(r){
-    const p=picks.get(r.key),i=rows.indexOf(r);
-    const days=dates.filter(d=>available(r,d));
-    return '<div class="mp-row"><div class="mp-flex"><label class="mp-flex mp-grow"><input type="checkbox" data-i="'+i+'" '+(p?'checked ':'')+(!days.length?'disabled':'')+'><span class="mp-grow"><b>'+esc(r.title)+'</b><small>'+esc([fmt(r.min),r.sub,r.lock||(!days.length?'Uygun gün yok':'')].filter(Boolean).join(' · '))+'</small></span></label>'+
-      (r.kind==='plan'?'':'<button class="mp-cut" data-drop="'+i+'" aria-label="Havuzdan çıkar">×</button>')+'</div>'+
-      (p?'<div class="mp-flex">'+days.map(d=>'<button class="btn sm '+(p.includes(d)?'primary':'')+'" data-day="'+d+'" data-r="'+i+'" aria-pressed="'+p.includes(d)+'">'+DN[wdN(d)]+' '+parse(d).getDate()+(wdN(d)===+(S.off??6)?' · Telafi':'')+'</button>').join('')+'</div>':'')+'</div>';
+    const p=picks.get(r.key),i=rows.indexOf(r),disabled=lockedItem(r)||!dates.some(d=>available(r,d));
+    const details=[r.sub,r.speed?r.speed+'×':'',r.lock||(lockedItem(r)?'Kilitli':r.optional?'İsteğe bağlı':r.prior?'Önceki haftanın payı':''),r.planned?trDate(r.planned):''];
+    const ar=r.it?.src.type==='video'?'Video':r.it?.src.type==='sb'?'SB':r.it?.src.type==='den'?'Deneme':'';
+    return '<div class="mp-row'+(p?' mw-picked':'')+'"><div class="mp-flex"><label class="mp-flex mp-grow"><input type="checkbox" data-i="'+i+'" '+(p?'checked ':'')+(disabled?'disabled':'')+'><span class="mp-grow"><b>'+esc(r.title)+'</b><small>'+esc([ar,...details].filter(Boolean).join(' · '))+'</small></span></label><strong>'+fmt(r.min)+'</strong>'+
+      (r.kind==='plan'||r.kind==='route'?'':'<button class="mp-cut" data-drop="'+i+'" aria-label="Havuzdan çıkar">×</button>')+'</div>'+
+      (p?'<div class="mw-days">'+dates.map(d=>'<button type="button" '+(!available(r,d)||lockedItem(r)?'disabled':'')+' data-day="'+d+'" data-r="'+i+'" aria-pressed="'+p.includes(d)+'" aria-label="'+esc(nice(d)+(isOff(d)?' telafi':''))+'">'+DN[wdN(d)]+'<b>'+parse(d).getDate()+'</b></button>').join('')+'</div>':'')+'</div>';
   }
+  const visible=r=>showAll||r.due||picks.has(r.key);
   function matches(g){
-    const q=(queries.get(g)||'').trim().toLocaleLowerCase('tr');
-    const items=rows.filter(r=>r.g===g&&(!q||(r.title+' '+r.sub).toLocaleLowerCase('tr').includes(q)));
-    const limit=limits.get(g)||25;
-    return items.slice(0,limit).map(row).join('')+(items.length>limit?'<button class="btn sm" data-more="'+esc(g)+'">Daha fazla göster · '+(items.length-limit)+' kaldı</button>':!items.length&&q?'<small>Sonuç bulunamadı</small>':'');
+    const q=mkFold(queries.get(g)||'');
+    const items=rows.filter(r=>r.g===g&&(q?mkFold(r.title+' '+r.sub).includes(q):visible(r)));
+    const limit=limits.get(g)||20;
+    return items.slice(0,limit).map(row).join('')+(items.length>limit?'<button class="btn sm" data-more="'+esc(g)+'">Daha fazla göster · '+(items.length-limit)+' kaldı</button>':!items.length&&q?'<small>Sonuç bulunamadı.</small>':'');
+  }
+  // Aynı konu ve kaynağın ilk n çalışmasını tek bir güne, sırayı atlamadan yerleştir.
+  function batchRows(g){
+    const list=rows.filter(r=>r.g===g&&r.kind==='route'&&r.due&&!r.optional&&!r.lock&&!picks.has(r.key));
+    const head=list[0],end=list.findIndex(r=>r.topic!==head.topic||r.it.src.id!==head.it.src.id);
+    return end<0?list:list.slice(0,end);
+  }
+  function batchPicker(g){
+    const data=routeOf(g),list=batchRows(g);
+    if(!data||list.length<2)return '';
+    if(batchGroup!==g)return '<button type="button" class="btn sm" data-batch="'+esc(g)+'">Sıradakileri birlikte yerleştir</button>';
+    const r=list[0],start=rows.indexOf(r);
+    let m=0;
+    const options=list.map((x,i)=>{
+      m+=x.min;
+      return opt(i+1,'İlk '+(i+1)+' iş · '+fmt(m)+' · '+(x.it.ad||x.title),i===1);
+    }).join('');
+    return '<div class="mw-focus mw-batch"><div class="mp-flex"><b class="mp-grow">'+esc(r.it.konu||g)+'</b><button type="button" class="btn sm" data-batch="">Kapat</button></div>'+
+      '<small>'+esc(r.it.src.name)+' · Kaç işi aynı güne koymak istiyorsun?</small>'+
+      '<select aria-label="Sıradan kaç iş seçilsin">'+options+'</select>'+
+      '<div class="mw-days">'+dates.map(d=>'<button type="button" data-start="'+start+'" data-putday="'+d+'" '+(!available(r,d)||!data.days.includes(wdN(d))||d<data.start||d>data.end?'disabled':'')+'>'+DN[wdN(d)]+'<b>'+parse(d).getDate()+'</b></button>').join('')+'</div></div>';
   }
   function card(g,stats,a){
-    const items=rows.filter(r=>r.g===g),goal=StudyWeek.goal(g,week);
-    const {p=0,d=0}=stats[g]||{},here=t=>t.date>=week&&t.date<=dates[6];
-    const selected=a.filter(x=>x.r.g===g),delta=sum(selected.filter(x=>!x.r.t||!here(x.r.t)).map(x=>x.r));
-    const waiting=sum(items.filter(r=>picks.has(r.key)&&!picks.get(r.key).length&&(!r.t||!here(r.t))));
-    const total=p+delta+waiting,gap=goal-total;
+    const data=routeOf(g),all=rows.filter(r=>r.g===g),items=all.filter(visible);
+    const {p=0,d=0}=stats[g]||{},here=t=>dates.includes(t.date);
+    const goal=StudyWeek.goal(g,week)||data?.current||0;
+    const extra=sum(a.filter(x=>x.r.g===g&&(!x.r.t||!here(x.r.t))).map(x=>x.r))+
+      sum(items.filter(r=>picks.has(r.key)&&!picks.get(r.key).length&&(!r.t||!here(r.t))));
+    const total=p+extra,gap=goal-total;
     const current=tasks().filter(t=>here(t)&&group(t)===g).sort((a,b)=>a.date.localeCompare(b.date));
     const label=t=>uniq([t.konu,t.title].filter(Boolean)).join(' · ')||t.kaynak||g;
-    const topics=uniq([...current.map(label),...items.filter(r=>!r.lock).map(r=>r.title)]);
-    const note=goal?(gap>0?fmt(gap)+' daha planla':gap<0?fmt(-gap)+' hedef üstü':'Plan hedefle aynı'):'Hedef belirle';
-    const details=open.has(g)||filter;
-    return '<article class="mp-box"><div class="mp-flex"><strong class="mp-grow">'+esc(g)+'</strong><button type="button" class="btn sm" data-goal="'+esc(g)+'">'+(goal?'Hedef '+fmt(goal):'Hedef belirle')+'</button></div>'+
-      '<small>Plan '+fmt(p)+' · Çalışılan '+fmt(d)+(delta+waiting?' · Taslak +'+fmt(delta+waiting):'')+'</small>'+
-      (goal?'<progress style="width:100%;height:7px;accent-color:var(--mark)" value="'+Math.min(total,goal)+'" max="'+goal+'"></progress><b style="font-size:.84rem">'+note+'</b>':'')+
-      (topics.length?'<small>'+esc(topics.slice(0,3).join(' • '))+(topics.length>3?' + '+(topics.length-3):'')+'</small>':'')+
-      (current.length||items.length?'<details data-group="'+esc(g)+'" '+(details?'open':'')+'><summary>Konular · '+fmt(sum(items.filter(r=>!r.lock)))+' seçilebilir</summary>'+
-      current.filter(t=>!items.some(r=>r.t===t)).map(t=>'<small>'+esc(trDate(t.date)+' · '+label(t)+' · '+fmt(t.dk||0)+(t.done?' ✓':''))+'</small>').join('')+
-      (details?(items.length>10?'<input type="search" data-query="'+esc(g)+'" placeholder="Konu veya kaynak ara" value="'+esc(queries.get(g)||'')+'">':'')+'<div class="mp-results">'+matches(g)+'</div>':'')+'</details>':'')+'</article>';
+    const topics=uniq([...items.filter(r=>!r.lock).map(r=>r.it?.konu||r.title),...current.map(label)]);
+    const status=goal?(gap>0?fmt(gap)+' eksik':gap<0?fmt(-gap)+' fazla':'Hedef tamam'):'Hedef belirle';
+    const progress=goal?Math.min(100,Math.round(total*100/goal)):0;
+    const details=open.has(g)||filter===g;
+    const grouped=new Map();
+    if(data)for(const x of data.share){
+      const key=x.it.src.id;
+      if(!grouped.has(key))grouped.set(key,{src:x.it.src,min:0,n:0});
+      const m=grouped.get(key);m.min+=x.min;m.n++;
+    }
+    const note=!data?'':!data.remaining?'Zorunlu aşamalar tamamlandı.':data.expired?'Hedef tarihi geçti. Yeni bir tarih seç.':!data.availableDays?'Kalan sürede uygun gün yok.':data.overdue.length?data.overdue.length+' takvim görevi tarih aralığının dışında.':data.current&&!data.share.length?'Bu hafta için ek çalışma gerekmiyor.':'';
+    const focus=data?'<div class="mw-focus"><b>'+esc(trDate(data.end))+' hedefi</b> · Haftalık pay '+fmt(data.current)+' · Kalan '+fmt(data.remaining)+
+      (data.share.length?'<small>'+data.share.length+' yeni iş · '+fmt(sum(data.share))+' yerleştirilecek</small>':'')+
+      (note?'<small>'+esc(note)+'</small>':'')+'</div>':'';
+    const sources=[...grouped.values()].map(x=>'<div class="mw-source"><span>'+esc((x.src.type==='sb'?'SB':x.src.type==='video'?'Video':'Deneme')+' · '+x.src.name)+'</span><b>'+x.n+' iş · '+fmt(x.min)+'</b></div>').join('');
+    return '<article class="mp-box"><div class="mp-flex"><strong class="mp-grow">'+esc(g)+'</strong><button type="button" class="mw-target" data-goal="'+esc(g)+'">'+status+'</button></div>'+
+      '<div class="mw-metrics">'+[['Hedef',goal],['Takvim',p],['Seçim',extra],['Çalışılan',d]].map(([k,m])=>'<span><small>'+k+'</small><b>'+fmt(m)+'</b></span>').join('')+'</div>'+
+      (goal?'<div class="mw-track"><i style="width:'+progress+'%"></i></div>':'')+focus+
+      (topics.length?'<b class="mw-topic">'+esc(topics.slice(0,3).join(' • '))+(topics.length>3?' + '+(topics.length-3):'')+'</b>':'')+
+      sources+'<div class="mp-flex"><button class="btn sm mp-grow" data-route="'+esc(g)+'">'+(data?'Planı düzenle':'Bitiş planı yap')+'</button>'+
+      '<button class="btn sm mp-grow" data-toggle="'+esc(g)+'" aria-expanded="'+!!details+'">'+(details?'Kapat':'Konuları seç')+'</button></div>'+
+      (details?'<div class="mw-list">'+batchPicker(g)+current.filter(t=>!items.some(r=>r.t===t)).map(t=>'<small>'+esc(trDate(t.date)+' · '+label(t)+' · '+fmt(t.dk||0)+(t.done?' ✓':''))+'</small>').join('')+
+        (all.length>10?'<input type="search" data-query="'+esc(g)+'" placeholder="Tüm konularda ara" value="'+esc(queries.get(g)||'')+'">':'')+
+        '<div class="mp-results">'+matches(g)+'</div>'+(!showAll&&items.length<all.length?btn('all','Tümünü göster · '+all.length):'')+'</div>':'')+'</article>';
+  }
+  function config(v){
+    const other=drafts.store.active==='A'?'B':'A';
+    const snapshot=x=>{const by={};for(const [k,ds] of x.picks||[])for(const d of ds)by[d]=(by[d]||0)+(x.times?.[k]||rows.find(r=>r.key===k)?.min||0);return by};
+    const A=snapshot(drafts.store.A),B=snapshot(drafts.store.B);
+    if(pinPanel==='tools')return '<div class="mp-box"><strong>Çalışma ekle</strong><div class="mp-flex">'+btn('custom','Konu')+btn('ref','Kaynak')+btn('routine','Rutin')+btn('goal','Hedef')+'</div>'+
+      '<strong>Program araçları</strong><div class="mp-flex">'+btn('ai','Yapay zekâ ile planla')+btn('rescue','Günü kurtar')+(previous().length?btn('undo','Son yerleştirmeyi geri al'):'')+'</div>'+
+      mkInfo('Hangi aracı kullanayım?','Bitiş planı, her haftaya düşen kaynakları hesaplar. Konu ve Rutin tek tek çalışma ekler. Yapay zekâ için metni kendin paylaşırsın. Günü kurtar, bugünkü takvimine göre erteleme önerir.')+'</div>';
+    if(pinPanel==='drafts')return '<div class="mp-box"><strong>Taslakları karşılaştır</strong><small>A ve B bu cihazda ayrı saklanır. Tabloda yalnız taslak seçimlerinin süresi görünür. Ortak takvim değişmez.</small>'+
+      '<div class="mw-compare"><b>Gün</b><b>A</b><b>B</b><b>Birleştir</b>'+dates.map(d=>'<span>'+DN[wdN(d)]+'</span><span>'+fmt(A[d]||0)+'</span><span>'+fmt(B[d]||0)+'</span><button class="btn sm" data-copyday="'+d+'" '+(locks.has(d)||!validDay(d)?'disabled':'')+'>'+other+'’den al</button>').join('')+'</div>'+
+      '<div class="mp-flex">'+btn('switch',other+' taslağına geç')+btn('clone','Bu taslağı '+other+'’ye kopyala')+btn('reset','Seçimleri temizle')+'</div></div>';
+    if(!dates.includes(pinPanel))return '';
+    const d=pinPanel;
+    return '<div class="mp-box"><div class="mp-flex"><b class="mp-grow">'+nice(d)+'</b>'+btn('closecfg','Kapat')+'</div><small>Toplam '+fmt(v[d]||0)+(isOff(d)?' · Telafi günü':'')+'</small>'+
+      '<div class="mp-flex"><label class="mp-grow">Saat<input type="number" id="mw-cap-h" min="0" max="24" value="'+Math.floor(capacities[d]/60)+'"></label><label class="mp-grow">Dakika<input type="number" id="mw-cap-m" min="0" max="59" value="'+capacities[d]%60+'"></label>'+btn('cap','Kaydet')+'</div>'+
+      btn('lock',locks.has(d)?'Kilidi aç':'Bu günü kilitle')+'<small>Kilit bu taslağın seçimlerini ve o günün görevlerini korur. Kapasite yalnız bu taslak için değişir.</small></div>';
+  }
+  function preview(a,v){
+    const issues=mkWeekReview(week,assign(a),capacities,routes,v,locks);
+    return '<div class="mp-box"><div class="mp-flex"><strong class="mp-grow">Program kontrolü</strong>'+btn('back','Düzenle')+'</div>'+
+      (issues.length?issues.map(x=>'<div class="mp-note"><b>'+esc(x.title)+'</b><small>'+esc(x.detail)+'</small>'+
+        (x.to?'<button class="btn sm" data-fix="'+esc(x.key)+'" data-from="'+x.from+'" data-to="'+x.to+'">'+esc(rows.find(r=>r.key===x.key)?.title||'Görev')+' → '+trDate(x.to)+'</button>':'')+'</div>').join(''):'<small>Ek uyarı yok.</small>')+
+      dates.map(d=>{
+        const xs=a.filter(t=>t.d===d);
+        const old=tasks().filter(t=>t.date===d&&!a.some(x=>x.r.t===t));
+        return '<div class="mp-row"><b>'+nice(d)+' · '+fmt(v[d]||0)+'</b>'+
+        old.map(t=>'<small>'+esc((t.done?'✓ ':'')+(t.title||t.konu||t.ders||'Görev')+' · '+fmt(t.dk||0))+'</small>').join('')+
+        xs.map(({r})=>'<div class="mp-flex"><span class="mp-grow">'+esc(r.g+' · '+r.title+' · '+fmt(r.min)+(r.t?' · '+trDate(r.t.date)+' gününden taşınacak':''))+'</span>'+(locks.has(d)?'Kilitli':'<button class="btn sm" data-remove="'+esc(r.key)+'" data-from="'+d+'">Çıkar</button>')+'</div>').join('')+'</div>';
+      }).join('')+'</div>';
   }
   function editGoal(g){
     const goal=StudyWeek.goal(g,week);
-    el.innerHTML='<div class="mp-box"><strong>'+esc(g)+' · Haftalık hedef</strong><small>'+esc(trDate(week))+' haftasından itibaren geçerli. Kaldırmak için 0 gir.</small><div class="mp-flex"><label class="mp-grow">Saat<input id="mp-h" type="number" min="0" max="168" value="'+Math.floor(goal/60)+'"></label><label class="mp-grow">Dakika<input id="mp-m" type="number" min="0" max="59" value="'+goal%60+'"></label></div><div class="mp-flex">'+btn('cancel','Vazgeç')+btn('setgoal','Kaydet','primary')+'</div></div>';
+    el.innerHTML='<div class="mp-box"><strong>'+esc(g)+' · Haftalık hedef</strong><small>'+esc(trDate(week))+' haftasından itibaren geçerli. Elle girdiğin hedefi kaldırıp varsa bitiş planının haftalık payını kullanmak için 0 gir.</small><div class="mp-flex"><label class="mp-grow">Saat<input id="mp-h" type="number" min="0" max="168" value="'+Math.floor(goal/60)+'"></label><label class="mp-grow">Dakika<input id="mp-m" type="number" min="0" max="59" value="'+goal%60+'"></label></div><div class="mp-flex">'+btn('cancel','Vazgeç')+btn('setgoal','Kaydet','primary')+'</div></div>';
     foot.innerHTML='';scroll.scrollTop=0;
     el.querySelector('[data-pool=setgoal]').onclick=e=>{
       e.stopPropagation();
       const h=$('mp-h'),m=$('mp-m'),n=+h.value*60 + +m.value;
       if(!h.checkValidity()||!m.checkValidity()||n>10080||(!h.value&&!m.value))return toast('Saat ve dakikayı kontrol et');
       S.weekTargets={...S.weekTargets,[g]:{...S.weekTargets?.[g],[week]:n}};
-      saveSettings();render();say('Haftalık hedef kaydedildi.');
+      saveSettings();render();base=stamp();say('Haftalık hedef kaydedildi.');
     };
   }
   function draw(){
     const y=scroll.scrollTop;
-    const {a,v,problems}=review(),summary=StudyWeek.summary(tasks(),week),stats=summary.by,
-      groups=uniq([...rows.map(r=>r.g),...Object.keys(stats),...Object.keys(S.weekTargets||{}).filter(g=>StudyWeek.goal(g,week))]);
+    persist();
+    const {a,v,problems}=review(),summary=StudyWeek.summary(tasks(),week),stats=summary.by;
+    const groups=uniq([...routeData.keys(),...rows.map(r=>r.g),...Object.keys(stats),...Object.keys(S.weekTargets||{}).filter(g=>StudyWeek.goal(g,week))]);
     if(!groups.includes(filter))filter='';
-    const target=groups.reduce((n,g)=>n+StudyWeek.goal(g,week),0);
     const waiting=rows.filter(r=>picks.has(r.key)&&!picks.get(r.key).length),pending=waiting.length;
     const selected=sum(a.map(x=>x.r))+sum(waiting);
-    const strip='<div class="mp-load">'+dates.map((d,i)=>'<div class="'+(v[d]>S.target*60?'over':'')+'">'+DN[i]+'<b>'+Math.round(v[d]||0)+'</b></div>').join('')+'</div>';
-    el.innerHTML=(notice?'<div class="mp-note" role="status">'+esc(notice)+'</div>':'')+
-      '<div class="mp-flex">'+btn('custom','+ Konu')+btn('ref','Kaynak')+btn('routine','Rutin')+btn('goal','Hedef')+'</div>'+
-      (mode?addBox():'<div class="mp-flex">'+btn('prev','‹')+'<b class="mp-grow">'+trDate(week)+' – '+trDate(dates[6])+'</b>'+btn('next','›')+'</div>'+
-      '<small>Haftalık plan '+fmt(Object.values(stats).reduce((n,r)=>n+r.p,0))+' · Çalışılan '+fmt(summary.total)+(target?' · Ders hedefleri '+fmt(target):'')+'</small>'+strip+
-      '<small>Günlük toplam dakika · Hedef '+fmt(S.target*60)+'. Otomatik dağıtım telafi gününü boş bırakır.</small>'+
-      (groups.length?'<label><select id="mp-filter" aria-label="Derse göre süz">'+opt('','Tüm dersler · '+fmt(sum(rows.filter(r=>!r.lock)))+' seçilebilir',!filter)+groups.map(g=>opt(g,g,filter===g)).join('')+'</select></label>'+
-      groups.filter(g=>!filter||g===filter).map(g=>card(g,stats,a)).join(''):'<p class="mp-note">Etkin planların burada görünür. Kaynaklar’dan plan yapabilir veya konu ekleyebilirsin. Takvime koymak istediğin konuları işaretle ve günlerini seç.</p>')+
-      (previous().length?btn('undo','Son yerleştirmeyi geri al'):''));
-    foot.innerHTML=mode?'':picks.size?'<div style="width:100%"><b>'+(a.length+pending)+' görev · '+fmt(selected)+'</b><small style="display:block">'+esc(pending?pending+' konuya gün seç veya dağıt':problems[0]||'Günleri kontrol edip onayla')+'</small></div>'+btn('preview','Önizle')+btn('spread','Dağıt')+btn('commit','Onayla','primary'):'<small>Seçim yapınca haftayı önizleyebilirsin.</small>';
+    const strip='<div class="mw-days mw-strip">'+dates.map(d=>{
+      const m=v[d]||0,c=capacities[d];
+      return '<button type="button" aria-label="'+esc(nice(d)+' · '+fmt(m)+' / '+fmt(c)+(locks.has(d)?' kilitli':''))+'" data-cap="'+d+'" class="'+(m>c?'mw-over ':isOff(d)?'mw-off ':'')+'" '+(d<today?'disabled':'')+'><span>'+DN[wdN(d)]+'</span> '+parse(d).getDate()+'<b>'+Math.floor(m/60)+':'+pad(m%60)+'</b><i style="width:'+Math.min(100,100*m/Math.max(1,c))+'%"></i>'+(locks.has(d)?'Kilit':'')+'</button>';
+    }).join('')+'</div>';
+    const total=dates.reduce((n,d)=>n+(v[d]||0),0);
+    const required=groups.reduce((n,g)=>n+(StudyWeek.goal(g,week)||routeOf(g)?.current||0),0);
+    const room=dates.reduce((n,d)=>n+(validDay(d)&&!isOff(d)&&!locks.has(d)?Math.max(0,capacities[d]-(v[d]||0)):0),0);
+    const heading='<div class="mw-head"><div class="mp-flex">'+btn('prev','‹')+'<strong class="mp-grow">'+trDate(week)+' – '+trDate(dates[6])+'</strong>'+btn('next','›')+'</div>'+strip+
+      '<small>Plan '+fmt(total)+' · Boş '+fmt(room)+' · Çalışılan '+fmt(summary.total)+'</small></div>';
+    const message=saveFailed?'Cihazda taslak saklanamadı. Depolama alanını kontrol et.':notice;
+    const toolbar='<div class="mp-flex">'+btn('route','+ Bitiş planı','primary')+btn('tools','Araçlar')+btn('drafts','Taslak '+drafts.store.active)+'</div>';
+    const how=(required?'<div class="mw-goals">Ders hedefleri <b>'+fmt(required)+'</b> · Takvime eklenen <b>'+fmt(Object.values(stats).reduce((n,x)=>n+x.p,0))+'</b></div>':'')+mkInfo('Bu hafta nasıl hesaplanıyor?','Günlere dokunarak süreyi değiştirebilir veya gün kilitleyebilirsin. Her ders için bitiş tarihi, günler ve çalışma sırası seç. Kalan zorunlu video ve testler çalışma günlerine bölünür. Telafi ve bu taslakta kilitli günler dışarıda kalır. Takvime koyduğun içerikler tekrar eklenmez. Test bölünmediği için dakika payı ile önerilen işlerin toplamı farklı olabilir. Bir konuyu işaretle ve istediğin günü seç. Aynı kaynaktaki ardışık işleri birlikte yerleştirebilirsin. Önceden elle ayarladığın haftalık hedef önceliklidir. Hesaplanan payı kullanmak için elle girdiğin hedefi 0 yap. Eksikleri tamamla, seçtiklerini korur. Haftayı öner kilitsiz seçimlerin yerine öneri hazırlar. Takvim ancak onayladığında değişir.');
+    const list=(groups.length?'<div class="mp-flex"><label class="mp-grow"><select id="mp-filter" aria-label="Derse göre süz">'+opt('','Tüm dersler',!filter)+groups.map(g=>opt(g,g,filter===g)).join('')+'</select></label>'+btn('all',showAll?'Bu haftaya dön':'Tüm konular')+'</div>'+
+      '<div class="mw-courses">'+groups.filter(g=>!filter||g===filter).map(g=>card(g,stats,a)).join('')+'</div>':'<div class="mw-empty"><b>İlk dersini seç</b><p>Örneğin AYT Fizik için 30 Nisan’ı ve kaynaklarını seç. Bu haftaya düşen video ve testler burada görünsün.</p>'+btn('route','Bitiş planı yap','primary')+'</div>');
+    el.innerHTML=(mode?addBox():heading)+(message?'<div class="mp-note" role="status">'+esc(message)+'</div>':'')+
+      (mode?'':toolbar+config(v)+(overview?preview(a,v):how+
+        (groups.length?'<div class="mp-flex mw-strategy">'+btn('fill','Eksikleri tamamla')+btn('whole','Haftayı öner')+'</div>':'')+list))+
+      (!mode&&previous().length?btn('undo','Son yerleştirmeyi geri al'):'');
+    const msg=pending?pending+' iş için gün seç':problems[0]||'Günleri kontrol et';
+    foot.innerHTML=mode?'':picks.size?'<div class="mw-bar"><b>'+(a.length+pending)+' iş · '+fmt(selected)+'</b><small role="status">'+esc(msg)+'</small></div>'+
+      (overview?btn('back','Düzenle'):btn('preview','Kontrol et'))+btn('spread','Dağıt')+btn('commit','Onayla','primary'):
+      '<small>'+(overview?'Taslak boş.':showAll?'Tüm konular · Önce kaynak sırasını kontrol et.':'Bu hafta · Seçimlerin bu cihazda taslak olarak saklanır.')+'</small>'+(!overview?btn('preview','Kontrol et'):'');
     if(foot.querySelector('[data-pool=commit]'))foot.querySelector('[data-pool=commit]').disabled=!!problems.length;
-    el.querySelectorAll('details').forEach(x=>x.ontoggle=()=>{if(!x.isConnected)return;const g=x.dataset.group;if(x.open&&!open.has(g)){open.add(g);if(!filter)draw()}else if(!x.open)open.delete(g)});
     if($('mp-find'))$('mp-find').oninput=e=>el.querySelectorAll('.mp-choice label').forEach(l=>l.hidden=!l.textContent.toLocaleLowerCase('tr').includes(e.target.value.toLocaleLowerCase('tr')));
     scroll.scrollTop=y;
   }
@@ -315,7 +526,7 @@ function mkPool(start=monday(today)){
     else if(x.id==='mp-src')source=x.value;
     else if(x.id==='mp-filter')filter=x.value;
     else if(x.hasAttribute('data-i')){
-      const r=rows[x.dataset.i];open.add(r.g);
+      const r=rows[x.dataset.i];if(lockedItem(r))return;open.add(r.g);
       x.checked?picks.set(r.key,[]):picks.delete(r.key);
     }else return;
     draw();
@@ -323,9 +534,76 @@ function mkPool(start=monday(today)){
   el.onclick=foot.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     const {pool,day,r,drop}=b.dataset;notice='';
-    if(base!==stamp()&&(drop!=null||pool==='save'||pool==='spread')){
+    if(base!==stamp()&&pool!=='undo'){
       picks.clear();collect();return say('Takvim veya havuz değişti. Yeniden kontrol et.');
     }
+    if(b.hasAttribute('data-batch')){batchGroup=b.dataset.batch;return draw()}
+    if(b.dataset.putday){
+      const g=rows[b.dataset.start].g,d=b.dataset.putday;
+      const count=+b.closest('.mw-batch').querySelector('select').value;
+      const pack=batchRows(g).slice(0,count);
+      const room=Math.max(0,capacities[d]-(loads()[d]||0));
+      if(sum(pack)>room)return toast('O gün '+fmt(room)+' boş. Daha az iş veya başka bir gün seç.');
+      for(const x of pack)picks.set(x.key,[d]);
+      draw();return toast(nice(d)+' · '+count+' iş taslağa eklendi.');
+    }
+    if(b.dataset.toggle){
+      const g=b.dataset.toggle;if(open.has(g)||filter===g){open.delete(g);if(filter===g)filter=''}else open.add(g);
+      draw();return;
+    }
+    if(b.hasAttribute('data-route')||pool==='route'){
+      persist();return mkRoadmap(b.dataset.route||'',week,()=>mkPool(week));
+    }
+    if(pool==='ai'){persist();return DayBuild.openAI(week)}
+    if(pool==='rescue'){persist();return mkRescue()}
+    if(pool==='tools'||pool==='drafts'||b.dataset.cap||pool==='closecfg'){
+      const k=b.dataset.cap||pool;pinPanel=k==='closecfg'||pinPanel===k?'':k;return say('');
+    }
+    if(pool==='cap'){
+      const h=$('mw-cap-h'),m=$('mw-cap-m'),n=+h.value*60 + +m.value;
+      if(!h.checkValidity()||!m.checkValidity()||n>1440||(!h.value&&!m.value))return toast('0 ile 24 saat arasında geçerli bir süre gir.');
+      capacities[pinPanel]=n;pinPanel='';return say('Günlük süre bu taslak için kaydedildi.');
+    }
+    if(pool==='lock'){
+      const k=pinPanel;locks.has(k)?locks.delete(k):locks.add(k);
+      pinPanel='';collect();return say(locks.has(k)?'Gün kilitlendi.':'Kilit açıldı.');
+    }
+    if(pool==='all'){showAll=!showAll;return draw()}
+    const other=drafts.store.active==='A'?'B':'A';
+    if(pool==='switch'){drafts.store.active=other;restore();return say(other+' taslağı açıldı.')}
+    if(pool==='clone'){
+      if(!confirm(other+' taslağındaki seçimler bu kopyayla değişsin mi?'))return;
+      drafts.store[other]=clone(drafts.read());return say('Taslak '+other+' alanına kopyalandı.');
+    }
+    if(pool==='reset'){
+      if(!confirm('Bu taslağın kilitsiz seçimleri temizlensin mi?'))return;
+      for(const r of rows)if(!lockedItem(r))picks.delete(r.key);
+      return say('Kilitli seçimler korundu.');
+    }
+    if(b.dataset.copyday){
+      const d=b.dataset.copyday;if(!validDay(d)||locks.has(d))return;
+      if(!confirm(nice(d)+' seçimleri '+other+' taslağından alınsın mı? Aynı konu iki güne eklenmez.'))return;
+      const peer=drafts.store[other],keys=new Set(peer.picks?.filter(([,ds])=>ds.includes(d)).map(([k])=>k)||[]);
+      for(const x of peer.ai||[])if(keys.has('ref:'+x.ref)&&!ai.some(y=>y.ref===x.ref))ai.push(x);
+      collect();let n=0;
+      for(const x of rows){
+        if(lockedItem(x))continue;
+        const prev=picks.get(x.key)||[],rest=prev.filter(k=>k!==d);
+        if(keys.has(x.key)&&available(x,d)){picks.set(x.key,x.repeat?[...rest,d]:[d]);n++}
+        else if(prev.includes(d)){if(rest.length)picks.set(x.key,rest);else picks.delete(x.key)}
+      }
+      return say(n+' iş alındı.'+(n<keys.size?' Kilitli veya uygun olmayan seçimler atlandı.':''));
+    }
+    if(b.dataset.fix||b.dataset.remove){
+      const k=b.dataset.fix||b.dataset.remove,x=rows.find(r=>r.key===k);
+      if(!x||lockedItem(x))return;
+      const ds=(picks.get(k)||[]).filter(d=>d!==b.dataset.from);
+      if(b.dataset.to&&available(x,b.dataset.to)&&!ds.includes(b.dataset.to))ds.push(b.dataset.to);
+      if(ds.length)picks.set(k,ds);else picks.delete(k);
+      return draw();
+    }
+    if(pool==='whole'||pool==='fill')return distribute(pool);
+    if(pool==='back'||pool==='preview'){pinPanel='';overview=pool==='preview';return say('')}
     if(b.dataset.more){
       const g=b.dataset.more;limits.set(g,(limits.get(g)||25)+25);b.parentElement.innerHTML=matches(g);return;
     }
@@ -335,28 +613,20 @@ function mkPool(start=monday(today)){
       picks.set(item.key,p.includes(day)?p.filter(d=>d!==day):item.repeat?[...p,day]:[day]);
     }else if(drop!=null){
       const item=rows[drop];
+      if(lockedItem(item))return toast('Önce gün kilidini aç.');
       if(!confirm(item.title+' havuzdan çıkarılsın mı? Takvim ve rutinler korunur.'))return;
       const m={...S.mkTopics};delete m[item.id];S.mkTopics=m;saveSettings();
       rows.filter(x=>x.id===item.id).forEach(x=>picks.delete(x.key));filter='';collect();
     }else if(pool==='prev'||pool==='next'){
       const d=addD(week,pool==='prev'?-7:7);
       if(d<monday(today))return toast('Geçmiş haftaya görev eklenemez');
-      if(picks.size&&!confirm('Hafta değişince seçimler temizlenecek. Devam edilsin mi?'))return;
-      week=d;picks.clear();collect();
+      week=d;showAll=false;loadWeek();return say(notice);
     }else if(pool==='save')return save();
     else if(pool==='undo')return undo(previous());
     else if(pool==='spread')return distribute();
     else if(pool==='commit')return commit();
-    else if(pool==='preview'){
-      const a=active(),v=loads();
-      const html=dates.map(d=>{
-        const xs=a.filter(t=>t.d===d);
-        return xs.length?'<div class="mp-row"><b>'+nice(d)+' · '+fmt(v[d])+'</b>'+xs.map(({r})=>'<small>'+esc(r.g+' · '+r.title+' · '+fmt(r.min)+(r.t?' · '+trDate(r.t.date)+' gününden taşınacak':''))+'</small>').join('')+'</div>':'';
-      }).join('');
-      notice='';draw();el.insertAdjacentHTML('afterbegin','<div class="mp-box"><strong>Hafta önizlemesi</strong><small>Süreler mevcut görevler dahil günlük toplamdır.</small>'+(html||'Önce gün seç veya dağıt.')+'</div>');scroll.scrollTop=0;return;
-    }
-    else mode=pool==='cancel'?'':pool;
+    else {mode=pool==='cancel'?'':pool;pinPanel='';scroll.scrollTop=0}
     draw();
   };
-  collect();draw();
+  loadWeek();draw();
 }

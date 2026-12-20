@@ -27,7 +27,7 @@ const Library=(()=>{
     $('progview').innerHTML='<div class="pv">'+progHead()+
       (back?'<div class="ktback"><span>Seçimin bitince programa devam et.</span><button type="button" class="btn sm primary" id="kt-back">Program kur’a dön</button></div>':'')+
       '<div class="src-actions"><h3 class="psec">Kitaplığım <span class="m num">'+L.length+'</span></h3><button type="button" class="btn sm" id="kt-add">+ Kaynak seç</button></div>'+
-      (L.length?'<p class="hint ktinfo">Program kur ve yapay zekâya giden metin yeni işleri yalnızca bu listeden seçer. Çıkarmak için yıldıza dokun.</p>'+chips('kt-ft',L,ft)+
+      (L.length?'<p class="hint ktinfo">Program kur bu listedeki kaynakları kullanır. Yapay zekâya ayrıca Konu Havuzu’ndan seçtiklerini gönderebilirsin. Çıkarmak için yıldıza dokun.</p>'+chips('kt-ft',L,ft)+
         G.map(([g,a])=>'<section class="box ktg"><h3><i class="dsw" style="--dc:'+dcolor(g)+'"></i>'+esc(g)+' <span class="m num">'+a.length+'</span></h3>'+
           a.map(s=>srcStat(s,st,dd,RM)).sort((x,y)=>(x.nd>=x.n)-(y.nd>=y.n)||order[x.s.type]-order[y.s.type]||(y.last>x.last?1:y.last<x.last?-1:0)).map(row).join('')+'</section>').join('')
         :'<div class="empty"><b>Kitaplığın boş</b><br>Kullandığın kitapları ve video listelerini seç. Program yalnızca onlardan hazırlanır.</div>')+

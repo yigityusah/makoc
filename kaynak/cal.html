@@ -5260,7 +5260,7 @@ setTimeout(async()=>{if(!await QuestionPhoto.resume().catch(()=>false))karneBoot
   try{
     window.claude?.use?.('downloads').then(d=>DL=d,()=>{});const db=await window.claude?.use?.('db'),user=await window.claude?.use?.('user');if(!db||!user){LOCAL_ONLY=true;_rutEnd='';render();return}
     const id=await user.id();if(!id){LOCAL_ONLY=true;_rutEnd='';render();return}
-    const c=db.collection('data/users/'+id);
+    mkOwner=id;const c=db.collection('data/users/'+id);
     const snap=await c.get();
     if(snap.docs.length){const nt={},keepS=early.set?S:null;let remS=null;
       snap.docs.forEach(d=>{const v=d.data();if(d.id==='_ayarlar')remS=v;else if(v&&v.date){nt[d.id]=fixRefs(v);_maxU=Math.max(_maxU,+v.u||0)}});
