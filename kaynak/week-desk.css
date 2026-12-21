@@ -52,3 +52,16 @@
 #mkp .mw-batch{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 #mkp .mw-batch select{text-overflow:ellipsis}
 #mkp .mw-batch button:not(.btn){background:var(--sheet)}
+.mi-list,.mi-block,.mi-row,.mi-progress{display:grid;gap:7px;min-width:0;overflow-wrap:anywhere;line-height:1.45}
+.mi-list{gap:12px}
+.mi-block,.mi-progress{border:1px solid var(--line);background:var(--sheet);padding:13px;border-radius:14px;color:var(--ink)}
+details.mi-block{display:block}
+.mi-block summary{cursor:pointer;font-weight:650}
+.mi-block p,.mi-list p{margin:4px 0}
+.mi-block small,.mi-progress small{font-size:.83rem;color:var(--muted)}
+.mi-row,.mi-choice{border-top:1px solid var(--line);padding:9px 0}
+.mi-choice{display:flex;gap:9px;align-items:center;cursor:pointer;min-height:42px}
+.mi-choice input{flex:none;width:19px;height:19px;accent-color:var(--mark)}
+.mi-progress{background:color-mix(in srgb,var(--mark) 5%,var(--sheet));font-size:.87rem;gap:3px}
+#mentorview>.mi-block,#mentorview>[data-mk="examMode"]{margin:0 0 12px}
+#mentorview>[aria-pressed=true]{color:var(--mark);border-color:currentColor}
