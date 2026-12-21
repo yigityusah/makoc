@@ -60,6 +60,18 @@ Takvimde bugün açıkken görev listesinin üstündeki **Program kur** düğmes
 - **Ayarlar → Görünüm** içinde Okyanus ve Gün Batımı temaları, Makonu sekmesini gizleme ve **Klasik düzene dön** seçenekleri yer alır. Klasik düzen günlük paneli, hafta grafiklerini ve dört sekmeyi geri getirir. Düzen tercihi cihaza özeldir. Yeni tema seçimi eski temalar gibi eşitlenir.
 - Bu güncellemenin öncesi Makoç için `9fc5d1d`, Makonu için `1cfa5cd` sürümüdür. Kod değişiklikleri iki depoda ayrı tutulur. Geri alma için önce Makoç, ardından Makonu güncellemesi `git revert` ile geri çevrilebilir. Kullanıcı verileri için önce iki uygulamanın ayrı yedeklerini al.
 
+## Ferrum AYT Kimya canlı kataloğu
+
+`.github/workflows/sync-ferrum-ayt.yml`, Ferrum'un “46 Günde AYT Kimya Kampı” oynatma listesini ve kanalın son yüklemelerini yaklaşık 6 saatte bir kontrol eder. Yeni ders, adaşının ya da kamp gününün konusuyla `live-ferrum-ayt.json` sonuna eklenir. Bir ders yeniden çekilip eski videosu listeden kalkarsa aynı kayıt yeni videoya bağlanır, ilerleme değişmez. Listenin tamamı okunamazsa hiçbir video değiştirilmez. Tanıtım videoları eklenmez. Uzun süre yeni ders gelmezse GitHub zamanlamayı durdurmasın diye dosyanın tarihi ayda bir yenilenir.
+
+## Haftalık planda sıra ve denge
+
+- Atlanan bir video veya test kaynağı kilitlemez. Öne konamıyorsa ilk uygun güne gelir, sonrakiler onun ardından sıralanır.
+- Geçmişte bitmeden kalan test yeni haftanın onayını engellemez.
+- Hafta bütün paylara yetmezse Konu Havuzu her dersi aynı oranda doldurur.
+- Onayda aynı günün aynı kaynak ve konudaki ardışık işleri en fazla 90 dakikalık tek görevde birleşir.
+- Günlük yedek sıkıştırılarak saklanır ve kullanıcının eklediği kaynakları da içerir. Alınamazsa uygulama haber verir. Eski yedekler okunmaya devam eder.
+
 ## Soner Akıncı 2027 AYT Matematik canlı kataloğu
 
 `.github/workflows/sync-soner-2027.yml`, yayınevinin Soner Akıncı 2027 oynatma listesi ve resmî kanalın son yüklemelerini yaklaşık 6 saatte bir kontrol eder. Dersin serisi, günü, konusu ve süresi doğrulanınca `live-soner-2027.json` sonuna eklenir. Var olan kimlikler, ilerleme ve takvim görevleri değişmez. Video listesi ve bitiş tahminleri yalnızca yayımlanan dersleri kapsar; PDF, soru metinleri ve kişisel dosya bağlantıları depoya eklenmez.

@@ -1,0 +1,28 @@
+name: Ferrum AYT Kimya kampını eşitle
+on:
+  schedule:
+    - cron: '31 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sync-ferrum-ayt.yml', 'kaynak/sync_ferrum_ayt.py']
+permissions:
+  contents: write
+concurrency:
+  group: ferrum-ayt-sync
+  cancel-in-progress: false
+jobs:
+  catalog:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Doğrulanmış dersleri al
+        run: python3 kaynak/sync_ferrum_ayt.py
+      - name: Değişiklik varsa kaydet
+        run: |
+          git add live-ferrum-ayt.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Ferrum AYT Kimya ders kataloğunu eşitle'
+          git push origin HEAD:main

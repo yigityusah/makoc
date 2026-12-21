@@ -50,7 +50,7 @@ test('Hareketli ortalama yalnızca son beş sonucu içerir',()=>{
 test('Makonu’da çözülen, planlanan ve aynı tekrar için tamamlanan sorular yeniden beklemez',()=>{
   const tab={},ctx={Visual:{classic:false},T:{a:{mq:'a'},b:{mq:'b',done:true,mqDue:10},c:{mq:'c',done:true,mqDue:2}},
     localStorage:storage(),today:'2026-12-14',document:{querySelector:()=>tab,addEventListener(){}}};
-  const api=vm.runInNewContext(source('makonu.js').replace('return {display,refresh,','return {set:q=>questions=q,display,refresh,')+'\nMakonu;',ctx);
+  const api=vm.runInNewContext(source('makonu.js').replace('return {practiceEnabled:','return {set:q=>{questions=q;enabled=true},practiceEnabled:')+'\nMakonu;',ctx);
   api.set(['a','b','c','d','e'].map(id=>({id,at:10,status:id==='d'?'solved':'open',due:id==='e'?'2026-12-15':'2026-12-14'})));
   assert.equal(api.count(),1);
   delete ctx.T.a;assert.equal(api.count(),2);

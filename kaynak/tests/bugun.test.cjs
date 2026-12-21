@@ -136,3 +136,21 @@ test('yeni işler yalnızca kitaplıktan seçilir: Makoç önerisi ve yapay zek�
   assert.deepEqual(ids(r.rows),['eski','ms#0']); // Takvimde zaten olan görev alınır.
   assert.deepEqual(Array.from(r.bad,b=>b.why),['kitaplığında yok']);
 });
+test('atlanan video kaynağı kilitlemez: gelecek hafta önce o gelir, sonrakiler sırayla devam eder',()=>{
+  const c=setup();c.S.weekTargets={[G]:{'2026-12-21':600}};
+  c.add('biten',addD(today,-1),{refs:['mv#0','mv#1'],done:true,finishedOn:addD(today,-1)});c.add('ileri',today,{refs:['mv#3','mv#4']});
+  const {p,f}=plan(c,week('2026-12-21',240));
+  const videos=Array.from(p.rows).filter(r=>r.cat==='video').flatMap(refsOf);
+  assert.equal(videos[0],'mv#2');assert.ok(videos.includes('mv#5'));assert.deepEqual(videos,[...videos].sort((a,b)=>a.split('#')[1]-b.split('#')[1]));
+  assert.match(Array.from(p.rows).find(r=>refsOf(r).includes('mv#2')).why,/atlanmıştı/);assert.equal(f.warn.length,0);
+  // Bugünün programında da aynı: 3. ve 4. bugün, atlanan video onların ardından gelebilir.
+  const t=plan(c,[{d:today,min:240}]);assert.ok(Array.from(t.p.rows).flatMap(refsOf).includes('mv#2'));
+});
+test('denetim: geçmişte bitmeden kalan test yeni haftanın videosunu engellemez, ileri tarihli test uyarır',()=>{
+  const c=setup();c.add('eskiTest',addD(today,-3),{refs:['ms#0']});
+  const check=()=>Array.from(c.checkCoachPlan([{ref:'mv#0',date:addD(today,4),minutes:20}],0,{limit:false}).problems);
+  assert.deepEqual(check(),[]);
+  c.T.eskiTest.date=addD(today,5);assert.deepEqual(check(),[]);
+  const late=Array.from(c.checkCoachPlan([{ref:'mv#0',date:addD(today,6),minutes:20},{ref:'fv#0',date:today,minutes:20}],0,{limit:false}).problems);
+  assert.ok(late.some(x=>/Testten önce/.test(x)));
+});

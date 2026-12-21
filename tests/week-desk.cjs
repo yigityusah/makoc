@@ -26,6 +26,8 @@ async function run(browser, width) {
   const click=s=>page.locator(s).first().click();
   const action=s=>click('[data-pool="'+s+'"]');
   const count=()=>page.evaluate(()=>Object.keys(qa.T).length);
+  // Ardışık işler tek görevde birleşir. Seçimlerin eksiksiz geldiğini içeriklerden say.
+  const placedRefs=()=>page.evaluate(()=>Object.values(qa.T).reduce((n,t)=>n+t.refs.length,0));
   const draft=(offset=0)=>page.evaluate(n=>qa.mkDrafts(qa.addD(qa.monday(qa.today),n)).read(),offset);
   const open=()=>page.evaluate(()=>qa.mkPool());
   async function fits() {
@@ -35,7 +37,7 @@ async function run(browser, width) {
   await page.goto('http://localhost/');
 
   if(process.env.FULL_WEEK==='1'&&width===375) {
-    await semester(page,action,draft,count);
+    await semester(page,action,draft,placedRefs);
     assert.deepEqual(errors,[]);
     await page.evaluate(()=>localStorage.clear());
     await page.reload();
@@ -113,7 +115,9 @@ async function run(browser, width) {
   assert(new Set(proposed.picks.flatMap(([,dates])=>dates)).size>=4);
   assert(await page.isEnabled('[data-pool=commit]'),await page.innerText('#mp-foot'));
   await action('commit');
-  assert.equal(await count(),proposed.picks.length);
+  assert.equal(await placedRefs(),proposed.picks.length);
+  assert(await count()<proposed.picks.length);
+  assert(await page.evaluate(()=>Object.values(qa.T).every(t=>t.refs.length===1||t.dk<=95)));
   await open();
   await action('undo');
   assert.equal(await count(),0);
@@ -156,6 +160,37 @@ async function run(browser, width) {
   assert(await page.isVisible('#mkp'));
   assert.deepEqual(errors,[]);
   console.log(width+' px · '+metrics.count+' çalışma · '+proposed.picks.length+' seçim · geçti');
+  await page.close();
+  if(width===375)await leftovers(browser);
+}
+
+// Dolu haftada dersler aynı oranda pay alır. Atlanan video ve geçmişten kalan test yeni haftayı kilitlemez.
+async function leftovers(browser){
+  const page=await browser.newPage({serviceWorkers:'block',timezoneId:'Europe/Istanbul',locale:'tr-TR',viewport:{width:375,height:812}});
+  await page.route('**/*',r=>r.request().url()==='http://localhost/'?r.fulfill({body:html,contentType:'text/html'}):r.abort());
+  await page.clock.setFixedTime(new Date('2026-12-27T09:00:00Z'));
+  page.on('dialog',dialog=>dialog.accept());
+  await page.goto('http://localhost/');
+  const result=await page.evaluate(()=>{
+    const {S,SRC,T,today,addD,mkPool,mkRouteCompute}=qa,week=addD(today,1);
+    S.mkRoutes=Object.fromEntries([['TYT-AYT Geometri','geo-v','geo-bs-2027'],['TYT Matematik','tytmat-v','tytmat-bs'],['AYT Matematik','aytmat-v','aytmat-bs'],
+      ['TYT Fizik','tytfiz-v','tytfiz-345'],['AYT Fizik','aytfiz-v','aytfiz-or27'],['AYT Kimya','aytkim-v','aytkim-aydin']].map(([g,...src])=>
+      [g,{start:today,end:'2027-02-20',days:[0,1,2,3,4,5],speed:1.5,pair:true,stages:src.map(id=>({src:id}))}]));
+    const old=(id,src,refs,date)=>{const s=SRC.find(x=>x.id===src);T[id]={id,cat:s.type,exam:s.exam,ders:s.ders,kaynak:s.name,title:id,dk:30,date,done:false,order:0,refs:refs.map(i=>src+'#'+i),u:1}};
+    old('atlananinOnu','tytfiz-v',[5,6],addD(today,-2));old('kalanTest','tytmat-bs',[0],addD(today,-3));
+    qa.saveSettings();
+    const pay=Object.fromEntries(Object.entries(S.mkRoutes).map(([g,r])=>[g,mkRouteCompute(g,r,week).current]));
+    mkPool(week);document.querySelector('[data-pool=whole]').click();
+    const open=!document.querySelector('[data-pool=commit]').disabled,note=document.querySelector('#mp-foot').innerText;
+    document.querySelector('[data-pool=commit]').click();
+    const made=Object.values(T).filter(t=>t.date>=week),by={};
+    for(const t of made)by[t.exam+' '+t.ders]=(by[t.exam+' '+t.ders]||0)+t.dk;
+    return {open,note,rates:Object.keys(pay).map(g=>(by[g]||0)/pay[g]),refs:made.flatMap(t=>t.refs)};
+  });
+  assert(result.open,result.note);
+  assert(Math.min(...result.rates)>.45&&Math.max(...result.rates)-Math.min(...result.rates)<.15,String(result.rates));
+  assert(result.refs.includes('tytfiz-v#0')&&result.refs.includes('tytfiz-v#7'));
+  console.log('Dolu hafta, atlanan video ve kalan test · geçti');
   await page.close();
 }
 

@@ -27,3 +27,14 @@ test('Soner overlay adds its next day without affecting Kenan',()=>{
  a.deepEqual(g.items,[prev]);a.deepEqual(s.items,[held,next]);
  a.deepEqual(refs,['aytmat-soner-2027-v#1']);
 });
+test('Ferrum: yeniden çekilen ders aynı kayıtta yenilenir, konu değişirse liste korunur',()=>{
+ const a1=['Gazlar','Titrasyon – 1. Gün','a',900,'aaaaaaaaaaa'],a2=['Gazlar','Kinetik Teori – 1. Gün','a',900,'bbbbbbbbbbb'];
+ const yeni=['Gazlar','Kinetik Teori – 1. Gün','a',1200,'ccccccccccc'],ek=['Gazlar','Gerçek Gazlar – 2. Gün','a',800,'ddddddddddd'];
+ const s={id:'aytkim-v',items:[a1,a2]},g={id:'geo-v',items:[prev]},seen=[];
+ const ctx=vm.createContext({SRC:[g,s],itemOf:(src,row,i)=>seen.push([row[4],i])});vm.runInContext(fn,ctx);
+ const call=rows=>ctx.appendFerrumLive({version:1,source:'aytkim-v',playlist:'PLB0hn7Hw33ss5-gD7SwIcCaN8iyIEk2oK',rows});
+ a.equal(call([a1,a2]),0);a.equal(call([a1]),0);
+ a.equal(call([a1,['Kimyasal Denge',...yeni.slice(1)]]),0);a.equal(call([a1,a1]),0);a.deepEqual(s.items,[a1,a2]);
+ a.equal(call([a1,yeni,ek]),2);a.deepEqual(s.items,[a1,yeni,ek]);a.deepEqual(seen,[['ccccccccccc',1],['ddddddddddd',2]]);
+ a.equal(call([a1,yeni,ek]),0);
+});

@@ -91,7 +91,15 @@ const DayBuild=(()=>{
   const itemRow=(its,why='',speed=0)=>{const s=its[0].src;return {id:its[0].k,its,speed,g:s.exam+' '+s.ders,cat:s.type,src:s.name,min:Math.max(1,Math.round(sum(its,it=>minutes(it,speed)))),
     name:s.type==='den'?its[0].ad:its[0].konu||its[0].ad,n:its.length,sub:s.type==='den'?'':range(its),why}};
   const acts=rows=>rows.flatMap(r=>r.its?r.its.map(it=>({ref:it.k,date:r.to,minutes:minutes(it,r.speed)})):[{move:r.id,date:r.to,minutes:r.min}]);
-  const check=(rows,drop)=>checkCoachPlan(acts(rows),0,{drop,limit:false}).problems;
+  const check=(rows,drop,passed=false)=>checkCoachPlan(acts(rows),0,{drop,limit:false,passed}).problems;
+  // Kendisi takvimde olmadığı hâlde aynı kaynağın sonraki bir işi bitmiş, planlanmış veya bu programa girmiş.
+  function skippedRefs(s,st,placed){
+    const out=new Set(),wait=[];
+    for(const it of soloItems(s)){
+      if(st[it.k]?.done||st[it.k]?.plan||placed?.has(it.k))wait.splice(0).forEach(k=>out.add(k));else wait.push(it.k);
+    }
+    return out;
+  }
 
   function whyTask(t,acc,miss){
     if(t.date<today)return nice(t.date)+' gününden kaldı'+(parUntouched(t)?'':' · yarım');
@@ -153,7 +161,7 @@ const DayBuild=(()=>{
         why:g=>one?w.N.hasGoal?'Bu haftaki hedefe '+fmt(w.need[g]-(w.sofar[g]||0))+' var':'Son haftalardaki ders dağılımına göre':''});
       if(!one)joinDay(rows,d,pend.filter(o=>o.t.date>=today).map(o=>o.id));
     }
-    return {rows,out:pend.filter(o=>o.t.date>=today),wait:pend.filter(o=>o.t.date<today),fixed:P.fixed.map(t=>taskRow(t,whyTask(t,acc,miss))),rut:P.rut,
+    return {own:true,rows,out:pend.filter(o=>o.t.date>=today),wait:pend.filter(o=>o.t.date<today),fixed:P.fixed.map(t=>taskRow(t,whyTask(t,acc,miss))),rut:P.rut,
       N:W[monday(days[days.length-1].d)].N,late,fresh,stamp:guided()?previewStamp():null,
       lack:sum(Object.values(W),w=>sum(Object.keys(w.need),g=>Math.max(0,w.need[g]-(w.total[g]||0))))}; // Hedefin karşılanamayan kısmı
   }
@@ -177,7 +185,8 @@ const DayBuild=(()=>{
     const st=itemStatus(null,true),waiting=new Set(pend.flatMap(o=>openRefs(o.t))),drop=pend.filter(o=>o.t.date>=today&&o.t.date<=day).map(o=>o.id),
       placed=new Set(rows.flatMap(r=>r.its?r.its.map(i=>i.k):openRefs(r.t))),dead=new Set(),count={},q={};
     for(const list of Object.values(lib))for(const o of list)q[o.s.id]=upcoming(o.s,st,{waiting,placed,day});
-    let bad=check(rows,drop).length;
+    const passed=Object.fromEntries(Object.values(lib).flat().map(o=>[o.s.id,skippedRefs(o.s,st,placed)]));
+    let bad=check(rows,drop,true).length;
     for(let guard=0;guard<40&&left()>=5;guard++){
       const g=Object.keys(lib).filter(g=>!dead.has(g)&&score(g)>0).sort((a,b)=>score(b)-score(a))[0];
       if(!g)break;
@@ -185,13 +194,13 @@ const DayBuild=(()=>{
       const opts=lib[g].filter(o=>q[o.s.id].length).sort((a,b)=>priority(b.s)-priority(a.s)||!a.last-!b.last||(count[a.s.id]||0)-(count[b.s.id]||0)||(a.s.type==='video')-(b.s.type==='video')||b.last.localeCompare(a.last));
       let done=false;
       for(const o of opts){
-        const its=[];let m=0;
+        const its=[],old=passed[o.s.id];let m=0;
         for(const it of q[o.s.id]){const x=itemMinS(it);
-          if(m+x>left()||its.length&&(it.konu!==its[0].konu||m+x>CHUNK))break;
+          if(m+x>left()||its.length&&(it.konu!==its[0].konu||m+x>CHUNK||old.has(it.k)!==old.has(its[0].k)))break;
           its.push(it);m+=x}
         if(!its.length)continue;
-        const reason=['','Zayıf konuyu pekiştirme','Videonun ardından pekiştirme'][priority(o.s)]||why(g);
-        const r={...itemRow(its,reason),to:day},now=check([...rows,r],drop).length;
+        const reason=old.has(its[0].k)?'Sırada atlanmıştı. Yaptıysan Kaynaklar’da işaretle':['','Zayıf konuyu pekiştirme','Videonun ardından pekiştirme'][priority(o.s)]||why(g);
+        const r={...itemRow(its,reason),to:day},now=check([...rows,r],drop,true).length;
         if(now>bad)continue;
         bad=now;take(r);q[o.s.id].splice(0,its.length);count[o.s.id]=(count[o.s.id]||0)+1;done=true;break;
       }
@@ -201,26 +210,26 @@ const DayBuild=(()=>{
 
   // Aynı gün aynı konunun devamı olan yeni işleri tek işte toplar. Sıra bozulacaksa ayrı bırakır.
   function joinDay(rows,d,drop){
-    const bad=check(rows,drop).length;
+    const bad=check(rows,drop,true).length;
     for(let i=0;i<rows.length;i++){
       const a=rows[i];if(a.to!==d||!a.its||a.cat==='den')continue;
       for(let j=i+1;j<rows.length;j++){
         const b=rows[j],x=rows[i].its;
         if(!b.its||b.its[0].src!==x[0].src||b.its[0].konu!==x[0].konu||idx(b.id)!==idx(x[x.length-1].k)+1||rows[i].min+b.min>90)continue;
         const next=rows.filter((_,k)=>k!==j);next[i]={...itemRow([...x,...b.its]),to:d};
-        if(check(next,drop).length>bad)continue;
+        if(check(next,drop,true).length>bad)continue;
         rows.splice(0,rows.length,...next);j=i;
       }
     }
   }
   // Sığmayan görevlere günlük hedefi aşmayan sonraki uygun günü bulur.
-  function relocate(leave,first,rows,bad=check(rows,leave.map(r=>r.id)).length){
+  function relocate(leave,first,rows,passed=false,bad=check(rows,leave.map(r=>r.id),passed).length){
     const end=addD(first,13),load=parExisting({start:first},end),limit=Math.round(S.target*60),drop=leave.map(r=>r.id),moves=[],stay=[],all=Object.values(T);
     const days=Array.from({length:14},(_,i)=>addD(first,i)).filter(d=>wdN(d)!==+(S.off??6));
     for(const r of leave){
       const rest=drop.filter(id=>id!==r.id&&!moves.some(m=>m.id===id));
       const d=days.find(d=>(load[d]||0)+r.min<=limit&&!all.some(x=>x!==r.t&&(moves.find(m=>m.id===x.id)?.to||x.date)===d&&sameTaskSeries(r.t,x))&&
-        check([...rows,...moves,{...r,to:d}],rest).length<=bad);
+        check([...rows,...moves,{...r,to:d}],rest,passed).length<=bad);
       if(d){load[d]=(load[d]||0)+r.min;moves.push({...r,to:d})}else stay.push(r);
     }
     return {moves,stay};
@@ -330,13 +339,14 @@ const DayBuild=(()=>{
   function final(plan,days,off){
     const end=days[days.length-1].d,home=plan.out.filter(r=>off.has(r.id)).map(r=>({...r,to:r.t.date,why:'Kendi gününde kalıyor'}));
     const rows=[...plan.rows.filter(r=>!off.has(r.id)),...home],leave=[...plan.rows.filter(r=>stays(r)&&off.has(r.id)),...plan.out.filter(r=>!off.has(r.id))];
-    const {moves,stay}=relocate(leave,addD(end,1),rows),drop=leave.map(r=>r.id),load={},add=(d,m)=>{load[d]=(load[d]||0)+m};
+    const passed=!!plan.own;
+    const {moves,stay}=relocate(leave,addD(end,1),rows,passed),drop=leave.map(r=>r.id),load={},add=(d,m)=>{load[d]=(load[d]||0)+m};
     rows.forEach(r=>add(r.to,r.min));plan.fixed.forEach(r=>add(r.t.date,r.min));days.forEach(({d})=>add(d,plan.rut[d]||0));
     // Başka güne alınması istenmeyen ve yer bulunamayan görev kendi gününde kalır.
     const kept=plan.rows.filter(r=>r.t&&!stays(r)&&off.has(r.id)&&r.t.date>=today);[...kept,...stay].forEach(r=>add(r.t.date,r.min));
     // Kullanıcının kendi görevlerindeki eski eksikler değil, yalnızca bu programın getirdiği sorunlar gösterilir.
-    const own=rows.filter(r=>r.t).map(r=>({...r,to:r.t.date<today?today:r.t.date})).sort((a,b)=>byDate(a.t,b.t)),had=new Set(check(own,drop));
-    return {rows,moves,stay,load,warn:check(rows,drop).filter(m=>!had.has(m)),min:sum(days,x=>load[x.d]||0),changes:rows.filter(r=>!stays(r)).length+moves.length};
+    const own=rows.filter(r=>r.t).map(r=>({...r,to:r.t.date<today?today:r.t.date})).sort((a,b)=>byDate(a.t,b.t)),had=new Set(check(own,drop,passed));
+    return {rows,moves,stay,load,warn:check(rows,drop,passed).filter(m=>!had.has(m)),min:sum(days,x=>load[x.d]||0),changes:rows.filter(r=>!stays(r)).length+moves.length};
   }
   function commit(rows,moves,info){
     const st=itemStatus(null,true);

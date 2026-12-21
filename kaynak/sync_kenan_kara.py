@@ -124,10 +124,10 @@ def extract_json(html, name):
     return json.JSONDecoder().raw_decode(html[m.end():])[0]
 
 
-def upload_rows(html):
+def upload_rows(html, channel=CHANNEL):
     """Title and duration of the channel's latest recorded uploads (upcoming/live ones show no duration)."""
     data = extract_json(html, "ytInitialData")
-    if data.get("metadata", {}).get("channelMetadataRenderer", {}).get("externalId") != CHANNEL:
+    if data.get("metadata", {}).get("channelMetadataRenderer", {}).get("externalId") != channel:
         raise ValueError("Unexpected YouTube channel page")
     out = {}
     for z in nested(data.get("contents", {}), "lockupViewModel"):

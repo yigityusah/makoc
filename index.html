@@ -2284,22 +2284,27 @@ SRC.forEach(s=>s.items.forEach((r,i)=>itemOf(s,r,i)));
 const GEO_LIVE_KEY='mk-live-kenan-2027-v1',GEO_LIVE_URL='https://raw.githubusercontent.com/yigityusah/makoc/main/live-kenan-2027.json';
 function appendGeoLive(payload){return appendCampaignLive(payload,'geo-v','PLXBLXrG0S1vI')}
 function appendSonerLive(payload){return appendCampaignLive(payload,'aytmat-soner-2027-v','PLVTVRAtCWOQU')}
-function appendCampaignLive(payload,id,playlist){
+/* Ferrum bir dersi yeniden çekerse kayıt yerinde kalır, yalnız adı, süresi ve bağlantısı yenilenir. */
+function appendFerrumLive(payload){return appendCampaignLive(payload,'aytkim-v','PLB0hn7Hw33ss5-gD7SwIcCaN8iyIEk2oK',true)}
+function appendCampaignLive(payload,id,playlist,renew=false){
   const s=SRC.find(x=>x.id===id),rows=payload?.rows;
-  if(!s||payload?.version!==1||payload?.source!==id||payload?.playlist!==playlist||!Array.isArray(rows)||rows.length<=s.items.length||rows.length>(s.expectedItems||500))return 0;
-  if(s.items.some((r,i)=>rows[i]?.[4]!==r[4]))return 0;
-  const seen=new Set(s.items.map(r=>r[4])),added=rows.slice(s.items.length);
-  for(const row of added){
+  if(!s||payload?.version!==1||payload?.source!==id||payload?.playlist!==playlist||!Array.isArray(rows)||rows.length<s.items.length||rows.length>(s.expectedItems||500))return 0;
+  const fresh=s.items.map((r,i)=>i).filter(i=>rows[i]?.[4]!==s.items[i][4]);
+  if(fresh.length&&!renew||fresh.some(i=>rows[i]?.[0]!==s.items[i][0]))return 0;
+  const seen=new Set(s.items.filter((r,i)=>!fresh.includes(i)).map(r=>r[4])),added=rows.slice(s.items.length);
+  for(const row of [...fresh.map(i=>rows[i]),...added]){
     if(!Array.isArray(row)||row.length!==5||typeof row[0]!=='string'||!row[0].trim()||row[0].length>100||
        typeof row[1]!=='string'||!row[1].trim()||row[1].length>240||!['a','s'].includes(row[2])||
        !Number.isInteger(row[3])||row[3]<90||row[3]>18000||typeof row[4]!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(row[4])||seen.has(row[4]))return 0;
     seen.add(row[4]);
   }
+  for(const i of fresh){s.items[i]=rows[i];itemOf(s,rows[i],i)}
   for(const row of added){const i=s.items.length;s.items.push(row);itemOf(s,row,i)}
-  return added.length
+  return fresh.length+added.length
 }
 const SONER_LIVE_KEY='mk-live-soner-2027-v1',SONER_LIVE_URL='https://raw.githubusercontent.com/yigityusah/makoc/main/live-soner-2027.json';
-const LIVE_CAMPAIGNS=[[GEO_LIVE_KEY,GEO_LIVE_URL,appendGeoLive],[SONER_LIVE_KEY,SONER_LIVE_URL,appendSonerLive]];
+const FERRUM_LIVE_KEY='mk-live-ferrum-ayt-v1',FERRUM_LIVE_URL='https://raw.githubusercontent.com/yigityusah/makoc/main/live-ferrum-ayt.json';
+const LIVE_CAMPAIGNS=[[GEO_LIVE_KEY,GEO_LIVE_URL,appendGeoLive],[SONER_LIVE_KEY,SONER_LIVE_URL,appendSonerLive],[FERRUM_LIVE_KEY,FERRUM_LIVE_URL,appendFerrumLive]];
 for(const [key,,append] of LIVE_CAMPAIGNS)try{append(JSON.parse(localStorage.getItem(key)||'null'))}catch(e){}
 let geoLiveChecked=0;
 async function refreshGeoLive(){
@@ -2639,10 +2644,11 @@ function approveReplace(ids){
 
 // Takvime yazmadan önce seçilen satırları mevcut takvimle birleştir.
 // drop: takvimde yokmuş gibi sayılacak görevler. limit:false günlük hedef uyarısını kapatır (Bugünü kur kendi süresini sorar).
-function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null}={}){
+// from: planlanan ilk gün. passed: atlanıp geçilmiş bir öğe, takvimde zaten önüne geçmiş işlerden sonraya konabilir.
+function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null,from='',passed=false}={}){
   const loads={},problems=new Set(),moved=new Set([...actions.map(a=>a.move).filter(Boolean),...drop]);
   if(!actions.length)return {actions,unchanged,loads,problems:[]};
-  const days=actions.map(a=>a.date).sort(),base=parExisting({start:days[0]},days.at(-1));
+  const days=actions.map(a=>a.date).sort(),first=from||days[0],base=parExisting({start:days[0]},days.at(-1));
   const timeline=new Map(),used=usedSrc(),touched=new Set(),newRefs=new Set(actions.map(a=>a.ref));
   const add=(ref,date,order,changed)=>{
     const it=ITEM[ref];if(!it)return;
@@ -2680,13 +2686,18 @@ function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null}=
       }
       if(st[ref]?.done)return;
       if(!x){if(!mandatory||mandatory.has(ref))gap=true;return}
-      if((gap&&x.changed&&newRefs.has(ref))||(last&&(x.changed||last.changed)&&after(last,x)))
+      // Kullanıcı bu öğeyi daha önce atlamış, sonrakini takvime koymuş. Atlanan iş artık öne alınamaz.
+      // Kaynağı kilitleme, sonraki yeni işleri yine atlanan işe göre sırala.
+      const skipped=last&&newRefs.has(last.it.k)&&!newRefs.has(ref)&&(passed||x.date<first);
+      if((gap&&x.changed&&newRefs.has(ref))||(last&&!skipped&&(x.changed||last.changed)&&after(last,x)))
         problems.add(s.name+' · Kaynak sırası bozuluyor. Önceki öğeyi kontrol et.');
-      last=x;
+      if(!skipped)last=x;
     });
   }
   for(const x of timeline.values()){
     const s=x.it.src;if(s.type!=='sb')continue;
+    // Geçmişte bitmeden kalan test bu planla değişmez, yeni haftayı engellemesin.
+    if(!x.changed&&x.date<first)continue;
     const g=s.exam+' '+s.ders;
     for(const j of MK[g]?.[x.it.konu]||[]){
       const topic=MUF[g][j][0],v=videos.get(g+'|'+j),manual=km(g,topic);
@@ -3484,7 +3495,15 @@ const DayBuild=(()=>{
   const itemRow=(its,why='',speed=0)=>{const s=its[0].src;return {id:its[0].k,its,speed,g:s.exam+' '+s.ders,cat:s.type,src:s.name,min:Math.max(1,Math.round(sum(its,it=>minutes(it,speed)))),
     name:s.type==='den'?its[0].ad:its[0].konu||its[0].ad,n:its.length,sub:s.type==='den'?'':range(its),why}};
   const acts=rows=>rows.flatMap(r=>r.its?r.its.map(it=>({ref:it.k,date:r.to,minutes:minutes(it,r.speed)})):[{move:r.id,date:r.to,minutes:r.min}]);
-  const check=(rows,drop)=>checkCoachPlan(acts(rows),0,{drop,limit:false}).problems;
+  const check=(rows,drop,passed=false)=>checkCoachPlan(acts(rows),0,{drop,limit:false,passed}).problems;
+  // Kendisi takvimde olmadığı hâlde aynı kaynağın sonraki bir işi bitmiş, planlanmış veya bu programa girmiş.
+  function skippedRefs(s,st,placed){
+    const out=new Set(),wait=[];
+    for(const it of soloItems(s)){
+      if(st[it.k]?.done||st[it.k]?.plan||placed?.has(it.k))wait.splice(0).forEach(k=>out.add(k));else wait.push(it.k);
+    }
+    return out;
+  }
 
   function whyTask(t,acc,miss){
     if(t.date<today)return nice(t.date)+' gününden kaldı'+(parUntouched(t)?'':' · yarım');
@@ -3546,7 +3565,7 @@ const DayBuild=(()=>{
         why:g=>one?w.N.hasGoal?'Bu haftaki hedefe '+fmt(w.need[g]-(w.sofar[g]||0))+' var':'Son haftalardaki ders dağılımına göre':''});
       if(!one)joinDay(rows,d,pend.filter(o=>o.t.date>=today).map(o=>o.id));
     }
-    return {rows,out:pend.filter(o=>o.t.date>=today),wait:pend.filter(o=>o.t.date<today),fixed:P.fixed.map(t=>taskRow(t,whyTask(t,acc,miss))),rut:P.rut,
+    return {own:true,rows,out:pend.filter(o=>o.t.date>=today),wait:pend.filter(o=>o.t.date<today),fixed:P.fixed.map(t=>taskRow(t,whyTask(t,acc,miss))),rut:P.rut,
       N:W[monday(days[days.length-1].d)].N,late,fresh,stamp:guided()?previewStamp():null,
       lack:sum(Object.values(W),w=>sum(Object.keys(w.need),g=>Math.max(0,w.need[g]-(w.total[g]||0))))}; // Hedefin karşılanamayan kısmı
   }
@@ -3570,7 +3589,8 @@ const DayBuild=(()=>{
     const st=itemStatus(null,true),waiting=new Set(pend.flatMap(o=>openRefs(o.t))),drop=pend.filter(o=>o.t.date>=today&&o.t.date<=day).map(o=>o.id),
       placed=new Set(rows.flatMap(r=>r.its?r.its.map(i=>i.k):openRefs(r.t))),dead=new Set(),count={},q={};
     for(const list of Object.values(lib))for(const o of list)q[o.s.id]=upcoming(o.s,st,{waiting,placed,day});
-    let bad=check(rows,drop).length;
+    const passed=Object.fromEntries(Object.values(lib).flat().map(o=>[o.s.id,skippedRefs(o.s,st,placed)]));
+    let bad=check(rows,drop,true).length;
     for(let guard=0;guard<40&&left()>=5;guard++){
       const g=Object.keys(lib).filter(g=>!dead.has(g)&&score(g)>0).sort((a,b)=>score(b)-score(a))[0];
       if(!g)break;
@@ -3578,13 +3598,13 @@ const DayBuild=(()=>{
       const opts=lib[g].filter(o=>q[o.s.id].length).sort((a,b)=>priority(b.s)-priority(a.s)||!a.last-!b.last||(count[a.s.id]||0)-(count[b.s.id]||0)||(a.s.type==='video')-(b.s.type==='video')||b.last.localeCompare(a.last));
       let done=false;
       for(const o of opts){
-        const its=[];let m=0;
+        const its=[],old=passed[o.s.id];let m=0;
         for(const it of q[o.s.id]){const x=itemMinS(it);
-          if(m+x>left()||its.length&&(it.konu!==its[0].konu||m+x>CHUNK))break;
+          if(m+x>left()||its.length&&(it.konu!==its[0].konu||m+x>CHUNK||old.has(it.k)!==old.has(its[0].k)))break;
           its.push(it);m+=x}
         if(!its.length)continue;
-        const reason=['','Zayıf konuyu pekiştirme','Videonun ardından pekiştirme'][priority(o.s)]||why(g);
-        const r={...itemRow(its,reason),to:day},now=check([...rows,r],drop).length;
+        const reason=old.has(its[0].k)?'Sırada atlanmıştı. Yaptıysan Kaynaklar’da işaretle':['','Zayıf konuyu pekiştirme','Videonun ardından pekiştirme'][priority(o.s)]||why(g);
+        const r={...itemRow(its,reason),to:day},now=check([...rows,r],drop,true).length;
         if(now>bad)continue;
         bad=now;take(r);q[o.s.id].splice(0,its.length);count[o.s.id]=(count[o.s.id]||0)+1;done=true;break;
       }
@@ -3594,26 +3614,26 @@ const DayBuild=(()=>{
 
   // Aynı gün aynı konunun devamı olan yeni işleri tek işte toplar. Sıra bozulacaksa ayrı bırakır.
   function joinDay(rows,d,drop){
-    const bad=check(rows,drop).length;
+    const bad=check(rows,drop,true).length;
     for(let i=0;i<rows.length;i++){
       const a=rows[i];if(a.to!==d||!a.its||a.cat==='den')continue;
       for(let j=i+1;j<rows.length;j++){
         const b=rows[j],x=rows[i].its;
         if(!b.its||b.its[0].src!==x[0].src||b.its[0].konu!==x[0].konu||idx(b.id)!==idx(x[x.length-1].k)+1||rows[i].min+b.min>90)continue;
         const next=rows.filter((_,k)=>k!==j);next[i]={...itemRow([...x,...b.its]),to:d};
-        if(check(next,drop).length>bad)continue;
+        if(check(next,drop,true).length>bad)continue;
         rows.splice(0,rows.length,...next);j=i;
       }
     }
   }
   // Sığmayan görevlere günlük hedefi aşmayan sonraki uygun günü bulur.
-  function relocate(leave,first,rows,bad=check(rows,leave.map(r=>r.id)).length){
+  function relocate(leave,first,rows,passed=false,bad=check(rows,leave.map(r=>r.id),passed).length){
     const end=addD(first,13),load=parExisting({start:first},end),limit=Math.round(S.target*60),drop=leave.map(r=>r.id),moves=[],stay=[],all=Object.values(T);
     const days=Array.from({length:14},(_,i)=>addD(first,i)).filter(d=>wdN(d)!==+(S.off??6));
     for(const r of leave){
       const rest=drop.filter(id=>id!==r.id&&!moves.some(m=>m.id===id));
       const d=days.find(d=>(load[d]||0)+r.min<=limit&&!all.some(x=>x!==r.t&&(moves.find(m=>m.id===x.id)?.to||x.date)===d&&sameTaskSeries(r.t,x))&&
-        check([...rows,...moves,{...r,to:d}],rest).length<=bad);
+        check([...rows,...moves,{...r,to:d}],rest,passed).length<=bad);
       if(d){load[d]=(load[d]||0)+r.min;moves.push({...r,to:d})}else stay.push(r);
     }
     return {moves,stay};
@@ -3723,13 +3743,14 @@ const DayBuild=(()=>{
   function final(plan,days,off){
     const end=days[days.length-1].d,home=plan.out.filter(r=>off.has(r.id)).map(r=>({...r,to:r.t.date,why:'Kendi gününde kalıyor'}));
     const rows=[...plan.rows.filter(r=>!off.has(r.id)),...home],leave=[...plan.rows.filter(r=>stays(r)&&off.has(r.id)),...plan.out.filter(r=>!off.has(r.id))];
-    const {moves,stay}=relocate(leave,addD(end,1),rows),drop=leave.map(r=>r.id),load={},add=(d,m)=>{load[d]=(load[d]||0)+m};
+    const passed=!!plan.own;
+    const {moves,stay}=relocate(leave,addD(end,1),rows,passed),drop=leave.map(r=>r.id),load={},add=(d,m)=>{load[d]=(load[d]||0)+m};
     rows.forEach(r=>add(r.to,r.min));plan.fixed.forEach(r=>add(r.t.date,r.min));days.forEach(({d})=>add(d,plan.rut[d]||0));
     // Başka güne alınması istenmeyen ve yer bulunamayan görev kendi gününde kalır.
     const kept=plan.rows.filter(r=>r.t&&!stays(r)&&off.has(r.id)&&r.t.date>=today);[...kept,...stay].forEach(r=>add(r.t.date,r.min));
     // Kullanıcının kendi görevlerindeki eski eksikler değil, yalnızca bu programın getirdiği sorunlar gösterilir.
-    const own=rows.filter(r=>r.t).map(r=>({...r,to:r.t.date<today?today:r.t.date})).sort((a,b)=>byDate(a.t,b.t)),had=new Set(check(own,drop));
-    return {rows,moves,stay,load,warn:check(rows,drop).filter(m=>!had.has(m)),min:sum(days,x=>load[x.d]||0),changes:rows.filter(r=>!stays(r)).length+moves.length};
+    const own=rows.filter(r=>r.t).map(r=>({...r,to:r.t.date<today?today:r.t.date})).sort((a,b)=>byDate(a.t,b.t)),had=new Set(check(own,drop,passed));
+    return {rows,moves,stay,load,warn:check(rows,drop,passed).filter(m=>!had.has(m)),min:sum(days,x=>load[x.d]||0),changes:rows.filter(r=>!stays(r)).length+moves.length};
   }
   function commit(rows,moves,info){
     const st=itemStatus(null,true);
@@ -8547,7 +8568,7 @@ function mkPool(start=monday(today)){
     const st=itemStatus(null,true),automatic=whole||fill;
     // Payı uygun günlerin kalan dakikalarına orantılı böl. Her işin süre
     // ortası hangi dilime düşüyorsa oraya yerleştir, kaynak sırasını koru.
-    const ideal=new Map(),batches=new Map();
+    const ideal=new Map(),batches=new Map(),shares=[];
     for(const x of rows){
       if(x.lock||lockedItem(x)||picks.get(x.key)?.length||(!picks.has(x.key)&&(manual||x.t||!x.due||x.optional||x.routine)))continue;
       if(!batches.has(x.g))batches.set(x.g,[]);
@@ -8561,44 +8582,56 @@ function mkPool(start=monday(today)){
       const days=dates.filter(d=>validDay(d)&&!locks.has(d)&&!isOff(d)&&(!data||data.days.includes(wdN(d))&&d>=data.start&&d<=data.end));
       const free=days.map(d=>Math.max(0,capacities[d]-(v[d]||0))),room=free.reduce((x,y)=>x+y,0);
       if(!room||!total)continue;
+      shares.push({ordered,total,days,free,room});
+    }
+    // Haftaya sığmıyorsa her dersin payı aynı oranda kısalır.
+    const space=dates.reduce((n,d)=>n+(validDay(d)&&!locks.has(d)&&!isOff(d)?Math.max(0,capacities[d]-(v[d]||0)):0),0);
+    const scale=Math.min(1,space/Math.max(1,shares.reduce((n,x)=>n+x.total,0)));
+    for(const {ordered,total,days,free,room} of shares){
       let m=0,index=0,bound=free[0];
       for(const r of ordered){
-        while(index+1<days.length&&bound*total<(m+r.min/2)*room)bound+=free[++index];
+        while(index+1<days.length&&bound*total*scale<(m+r.min/2)*room)bound+=free[++index];
         ideal.set(r.key,days[index]);m+=r.min;
       }
     }
     let added=0,missed=0;
-    for(const r of rows){
-      const data=routeOf(r.g),goal=StudyWeek.goal(r.g,week)||data?.current||0;
+    const goalOf=g=>StudyWeek.goal(g,week)||routeOf(g)?.current||0;
+    function place(r){
+      const data=routeOf(r.g),goal=goalOf(r.g);
       const remaining=goal-offset(r.g);
       const chosen=picks.has(r.key);
-      if(lockedItem(r)||r.lock||picks.get(r.key)?.length||(!chosen&&manual))continue;
-      if(!chosen&&automatic&&(!r.due||r.optional||r.t||r.routine||(!r.it&&!goal)||(fill&&!goal)))continue;
-      if(filter&&r.g!==filter&&!chosen)continue;
-      if(!chosen&&r.kind!=='route'&&!goal)continue;
+      if(lockedItem(r)||r.lock||picks.get(r.key)?.length||(!chosen&&manual))return;
+      if(!chosen&&automatic&&(!r.due||r.optional||r.t||r.routine||(!r.it&&!goal)||(fill&&!goal)))return;
+      if(filter&&r.g!==filter&&!chosen)return;
+      if(!chosen&&r.kind!=='route'&&!goal)return;
       const src=r.it?.src.id||r.t?.pp;
-      if(!chosen&&src&&stop.has(src))continue;
+      if(!chosen&&src&&stop.has(src))return;
       if(!chosen&&goal&&!(r.kind==='route'&&!StudyWeek.goal(r.g,week))&&(remaining<=0||r.min>remaining)){
-        if(src)stop.add(src);continue;
+        if(src)stop.add(src);return;
       }
-      let from=week,to=dates[6],match='';
+      let from=week,to=dates[6],match='',late='';
       if(r.it){
         const s=r.it.src,all=examined.get(s.id)||soloItems(s);examined.set(s.id,all);
         const i=all.indexOf(r.it),k=it=>placed.get(it.k)||st[it.k]?.plan;
         for(const it of all.slice(0,i))if(k(it)>from)from=k(it);
-        for(const it of all.slice(i+1))if(k(it)&&k(it)<to)to=k(it);
+        // Takvimde önüne geçilmiş işten önce yer yoksa atlanan iş sonraki uygun güne konur.
+        for(const it of all.slice(i+1)){
+          if(placed.has(it.k)){if(placed.get(it.k)<to)to=placed.get(it.k)}
+          else if(st[it.k]?.plan&&!st[it.k].done&&(!late||st[it.k].plan<late))late=st[it.k].plan;
+        }
         if(data){
           const related=data.raw.filter(x=>mkPriorStage(x,r));
-          if(related.some(x=>!k(x.it))){missed++;stop.add(src);continue}
+          if(related.some(x=>!k(x.it))){missed++;stop.add(src);return}
           for(const x of related){if(k(x.it)>from)from=k(x.it);if(x.it.src.type==='video')match=k(x.it)}
         }
       }
       const idealDay=ideal.get(r.key);
       const score=d=>(idealDay?Math.abs(dates.indexOf(d)-dates.indexOf(idealDay))*.7:0)+
         (match&&routes[r.g]?.pair&&(d===match||d===addD(match,1))?-.38:0)+(v[d]||0)/Math.max(1,capacities[d]);
-      const d=dates.filter(d=>!isOff(d)&&available(r,d)&&d>=from&&d<=to&&(!data||data.days.includes(wdN(d))&&d>=data.start&&d<=data.end)&&(v[d]||0)+r.min<=capacities[d])
-        .sort((a,b)=>score(a)-score(b))[0];
-      if(!d){missed++;if(src)stop.add(src);continue}
+      const choices=dates.filter(d=>!isOff(d)&&available(r,d)&&d>=from&&d<=to&&(!data||data.days.includes(wdN(d))&&d>=data.start&&d<=data.end)&&(v[d]||0)+r.min<=capacities[d])
+        .sort((a,b)=>score(a)-score(b));
+      const d=late&&choices.find(d=>d<=late)||choices[0];
+      if(!d){missed++;if(src)stop.add(src);return}
       picks.set(r.key,[d]);added++;
       if(r.kind==='route'&&!r.optional&&coverage.has(r.g))coverage.set(r.g,coverage.get(r.g)+r.min);
       if(r.ref)placed.set(r.ref,d);
@@ -8606,8 +8639,19 @@ function mkPool(start=monday(today)){
       if(r.t)v[r.t.date]=Math.max(0,(v[r.t.date]||0)-r.min);
       v[d]=(v[d]||0)+r.min;
     }
+    // Sıradaki işi hep payının en gerisindeki dersten al. Böylece baştaki ders bütün haftayı doldurmaz.
+    const queues=new Map();
+    for(const r of rows){if(!queues.has(r.g))queues.set(r.g,[]);queues.get(r.g).push(r)}
+    const lines=[...queues].map(([g,list])=>({g,list,i:0}));
+    const filled=g=>goalOf(g)?offset(g)/goalOf(g):-1;
+    for(;;){
+      let next=null,low=Infinity;
+      for(const q of lines)if(q.i<q.list.length){const f=filled(q.g);if(f<low){low=f;next=q}}
+      if(!next)break;
+      place(next.list[next.i++]);
+    }
     overview=true;pinPanel='';
-    say((added?added+' iş taslağa yerleştirildi.':'Uygun yeni iş bulunamadı.')+(missed?' '+missed+' iş için süreyi veya sırayı kontrol et.':'')+' Takvim değişmedi.');
+    say((added?added+' iş taslağa yerleştirildi.':'Uygun yeni iş bulunamadı.')+(missed?' '+missed+' iş için süreyi veya sırayı kontrol et.':'')+(scale<1&&automatic?' Bu hafta bütün paylara yetmiyor. Dersler aynı oranda dolduruldu.':'')+' Takvim değişmedi.');
   }
   function addBox(){
     const glist=GORD.map(g=>opt(g,g,subject===g)).join('');
@@ -8660,7 +8704,7 @@ function mkPool(start=monday(today)){
   function review(){
     const a=active(),v=loads();
     const actions=a.filter(({r})=>r.it||r.t).map(({r,d})=>r.it?{ref:r.it.k,date:d,minutes:r.min}:{move:r.t.id,date:d,minutes:r.min});
-    const problems=checkCoachPlan(actions,0,{limit:false,routeData}).problems;
+    const problems=checkCoachPlan(actions,0,{limit:false,routeData,from:week>today?week:today,passed:true}).problems;
     const placed=new Map(a.flatMap(({r,d})=>(r.ref?[r.ref]:r.t?.refs||[]).map(k=>[k,d])));
     for(const {r,d} of a)if(r.kind==='carry'){
       if(!mkCarryable(r.t,addD(week,-7),new Set(mkDrafts(addD(week,-7)).read().locks||[])))problems.push('Aktarılan iş değişti. Havuzu yeniden aç.');
@@ -8682,19 +8726,36 @@ function mkPool(start=monday(today)){
     if(dates.some(d=>a.some(x=>x.d===d)&&(v[d]||0)>capacities[d]))problems.push('Günlük hedef aşılıyor. Başka bir gün seç.');
     return {a,v,problems};
   }
+  // Aynı gün aynı kaynağın ve konunun ardışık işlerini en fazla 90 dakikalık tek görevde topla.
+  // Video görevi ilk, test görevi son parçasının yerinde durur. Böylece test, konunun videosundan önceye geçmez.
+  function bundle(a){
+    const out=[],pos=new Map();
+    const at=it=>{
+      const s=it.src;
+      if(!pos.has(s.id))pos.set(s.id,new Map(soloItems(s).map((x,i)=>[x.k,i])));
+      return pos.get(s.id).get(it.k);
+    };
+    a.forEach((x,i)=>{
+      const {r,d}=x,it=!r.t&&r.it;
+      const b=it&&it.src.type!=='den'&&out.find(b=>b.d===d&&b.its&&b.its[0].src===it.src&&b.its[0].konu===it.konu&&b.r.speed===r.speed&&at(b.its.at(-1))+1===at(it)&&b.min+r.min<=90);
+      if(b){b.its.push(it);b.min+=r.min;if(it.src.type==='sb')b.rank=i}
+      else out.push({r,d,its:it?[it]:null,min:r.min,rank:i});
+    });
+    return out.sort((a,b)=>a.rank-b.rank);
+  }
   function commit(){
     if(base!==stamp()){picks.clear();collect();return say('Takvim veya havuz değişti. Seçimini yenile.')}
     const {a,problems}=review();
     if(problems.length)return say(problems.join(' '));
     if(!overview){overview=true;pinPanel='';return say('Kontrolleri incele. Takvime eklemek için tekrar onayla.')}
-    const moving=a.filter(x=>x.r.t).length;
-    if(!confirm((a.length-moving)+' görev eklenecek, '+moving+' görev taşınacak. Takvime uygulansın mı?'))return;
+    const packs=bundle(a),moving=a.filter(x=>x.r.t).length;
+    if(!confirm((packs.length-moving)+' görev eklenecek'+(moving?', '+moving+' görev taşınacak':'')+'. Takvime uygulansın mı?'))return;
     const records=[];
-    for(const {r,d} of a){
+    saveTogether(()=>{for(const {r,d,its,min} of packs){
       const before=r.t?clone(r.t):null;
       let t=r.t;
       if(t)moveTo(t,d);
-      else if(r.it){t=mkSrcTask(d,r.it.src.type,r.it.src,[r.it],undefined,r.speed);if(!t.title||!t.dk){t.title=t.title||r.it.ad;t.dk=t.dk||r.min;put(t)}}
+      else if(its){t=mkSrcTask(d,r.it.src.type,r.it.src,its,undefined,r.speed);if(!t.title||!t.dk){t.title=t.title||r.it.ad;t.dk=t.dk||min;put(t)}}
       else{
         const z=r.routine;
         t={id:uid(),cat:z?.cat||'ser',date:d,order:nextOrder(d),title:r.title,konu:r.title,exam:z?.exam||r.g.split(' ')[0],ders:z?.ders||r.g.split(' ').slice(1).join(' '),soru:+z?.soru||0,refs:[],note:z?.note||'',dk:r.min,done:false,poolKey:r.id};
@@ -8703,19 +8764,19 @@ function mkPool(start=monday(today)){
       }
       const part=before&&(before.pact||before.seen?.length)&&T[SPLITS[t.id]?.cid];
       records.push({id:t.id,before,after:sig(t),part:part?{id:part.id,after:sig(part)}:null});
-    }
+    }});
     try{localStorage.setItem(LS+'-pool-last-'+mkOwner,JSON.stringify(records))}catch{}
     picks.clear();ai=[];carry=[];persist();
-    closeSheet();render();toast(a.length+' görev yerleştirildi',()=>undo(records));
+    closeSheet();render();toast(packs.length+' görev yerleştirildi',()=>undo(records));
   }
   function undo(records){
     const safe=records.filter(x=>T[x.id]&&sig(T[x.id])===x.after&&(!x.part||sig(T[x.part.id])===x.part.after)&&(!x.before?.pp||S.plans?.[x.before.pp]));
     if(!safe.length)return toast('Değişmemiş görev yok');
     if(!confirm(safe.length+' yerleştirme geri alınsın mı? Sonradan değişen veya silinen görevlere dokunulmaz.'))return;
-    for(const x of safe){
+    saveTogether(()=>{for(const x of safe){
       if(x.part){del(x.part.id);delete SPLITS[x.id]}
       x.before?put(x.before):del(x.id);
-    }
+    }});
     try{localStorage.removeItem(LS+'-pool-last-'+mkOwner)}catch{}
     closeSheet();render();toast('Yerleştirme geri alındı');
   }
@@ -8861,7 +8922,7 @@ function mkPool(start=monday(today)){
         (groups.length?'<div class="mp-flex mw-strategy">'+btn('fill','Eksikleri tamamla')+btn('whole','Haftayı öner')+'</div>':'')+list))+
       (!mode&&previous().length?btn('undo','Son yerleştirmeyi geri al'):'');
     const msg=pending?pending+' iş için gün seç':problems[0]||'Günleri kontrol et';
-    foot.innerHTML=mode?'':picks.size?'<div class="mw-bar"><b>'+(a.length+pending)+' iş · '+fmt(selected)+'</b><small role="status">'+esc(msg)+'</small></div>'+
+    foot.innerHTML=mode?'':picks.size?'<div class="mw-bar"><b>'+(a.length+pending)+' iş · '+fmt(selected)+(overview&&bundle(a).length<a.length?' · '+bundle(a).length+' görev':'')+'</b><small role="status">'+esc(msg)+'</small></div>'+
       (overview?btn('back','Düzenle'):btn('preview','Kontrol et'))+btn('spread','Dağıt')+btn('commit','Onayla','primary'):
       '<small>'+(overview?'Taslak boş.':showAll?'Tüm konular · Önce kaynak sırasını kontrol et.':'Bu hafta · Seçimlerin bu cihazda taslak olarak saklanır.')+'</small>'+(!overview?btn('preview','Kontrol et'):'');
     if(foot.querySelector('[data-pool=commit]'))foot.querySelector('[data-pool=commit]').disabled=!!problems.length;
@@ -9250,7 +9311,7 @@ function progG(g,st,dd,MM,AC){const M=MUF[g],map=MK[g]||{},KS=konuStat(g,dd),ss=
 function prioList(G){const out=[];G.forEach(x=>x.rows.forEach(r=>{const on=r.K&&r.K.t.on,a=r.acc,q=a?a.d+a.y+a.b:0,weak=q>=10?Math.max(0,.75-accR(a))*6:0;
     const sc=(on?0:r.e*(1-r.p))+0.3*Math.min(10,r.miss)+weak;if(on&&!weak)return;if(sc>=0.3)out.push({g:x.g,r,sc})}));
   return out.sort((a,b)=>b.sc-a.sc).slice(0,5)}
-const shortSrc=s=>s.type==='video'?s.name:s.name.replace(/\s*(TYT|AYT)\s*/,' ').replace(/\s+/g,' ').trim();
+const shortSrc=s=>s.type==='video'?s.name:s.name.replace(/\s*(TYT-AYT|TYT|AYT)\s*/,' ').replace(/\s+/g,' ').trim();
 const ntr=x=>Math.round(x).toLocaleString('tr-TR');
 const dmy=s=>s?parse(s).getDate()+' '+MN[parse(s).getMonth()].slice(0,3):'';
 const ring=(p,sub)=>Visual.gauge(p,sub);
@@ -10179,12 +10240,12 @@ function drawExam(){const P=XP,L=examPick(),C=examCalc(L),pb=$('pb'),y=pb?pb.scr
   $('xgo').onclick=()=>{const L2=examPick(),C2=examCalc(L2),g2=C2.dead;
     if(!C2.sel.length||!C2.ok||examSignature(C)!==examSignature(C2)){drawExam();toast('Takvim değişti. Dağılımı kontrol et.');return}
     const done=[],fail=[];
-    C2.sel.forEach(o=>{const s=o.s;
+    saveTogether(()=>C2.sel.forEach(o=>{const s=o.s;
       const Q={s,hrs:P.hrs,mode:s.type==='den'?'count':'hours',amt:{...SOLO_DEF},days:new Set(P.days),alt:new Set(P.alt),anchor:P.anchor,start:P.start,speed:S.speed,fix:'date',goal:g2};
-      const x=planCommit('solo',Q,{days:o.days,cnt:o.i,speed:S.speed});if(x.err)fail.push(shortSrc(s));else done.push(x)});
+      const x=planCommit('solo',Q,{days:o.days,cnt:o.i,speed:S.speed});if(x.err)fail.push(shortSrc(s));else done.push(x)}));
     saveSettings();XP=null;closeSheet();render();buzz(12);
     const cnt=done.reduce((a,x)=>a+x.made.length,0);
-    toast(done.length+' plan kuruldu · '+cnt+' görev'+(fail.length?' · '+fail.length+' kaynakta iş kalmadı':''),()=>{done.slice().reverse().forEach(planUncommit);saveSettings();render()})};
+    toast(done.length+' plan kuruldu · '+cnt+' görev'+(fail.length?' · '+fail.length+' kaynakta iş kalmadı':''),()=>{saveTogether(()=>done.slice().reverse().forEach(planUncommit));saveSettings();render()})};
 }
 /* İlerleme: canlı planlar ve sınav planlayıcı */
 function plansBox(){const L=PLANS().sort((a,b)=>(a.end||'9').localeCompare(b.end||'9'));
@@ -13035,27 +13096,38 @@ async function karneBoot(){try{const rec=await inGet(),d=kdGet(),has=rec&&rec.fi
     if(rec.failed||(rec.tries||0)>=3){kErr=rec.err||{msg:'Karne okunamadı.'};view='den';render();return}
     await Promise.race([SAMPLE_P,new Promise(r=>setTimeout(r,3000))]);readKarne(null,{rec})}catch(e){}}
 /* ---------- yedek ---------- */
-let BK=null,DL=null;
-async function autoBackup(){if(!BK)return;try{
+let BK=null,DL=null,BKERR='';
+/* Yedek; görevler, ayarlar, denemeler ve kendi eklediğin kaynaklardan oluşur. Hesaba sıkıştırılmış yazılır (Firestore belge sınırı 1 MB). */
+const BKMAX=900000,bkData=()=>({S,T,D,K:SRC.filter(x=>x.user).map(({user,pend,...x})=>x)});
+async function bkPack(o){const j=JSON.stringify(o);if(typeof CompressionStream==='undefined')return {j};
+  const a=new Uint8Array(await new Response(new Blob([j]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));return {z:btoa(s)}}
+async function bkOpen(b){if(!b.z)return JSON.parse(b.j);const a=Uint8Array.from(atob(b.z),c=>c.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
+async function bkFit(){const o=bkData(),len=p=>(p.z||p.j).length;let p=await bkPack(o);
+  if(len(p)>BKMAX&&o.K.length){delete o.K;p=await bkPack(o)}if(len(p)>BKMAX)throw Error('size');return p}
+async function autoBackup(){if(!BK)return;BKERR='';try{
   const today=iso(new Date()),snap=await BK.get(),ids=snap.docs.map(d=>d.id).sort();
-  if(!ids.includes(today)&&Object.keys(T).length){const j=JSON.stringify({S,T,D});if(j.length<240000){await BK.doc(today).set({at:Date.now(),n:Object.keys(T).length,j});ids.push(today)}}
+  if(!ids.includes(today)&&Object.keys(T).length){await BK.doc(today).set({at:Date.now(),n:Object.keys(T).length,...await bkFit()});ids.push(today)}
   ids.sort().slice(0,Math.max(0,ids.length-7)).forEach(id=>BK.doc(id).delete().catch(()=>{}));
-}catch(e){}}
+}catch(e){if(navigator.onLine===false)return;BKERR=e.message==='size'?'Bugünkü yedek alınamadı. Verilerin yedek sınırını aştı, aşağıdan dosya olarak indir.':'Bugünkü yedek alınamadı. Uygulamayı yeniden açınca tekrar denenir.';toast('Bugünkü yedek alınamadı · Ayarlar, Hesap ve yedek');backupBox()}}
 function restoreData(o){if(!o||typeof o!=='object'||!o.T)throw new Error('bad');
-  Object.keys(T).forEach(id=>{if(!o.T[id]){delete T[id];removeTask(id)}});
-  Object.values(o.T).forEach(t=>{if(t&&t.id&&t.date){T[t.id]=t;saveTask(t)}});
+  /* Yedekteki kendi kaynaklarından eksik olanları geri ekle; şimdiki kaynaklara dokunma. */
+  if(Array.isArray(o.K))o.K.filter(x=>x&&x.id&&Array.isArray(x.items)&&!SRC.some(s=>s.id===x.id)).forEach(x=>{addSrcs([x]);kPush(SRC.find(s=>s.id===x.id))});
+  saveTogether(()=>{Object.keys(T).forEach(id=>{if(!o.T[id]){delete T[id];removeTask(id)}});
+  Object.values(o.T).forEach(t=>{if(t&&t.id&&t.date){T[t.id]=t;saveTask(t)}})});
   if(o.D&&typeof o.D==='object'){Object.keys(D).forEach(id=>{if(!o.D[id])delDen(id)});Object.values(o.D).forEach(x=>{if(x&&x.id)saveDen(x)})}
   if(o.S){loadS(o.S);saveSettings()}render()}
 async function backupBox(){const el=$('bkbox');if(!el)return;let list=[];
   if(BK){try{const sn=await BK.get();list=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.id<b.id?1:-1)}catch(e){}}
   if(!$('bkbox'))return;
-  el.innerHTML='<h3>Yedekler</h3><p class="hint" style="margin:0">Her gün ilk açılışta hesabına otomatik yedek alınır, son 7 gün saklanır.</p>'+
+  el.innerHTML='<h3>Yedekler</h3><p class="hint" style="margin:0">Her gün ilk açılışta hesabına otomatik yedek alınır, son 7 gün saklanır. Kendi eklediğin kaynaklar da yedeğe girer.</p>'+(BKERR?'<p class="ppwarn" role="alert">'+esc(BKERR)+'</p>':'')+
     (list.length?'<div class="dl">'+list.map(b=>'<div><span>'+parse(b.id).getDate()+' '+MN[parse(b.id).getMonth()]+' <span class="m">· '+b.n+' görev</span></span><button class="btn sm" data-bk="'+b.id+'">Geri yükle</button></div>').join('')+'</div>':'<p class="hint" style="margin:0">'+(BK?'Henüz yedek yok.':'Hesap bağlantısı yokken bulut yedeği alınamaz.')+'</p>')+
     '<div class="edtools" style="margin-top:4px">'+(DL?'<button id="bkdl">Yedeği indir</button>':'')+'<button id="bkup">Dosyadan yükle</button><input type="file" id="bkfile" accept=".json,application/json" hidden></div><p class="hint" id="bkmsg" style="margin:0"></p>';
   const msg=t=>$('bkmsg').textContent=t;
-  el.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>{if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Emin misin? Dokun';b.classList.add('warn');return}
-    const o=list.find(x=>x.id===b.dataset.bk);try{restoreData(JSON.parse(o.j));msg('Yedek geri yüklendi.');b.textContent='Yüklendi'}catch(e){msg('Yedek okunamadı.')}});
-  if($('bkdl'))$('bkdl').onclick=()=>DL.save({filename:'makoc-yedek-'+iso(new Date())+'.json',data:JSON.stringify({S,T,D})}).then(()=>msg('İndirildi.'),e=>msg(e&&e.code==='host_unavailable'?'Bu uygulama dosya indiremiyor; tarayıcıdan aç.':'İndirilmedi.'));
+  el.querySelectorAll('[data-bk]').forEach(b=>b.onclick=async()=>{if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Emin misin? Dokun';b.classList.add('warn');return}
+    const o=list.find(x=>x.id===b.dataset.bk);try{restoreData(await bkOpen(o));msg('Yedek geri yüklendi.');b.textContent='Yüklendi'}catch(e){msg('Yedek okunamadı.')}});
+  if($('bkdl'))$('bkdl').onclick=()=>DL.save({filename:'makoc-yedek-'+iso(new Date())+'.json',data:JSON.stringify(bkData())}).then(()=>msg('İndirildi.'),e=>msg(e&&e.code==='host_unavailable'?'Bu uygulama dosya indiremiyor; tarayıcıdan aç.':'İndirilmedi.'));
   $('bkup').onclick=()=>$('bkfile').click();
   $('bkfile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);restoreData(o);msg('Dosyadaki '+Object.keys(o.T).length+' görev yüklendi.')}catch(x){msg('Bu dosya bir takvim yedeği değil.')}})};
 }
@@ -13064,8 +13136,11 @@ let col=null,setTimer=null,pending=0;const early={put:new Set(),del:new Set(),se
 /* henüz hesaba yazıldığı doğrulanmamış değişiklikler (uygulama kapansa da hatırlanır) */
 let DIRTY=null;try{DIRTY=JSON.parse(localStorage.getItem(LS+'-dirty')||'null')}catch(e){}
 const FIRST_DIRTY=!DIRTY||typeof DIRTY!=='object';if(FIRST_DIRTY)DIRTY={p:{},d:{}};DIRTY.p=DIRTY.p||{};DIRTY.d=DIRTY.d||{};
-const saveDirty=()=>{try{localStorage.setItem(LS+'-dirty',JSON.stringify(DIRTY))}catch(e){}};
-function local(){try{localStorage.setItem(LS,JSON.stringify({S,T}))}catch(e){}}
+/* Çok sayıda görev birden yazılırken cihaz kaydını tek seferde yap */
+let _hold=0,_held=false;
+function saveTogether(fn){_hold++;try{return fn()}finally{if(!--_hold&&_held){_held=false;local();saveDirty()}}}
+const saveDirty=()=>{if(_hold){_held=true;return}try{localStorage.setItem(LS+'-dirty',JSON.stringify(DIRTY))}catch(e){}};
+function local(){if(_hold){_held=true;return}try{localStorage.setItem(LS,JSON.stringify({S,T}))}catch(e){}}
 let _st='';function status(t){if(t!=null)_st=t;const e=$('save');if(!e)return;if(navigator.onLine===false){e.textContent='Çevrimdışı · bağlanınca kaydedilecek';e.dataset.s='off';return}
   e.textContent=_st;e.dataset.s=/kaydedildi/.test(_st)?'ok':/Kaydediliyor|Yükleniyor/.test(_st)?'busy':/Kaydedilemedi/.test(_st)?'err':'local'}
 addEventListener('online',()=>status());addEventListener('offline',()=>status());

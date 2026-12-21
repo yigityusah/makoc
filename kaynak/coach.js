@@ -76,10 +76,11 @@ function approveReplace(ids){
 
 // Takvime yazmadan önce seçilen satırları mevcut takvimle birleştir.
 // drop: takvimde yokmuş gibi sayılacak görevler. limit:false günlük hedef uyarısını kapatır (Bugünü kur kendi süresini sorar).
-function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null}={}){
+// from: planlanan ilk gün. passed: atlanıp geçilmiş bir öğe, takvimde zaten önüne geçmiş işlerden sonraya konabilir.
+function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null,from='',passed=false}={}){
   const loads={},problems=new Set(),moved=new Set([...actions.map(a=>a.move).filter(Boolean),...drop]);
   if(!actions.length)return {actions,unchanged,loads,problems:[]};
-  const days=actions.map(a=>a.date).sort(),base=parExisting({start:days[0]},days.at(-1));
+  const days=actions.map(a=>a.date).sort(),first=from||days[0],base=parExisting({start:days[0]},days.at(-1));
   const timeline=new Map(),used=usedSrc(),touched=new Set(),newRefs=new Set(actions.map(a=>a.ref));
   const add=(ref,date,order,changed)=>{
     const it=ITEM[ref];if(!it)return;
@@ -117,13 +118,18 @@ function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null}=
       }
       if(st[ref]?.done)return;
       if(!x){if(!mandatory||mandatory.has(ref))gap=true;return}
-      if((gap&&x.changed&&newRefs.has(ref))||(last&&(x.changed||last.changed)&&after(last,x)))
+      // Kullanıcı bu öğeyi daha önce atlamış, sonrakini takvime koymuş. Atlanan iş artık öne alınamaz.
+      // Kaynağı kilitleme, sonraki yeni işleri yine atlanan işe göre sırala.
+      const skipped=last&&newRefs.has(last.it.k)&&!newRefs.has(ref)&&(passed||x.date<first);
+      if((gap&&x.changed&&newRefs.has(ref))||(last&&!skipped&&(x.changed||last.changed)&&after(last,x)))
         problems.add(s.name+' · Kaynak sırası bozuluyor. Önceki öğeyi kontrol et.');
-      last=x;
+      if(!skipped)last=x;
     });
   }
   for(const x of timeline.values()){
     const s=x.it.src;if(s.type!=='sb')continue;
+    // Geçmişte bitmeden kalan test bu planla değişmez, yeni haftayı engellemesin.
+    if(!x.changed&&x.date<first)continue;
     const g=s.exam+' '+s.ders;
     for(const j of MK[g]?.[x.it.konu]||[]){
       const topic=MUF[g][j][0],v=videos.get(g+'|'+j),manual=km(g,topic);
