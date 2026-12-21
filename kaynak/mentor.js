@@ -68,24 +68,33 @@ function mkHome(){
   </div>`;
 }
 function mkMentor(){
-  const link=mkLink,enabled=mkEnabled;
+  const link=mkLink,enabled=mkEnabled,exam=mkExamMode();
   const section=(title,items)=>items.some(Boolean)?'<section><h3>'+title+'</h3><div class="mk-group">'+items.filter(Boolean).join('')+'</div></section>':'';
   $('mentorview').innerHTML=`<div class="mk-cap"><h2>Koçum</h2><button class="btn sm" data-mk="options">Özelleştir</button></div>
-   ${enabled('advice')?'<div class="mk-advice"><b>'+Visual.icon('spark')+' Bu hafta</b><p>'+mkWeeklyAdvice()+'</p><button data-mk="goals" class="btn sm">Hedefleri düzenle</button></div>':''}
+   <button class="btn sm" data-mk="examMode" aria-pressed="${exam}">${exam?'Sınav modundan çık':'Sınav dönemine geç'}</button>
+   ${exam?mkExamFocus()+section('Sınav çalışmaları',[
+     link('examLog','den','Deneme analizi','Sonuçları ve net değişimini gör'),
+     enabled('practice')&&Makonu.practiceEnabled()&&link('practice','den','Yanlış denemesi','Kayıtlı soruları yeniden çöz'),
+     enabled('mastery')&&link('mastery','pie','Eksik konular','Konu hâkimiyetini gözden geçir'),
+     link('reviews','bell','Tekrarlar')
+   ]):''}
+   ${!exam&&enabled('advice')?'<div class="mk-advice"><b>'+Visual.icon('spark')+' Bu hafta</b><p>'+mkWeeklyAdvice()+'</p><button data-mk="goals" class="btn sm">Hedefleri düzenle</button></div>':''}
    <div class="mk-groups">${section('Programım',[
       enabled('plan')&&link('rescue','spark','Günü kurtar','Kalan süreye göre görevleri gözden geçir'),
+      enabled('pool')&&link('closeWeek','week','Haftayı kapat','Kalan işleri yeni haftanın taslağına al'),
       link('manual','ser','Elle planla','Takvimde ekle, düzenle, taşı'),
       enabled('pool')&&link('pool','sb','Konu Havuzu','Derslerini haftaya yerleştir'),
       link('plan','plan','Program kur','Günleri ve süreleri belirle'),
       enabled('plan')&&link('ai','spark','Yapay zekâ ile planla','Verileri kopyala, yanıtı önizle ve seç'),
       DayBuild.canUndo()&&link('undo','repeat','Son programı geri al')
     ])}${section('İlerlemem',[
-      enabled('mastery')&&link('mastery','pie','Konu hâkimiyeti','Eksiklerini bul ve tekrar ekle'),
+      link('efficiency','week','Kaynak verimliliği','Süre, yanlış ve son dört haftadaki değişim'),
+      !exam&&enabled('mastery')&&link('mastery','pie','Konu hâkimiyeti','Eksiklerini bul ve tekrar ekle'),
       enabled('simulation')&&link('simulation','prog','YKS simülasyonu','Saatleri değiştir, bitiş tarihlerini karşılaştır'),
-      link('reviews','bell','Tekrarlar'),link('progress','week','Ders ilerlemesi')
+      !exam&&link('reviews','bell','Tekrarlar'),link('progress','week','Ders ilerlemesi')
     ])}${section('Soru defterim',[
       Makonu.practiceEnabled()&&link('makonu','makonu','Makonu',Makonu.count()+' soru tekrar bekliyor'),
-      enabled('practice')&&Makonu.practiceEnabled()&&link('practice','den','Yanlış denemesi','Kayıtlı sorularından deneme oluştur'),
+      !exam&&enabled('practice')&&Makonu.practiceEnabled()&&link('practice','den','Yanlış denemesi','Kayıtlı sorularından deneme oluştur'),
       link('books','pdf','PDF kitaplığı')
     ])}</div>`;
 }
@@ -93,7 +102,8 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('#mk-home [data-mk],#mk-tools [data-mk],#mentorview [data-mk]');
   if(!b)return;
   const actions={
-    add:()=>openAdd(),
+    add:()=>openAdd(),examMode:mkExamSwitch,examLog:()=>{view='den';render();scrollTo({top:0})},
+    closeWeek:()=>mkCloseWeek(),efficiency:mkEfficiency,
     manual:()=>{view='cal';if(calMode!=='plan')setCalMode('plan');else render();scrollTo({top:0})},
     pool:()=>mkPool(view==='week'?reportStart():monday(cur)),plan:()=>DayBuild.open(),ai:()=>DayBuild.openAI(),
     rescue:()=>mkRescue(),undo:()=>mkUndoPlan(),goals:()=>openWeekTargets(today),reviews:()=>openNotif(),
