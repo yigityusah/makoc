@@ -1,5 +1,6 @@
-function mkCarryable(t,source,locks){
-  return t&&monday(t.date)===source&&!t.done&&!t.karne&&!t.actual&&(!t.dy||t.seen?.length)&&(!Object.keys(t.res||{}).length||t.seen?.length)&&!pinOf(t)&&!locks.has(t.date)&&
+// Haftayı kapat yalnız o haftanın işlerini, Konu Havuzu daha eski haftalarda kalanları da (older) alabilir.
+function mkCarryable(t,source,locks,older=false){
+  return t&&(older?monday(t.date)<=source:monday(t.date)===source)&&!t.done&&!t.karne&&!t.actual&&(!t.dy||t.seen?.length)&&(!Object.keys(t.res||{}).length||t.seen?.length)&&!pinOf(t)&&!locks.has(t.date)&&
     !t.rid&&!t.poolRut&&!t.seriesDays&&!t.pp&&remDk(t)>0;
 }
 function mkCloseWeek(week=monday(today)){

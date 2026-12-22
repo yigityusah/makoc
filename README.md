@@ -75,3 +75,15 @@ Takvimde bugün açıkken görev listesinin üstündeki **Program kur** düğmes
 ## Soner Akıncı 2027 AYT Matematik canlı kataloğu
 
 `.github/workflows/sync-soner-2027.yml`, yayınevinin Soner Akıncı 2027 oynatma listesi ve resmî kanalın son yüklemelerini yaklaşık 6 saatte bir kontrol eder. Dersin serisi, günü, konusu ve süresi doğrulanınca `live-soner-2027.json` sonuna eklenir. Var olan kimlikler, ilerleme ve takvim görevleri değişmez. Video listesi ve bitiş tahminleri yalnızca yayımlanan dersleri kapsar; PDF, soru metinleri ve kişisel dosya bağlantıları depoya eklenmez.
+
+## v84 • Son rötuşlar
+
+- Konu, bir video listesi ile bir soru bankası bitince tamamlanır. Aynı dersin ikinci video listesi konuyu açık tutmaz.
+- Konu Havuzu önceki haftalardan kalan işleri ayrı bir kutuda gösterir. Taslağa alınanlar **Haftayı öner** ile haftanın ilk uygun günlerine konur, sığmayan eski gününde kalır. Gelecek hafta yalnız pazar değil, haftanın her günü kurulabilir.
+- Günü geçen ve yapılmayan tekrar zil menüsünde yeniden hatırlatılır. **Bugüne al** aynı görevi bugüne taşır, ikincisini açmaz.
+- Planlama modundaki **Günleri kaydır**, seçili günden itibaren bitmemiş görevleri birer gün ileri alır. Telafi günü atlanır, rutinler yerinde kalır.
+- Boş geçen telafi günü çalışma serisini bozmaz.
+- Video ve soru toplamları yalnızca **Kitaplığım** listesindeki kaynakları sayar. Liste boşsa bütün kaynaklar sayılır.
+- Silinen görevlerin izi `S.gone` içinde (en çok 400 kayıt) ayarlarla eşitlenir. Öbür cihaz uygulamaya dönünce o görevi kaldırır. Silindikten sonra yeniden kaydedilen görev kalır.
+
+Tarayıcı denemeleri `kaynak/dist` içindeki derlemeyi açar, Playwright ve Google Chrome gerektirir. Önce derle, sonra `node tests/week-desk.cjs` ve `node tests/plan-insights.cjs` çalıştır.

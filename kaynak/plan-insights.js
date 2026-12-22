@@ -32,6 +32,8 @@ function mkShortage(rows,free){
   }
   return {gap,mask};
 }
+// Plana yeniden girmeyen iş ya geçmişte bitmeden kalmıştır ya da plan tarihlerinin dışındadır.
+function lateNote(list){const n=list.filter(r=>r.planned<today).length;return n?n+' iş geçmiş günlerde bitmeden kaldı.':list.length+' iş takvimde plan tarihlerinin dışında duruyor.'}
 function mkCapacity(week,dates,capacities,loads,locks,by,a,groups,stats){
   const free=dates.map(d=>d<today||locks.has(d)||wdN(d)===+(S.off??6)?0:Math.max(0,capacities[d]-(loads[d]||0)));
   const rows=groups.map(g=>{
@@ -39,7 +41,7 @@ function mkCapacity(week,dates,capacities,loads,locks,by,a,groups,stats){
     const plan=(stats[g]?.p||0)+a.filter(x=>x.r.g===g&&(!x.r.t||!dates.includes(x.r.t.date))).reduce((s,x)=>s+x.r.min,0);
     const mask=dates.reduce((m,d,i)=>!data||(data.days.includes(wdN(d))&&d>=data.start&&d<=data.end)?m|(1<<i):m,0);
     const required=data?.current||0;
-    const missing=data?data.share.reduce((s,x)=>s+(a.some(y=>y.r.ref===x.ref)?0:x.min),0):0;
+    const missing=data?data.free.filter(x=>x.due||x.prior).reduce((s,x)=>s+(a.some(y=>y.r.ref===x.ref)?0:x.min),0):0;
     return {g,mask,required,plan,target,need:Math.max(0,target-plan,missing),data,c};
   }).filter(r=>r.target||r.data);
   const {gap,mask}=mkShortage(rows,free);
@@ -48,7 +50,7 @@ function mkCapacity(week,dates,capacities,loads,locks,by,a,groups,stats){
   const conflicts=rows.filter(r=>r.need&&!(r.mask&~mask)).map(r=>r.g);
   const risk=rows.filter(r=>r.data&&(r.data.overdue.length||(!r.data.availableDays&&r.data.remaining)));
   if(!rows.length)return '';
-  return '<details class="mi-block"><summary>'+(gap?'Bu haftaya '+fmt(gap)+' sığmıyor':excess?fmt(excess)+' günlük taşma':risk.length?'Bitiş planını kontrol et':'Haftalık süre kontrolü')+'</summary>'+
+  return '<details class="mi-block"><summary>'+(gap?'Plana '+fmt(gap)+' sığmıyor':excess?fmt(excess)+' günlük taşma':risk.length?'Bitiş planını kontrol et':'Haftalık süre kontrolü')+'</summary>'+
     (by.size?'<button type="button" class="btn sm" data-pool="term">Bitiş tarihlerine yetişir miyim?</button><div class="mi-term" role="status"></div>':'')+
     (excess?'<p>Günlük sınırların toplam '+fmt(excess)+' üzerinde iş var.</p>':'')+
     (gap?'<p>'+esc(conflicts.join(' / '))+' için '+esc(days||'uygun günlerde')+' toplam '+fmt(gap)+' daha gerekli. Gün ekle veya bitiş planındaki tarihi değiştir.</p>':'<p>Toplam süre açısından ek açık görünmüyor. Tek parça işlerin sığması ve kaynak sırası ayrıca kontrol edilir.</p>')+
@@ -56,7 +58,7 @@ function mkCapacity(week,dates,capacities,loads,locks,by,a,groups,stats){
       (data?'<small>Zorunlu pay '+fmt(required)+' · Karşılanan '+fmt(c.total)+'</small>':'')+
       (target&&target<required?'<small>Elle belirlediğin süre paydan '+fmt(required-target)+' düşük.</small>':'')+
       (need?'<b>Ek süre '+fmt(need)+'</b>':'')+
-      (data?.overdue.length?'<small>'+data.overdue.length+' görev plan aralığı dışında.</small>':'')+
+      (data?.overdue.length?'<small>'+lateNote(data.overdue)+'</small>':'')+
       (data&&!data.availableDays&&data.remaining?'<small>Uygun çalışma günü kalmadı.</small>':'')+'</div>').join('')+
     mkInfo('Süreler nasıl karşılaştırılıyor?','Aynı günleri paylaşan dersler birlikte değerlendirilir. Takvim, rutinler ve gün verilmiş seçimler düşülür. Kalan hedef ve sıradaki zorunlu işlerin büyük olanı kullanılır. Tekrarlar ders saatine girer. Konu ilerlemesi yalnızca bitiş planındaki tamamlanan zorunlu çalışmaları, plandaki süreyle sayar.')+'</details>';
 }

@@ -1,6 +1,7 @@
 /* Ayarlar > Görünüm ile klasik düzene geçilince bu stil sayfası devreden çıkar. */
 html.t-mono.m-l{--paper:#f7f8fa;--sheet:#fff;--muted:#62656b;--line:#e2e4e8}
-html.t-mono.m-d{--paper:#08090a;--sheet:#141518;--muted:#a7aab1;--line:#2b2d32}
+/* Karanlık zemin tam siyah: AMOLED ekranda pikseller kapalı kalır. */
+html.t-mono.m-d{--paper:#000;--sheet:#141518;--muted:#a7aab1;--line:#2b2d32}
 html.t-mono{--r:14px;--rc:10px;--rs:7px;--shadow:0 3px 12px -8px #0002}
 html.t-mono :is(.box,.btn,.iconbtn,.seg,.card,.dg,.pcard,.nrow){border-radius:var(--rc)}
 html.t-pas.m-l{--muted:#736376;--viz:#b7386d}
@@ -14,8 +15,8 @@ html.t-def.m-l{--muted:#716552}
 #tabbar #fab{box-shadow:0 6px 20px -6px color-mix(in srgb,var(--mark) 55%,transparent)}
 .setpb .sec>summary .vi,.top .gear:hover{color:var(--viz)}
 /* Takvim başı: sınav, seri ve hafta tek satırlık ince bir şeritte durur. */
-#hchips{gap:0;border-radius:99px;border:1px solid var(--line);background:var(--sheet);padding:5px 4px;box-shadow:none;grid-template-columns:repeat(auto-fit,minmax(28%,1fr))}
-#hchips .hc{padding:0 6px;gap:5px;justify-content:center;border-radius:0;border:0;background:none;box-shadow:none;min-height:20px}
+#hchips{display:flex;gap:0;border-radius:99px;border:1px solid var(--line);background:var(--sheet);padding:5px 4px;box-shadow:none}
+#hchips .hc{flex:1 1 auto;min-width:0;padding:0 6px;gap:5px;justify-content:center;border-radius:0;border:0;background:none;box-shadow:none;min-height:20px}
 #hchips .hc+.hc{border-left:1px solid var(--line)}
 #hchips .hc .vi{display:block;width:15px;height:15px;stroke:currentColor;fill:none;color:var(--viz)}
 #hchips .hc:nth-child(2) .vi{color:var(--c-den)}
@@ -37,7 +38,11 @@ html.t-def.m-l{--muted:#716552}
 #days .day.full .dd:after{inset:-3px;border-width:1.5px;border-color:var(--done);opacity:.75}
 #days .day.wk .dd:before{inset:-3px;width:auto;height:auto;border-radius:50%;background:conic-gradient(var(--done) calc(var(--pg)*1turn),var(--line) 0);mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px))}
 #month{font-weight:550;gap:4px}
-#month .todaybtn{padding:4px 12px}
+#month .todaybtn{position:relative;padding:4px 12px}
+#month .todaybtn:after{content:"";position:absolute;inset:-8px -4px}
+#calview .week .nav{position:relative}
+#calview .week .nav:after{content:"";position:absolute;inset:-4px 0 -4px -14px}
+#calview .week #next:after{inset:-4px -14px -4px 0}
 #sum{gap:0;border-radius:calc(var(--r) + 3px);padding:0;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
 .vsky{isolation:isolate;position:relative;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(115deg,var(--sky),var(--dusk));color:#fff;padding:13px 17px 15px 21px;gap:6px}
 /* Takvimdeki gün özeti: başlık, süre ve kalan süre tek blokta; halka küçük. */
@@ -78,7 +83,8 @@ html.t-oky #sum .vsky .sail{height:54px;max-width:44px}
 #carry:empty{display:none}
 #lh{font:750 1.13rem/1.35 var(--body);letter-spacing:-.03em}
 .rcol:has(.vempty) .lhint{display:none}
-.listh .lhint{font-size:.66rem;line-height:1.3}
+.listh .lhint{font-size:.66rem;line-height:1.3;white-space:nowrap;letter-spacing:-.01em}
+@media(max-width:430px){.listh .lhint{font-size:.61rem}}
 #calview .listh{margin:0 0 -3px}
 #tasks{gap:10px}
 #tasks .card{padding:12px 8px 12px 16px;border-radius:var(--r);border:1px solid var(--line);gap:7px;box-shadow:none}

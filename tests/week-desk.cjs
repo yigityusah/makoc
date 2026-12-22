@@ -161,7 +161,7 @@ async function run(browser, width) {
   assert.deepEqual(errors,[]);
   console.log(width+' px · '+metrics.count+' çalışma · '+proposed.picks.length+' seçim · geçti');
   await page.close();
-  if(width===375)await leftovers(browser);
+  if(width===375){await leftovers(browser);await carried(browser)}
 }
 
 // Dolu haftada dersler aynı oranda pay alır. Atlanan video ve geçmişten kalan test yeni haftayı kilitlemez.
@@ -191,6 +191,68 @@ async function leftovers(browser){
   assert(Math.min(...result.rates)>.45&&Math.max(...result.rates)-Math.min(...result.rates)<.15,String(result.rates));
   assert(result.refs.includes('tytfiz-v#0')&&result.refs.includes('tytfiz-v#7'));
   console.log('Dolu hafta, atlanan video ve kalan test · geçti');
+  await page.close();
+}
+
+// Önceki haftadan aktarılan işler "Haftayı öner"den sonra da taslakta kalır, takvimde yeni haftaya taşınır.
+async function carried(browser){
+  const page=await browser.newPage({serviceWorkers:'block',timezoneId:'Europe/Istanbul',locale:'tr-TR',viewport:{width:375,height:812}});
+  await page.route('**/*',r=>r.request().url()==='http://localhost/'?r.fulfill({body:html,contentType:'text/html'}):r.abort());
+  await page.clock.setFixedTime(new Date('2026-12-27T09:00:00Z'));
+  const asked=[];page.on('dialog',dialog=>{asked.push(dialog.message());dialog.accept()});
+  await page.goto('http://localhost/');
+  const result=await page.evaluate(()=>{
+    const {S,SRC,T,today,addD,mkPool}=qa,week=addD(today,1);
+    S.mkRoutes=Object.fromEntries([['TYT Matematik','tytmat-v','tytmat-bs'],['TYT Fizik','tytfiz-v','tytfiz-345']].map(([g,...src])=>
+      [g,{start:addD(today,-20),end:'2027-05-15',days:[0,1,2,3,4,5],speed:1.5,pair:true,stages:src.map(id=>({src:id}))}]));
+    const old=(id,src,refs,date)=>{const s=SRC.find(x=>x.id===src);T[id]={id,cat:s.type,exam:s.exam,ders:s.ders,kaynak:s.name,title:id,konu:s.items[refs[0]][0],dk:40,date,done:false,order:0,refs:refs.map(i=>src+'#'+i),u:1}};
+    old('video','tytfiz-v',[0,1],addD(today,-4));old('test','tytfiz-345',[0],addD(today,-3));old('eskiTest','tytmat-bs',[0,1],addD(today,-12));
+    qa.saveSettings();mkPool(week);
+    const q=s=>document.querySelector('#mkp '+s);
+    const sorular=[q('[data-pool=left][data-old="0"]').innerText,q('[data-pool=left][data-old="1"]').innerText];
+    q('[data-pool=left][data-old="0"]').click();q('[data-pool=left][data-old="1"]').click();
+    const kaldi=!!q('[data-pool=left]');
+    q('[data-pool=whole]').click();
+    const commit=document.querySelector('[data-pool=commit]'),open=!commit.disabled,note=document.querySelector('#mp-foot').innerText;
+    commit.click();
+    const day=Object.fromEntries(['video','test','eskiTest'].map(i=>[i,T[i].date])),first={};
+    for(const t of Object.values(T))for(const r of t.refs)if(!t.done&&(!first[r]||t.date<first[r]))first[r]=t.date;
+    const refs=Object.values(T).flatMap(t=>t.refs);
+    const sira=['tytfiz-v','tytfiz-345','tytmat-bs'].every(id=>{let last='';return SRC.find(s=>s.id===id).items.every((_,i)=>{const d=first[id+'#'+i];if(!d)return true;const ok=d>=last;last=d;return ok})});
+    mkPool(week);document.querySelector('[data-pool=undo]').click();
+    return {sorular,kaldi,open,note,day,week,sira,tek:refs.length===new Set(refs).size,yeni:refs.length>10,geri:[T.video.date,T.test.date,T.eskiTest.date],today:qa.today};
+  });
+  assert.deepEqual(result.sorular,['Bu haftadan 2 işi al','Daha eski 1 işi al']);
+  assert(!result.kaldi&&result.open,result.note);
+  assert(Object.values(result.day).every(d=>d>=result.week),JSON.stringify(result.day));
+  assert(result.day.video<=result.day.test,JSON.stringify(result.day));
+  assert(result.sira&&result.tek&&result.yeni,JSON.stringify(result));
+  assert.deepEqual(result.geri,['2026-12-23','2026-12-24','2026-12-15']);
+  // Yalnız aktarılan işler seçiliyken silinecek bir şey yoktur, öneri soru sormadan hazırlanır.
+  assert(!asked.some(m=>m.includes('yeni öneri hazırlansın mı')),asked.join(' | '));
+  // Aynı kaynaktan kalan işler ters günlerde de olsa kaynak sırasıyla yerleşir, onay açık kalır.
+  const order=await page.evaluate(()=>{
+    const {S,SRC,T,today,addD,mkPool}=qa,week=addD(today,1),q=s=>document.querySelector('#mkp '+s);
+    for(const id in T)delete T[id];
+    for(const [i,refs,ago] of [['geç',[0,1],1],['erken',[5,6],4]])T[i]={id:i,cat:'video',exam:'TYT',ders:'Fizik',kaynak:'x',title:i,dk:40,date:addD(today,-ago),done:false,order:0,refs:refs.map(n=>'tytfiz-v#'+n),u:1};
+    qa.saveSettings();mkPool(week);q('[data-pool=left]').click();q('[data-pool=whole]').click();
+    const commit=document.querySelector('[data-pool=commit]'),note=document.querySelector('#mp-foot').innerText,open=!commit.disabled;commit.click();
+    return {open,note,ok:T['geç'].date<T.erken.date||T['geç'].date===T.erken.date&&T['geç'].order<T.erken.order};
+  });
+  assert(order.open&&order.ok,order.note);
+  // Gelecek hafta yalnız pazar günü değil, haftanın her günü kurulabilir.
+  await page.evaluate(()=>localStorage.clear());
+  await page.clock.setFixedTime(new Date('2026-12-23T09:00:00Z'));
+  await page.reload();
+  const midweek=await page.evaluate(()=>{
+    const {S,T,today,addD,monday,mkPool}=qa,week=addD(monday(today),7);
+    S.mkRoutes={'TYT Fizik':{start:today,end:'2027-04-30',days:[0,1,2,3,4,5],speed:1.5,pair:true,stages:[{src:'tytfiz-v'},{src:'tytfiz-345'}]}};
+    qa.saveSettings();mkPool(week);document.querySelector('#mkp [data-pool=whole]').click();
+    const commit=document.querySelector('[data-pool=commit]'),open=!commit.disabled,note=document.querySelector('#mp-foot').innerText;commit.click();
+    return {open,note,first:T&&Object.values(T).some(t=>t.refs.includes('tytfiz-v#0'))};
+  });
+  assert(midweek.open&&midweek.first,midweek.note);
+  console.log('Önceki haftadan aktarılan işler · geçti');
   await page.close();
 }
 

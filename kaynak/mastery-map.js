@@ -66,7 +66,7 @@ function mkMastery(){
         const queued=!!S.rq?.[g]?.[r.k];
         const active=!!(r.K?.t.on || rev.lastReview);
         const due=queued || (!rev.end && active && rev.eff<=today);
-        const pending=coverage.index.reviews.get(g+'|'+r.k)?.find(t=>!t.done);
+        const pending=coverage.index.reviews.get(g+'|'+r.k)?.find(t=>!t.done&&t.date>=today);
         if(pending)rev.plan=pending.date;
         rev.step=queued || rev.end || !active?'rq':rev.s;
         const status=score==null?3:score<60?0:score<80?1:2;

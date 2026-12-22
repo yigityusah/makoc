@@ -82,6 +82,8 @@ function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null,f
   if(!actions.length)return {actions,unchanged,loads,problems:[]};
   const days=actions.map(a=>a.date).sort(),first=from||days[0],base=parExisting({start:days[0]},days.at(-1));
   const timeline=new Map(),used=usedSrc(),touched=new Set(),newRefs=new Set(actions.map(a=>a.ref));
+  // Önceki haftadan aktarılan işler. Kullanıcı bunları daha önce planlamıştı, sıralarını yeniden sorgulama.
+  const carried=new Set(actions.filter(a=>a.carried).flatMap(a=>T[a.move]?.refs||[])),loose=k=>newRefs.has(k)||carried.has(k);
   const add=(ref,date,order,changed)=>{
     const it=ITEM[ref];if(!it)return;
     if(changed)touched.add(it.src.id);
@@ -120,7 +122,8 @@ function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null,f
       if(!x){if(!mandatory||mandatory.has(ref))gap=true;return}
       // Kullanıcı bu öğeyi daha önce atlamış, sonrakini takvime koymuş. Atlanan iş artık öne alınamaz.
       // Kaynağı kilitleme, sonraki yeni işleri yine atlanan işe göre sırala.
-      const skipped=last&&newRefs.has(last.it.k)&&!newRefs.has(ref)&&(passed||x.date<first);
+      // Geçmiş günde bitmeden duran sonraki iş de taşınan işi engellemez.
+      const skipped=last&&(carried.has(ref)||!loose(ref)&&(loose(last.it.k)&&(passed||x.date<first)||last.changed&&x.date<first));
       if((gap&&x.changed&&newRefs.has(ref))||(last&&!skipped&&(x.changed||last.changed)&&after(last,x)))
         problems.add(s.name+' · Kaynak sırası bozuluyor. Önceki öğeyi kontrol et.');
       if(!skipped)last=x;
@@ -129,13 +132,13 @@ function checkCoachPlan(actions,unchanged=0,{drop=[],limit=true,routeData=null,f
   for(const x of timeline.values()){
     const s=x.it.src;if(s.type!=='sb')continue;
     // Geçmişte bitmeden kalan test bu planla değişmez, yeni haftayı engellemesin.
-    if(!x.changed&&x.date<first)continue;
+    if(!x.changed&&x.date<first||carried.has(x.it.k))continue;
     const g=s.exam+' '+s.ders;
     for(const j of MK[g]?.[x.it.konu]||[]){
       const topic=MUF[g][j][0],v=videos.get(g+'|'+j),manual=km(g,topic);
       if(!v||manual.v||manual.t)continue;
       const ready=v.some(a=>a.done||a.x&&!after(a.x,x));
-      if(!ready&&(x.changed||v.some(a=>a.x?.changed)))problems.add(topic+' · Testten önce bu konunun videosunu planla.');
+      if(!ready&&(x.changed||v.some(a=>a.x?.changed&&!carried.has(a.x.it.k))))problems.add(topic+' · Testten önce bu konunun videosunu planla.');
     }
   }
   return {actions,unchanged,loads,problems:[...problems]};

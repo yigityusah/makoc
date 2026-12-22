@@ -133,7 +133,7 @@ function mkWeekContext(week){
     Object.assign(z,{start:a.start,end:a.end,weekly:a.weekly,current:a.current,days:a.days,pair:!!route.pair,
       stages:route.stages.map(s=>[s.label||SRC.find(x=>x.id===s.src)?.name,s.match,s.optional?'İsteğe bağlı':''].filter(Boolean).join(' · '))});
     for(const r of a.raw)seen.add(r.ref);
-    for(const r of a.share)z.items.push({ref:r.ref,title:r.title,min:r.min,source:r.sub,speed:r.speed});
+    for(const r of a.free.filter(r=>r.due||r.prior))z.items.push({ref:r.ref,title:r.title,min:r.min,source:r.sub,speed:r.speed});
   }
   for(const e of Object.values(S.mkTopics||{})){
     if(e.ref){

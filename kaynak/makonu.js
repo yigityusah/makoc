@@ -80,7 +80,7 @@ const Makonu=(()=>{
     r.classList.toggle('no-motion',root.classList.contains('noanim'));
   }
   function route(path){
-    $('mk-tools').querySelectorAll('[data-path]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.path===path||(b.dataset.path==='/sorular'&&path.startsWith('/soru/'))));
+    $('mq-tools').querySelectorAll('[data-path]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.path===path||(b.dataset.path==='/sorular'&&path.startsWith('/soru/'))));
   }
   function run(){
     if(!ready||!pending)return;
@@ -91,14 +91,14 @@ const Makonu=(()=>{
   }
   function attach(){
     const root=$('makonuview');
-    root.innerHTML=`<div id="mk-tools" role="group" aria-label="Makonu menüsü">
+    root.innerHTML=`<div id="mq-tools" role="group" aria-label="Makonu menüsü">
       <button data-path="/" aria-label="Makonu ana sayfası">${Visual.icon('makonu')}</button>
       <button data-path="/sorular">Sorular</button>
       <button data-path="/tekrar">Tekrar</button>
       <button data-path="/ayarlar" aria-label="Makonu ayarları">${Visual.icon('settings')}</button>
       <button id="mk-plan">${Visual.icon('cal')} Planla</button>
       </div><div id="mk-loading" role="status">Makonu açılıyor…</div>`;
-    $('mk-tools').querySelectorAll('[data-path]').forEach(b=>b.onclick=()=>open(b.dataset.path));
+    $('mq-tools').querySelectorAll('[data-path]').forEach(b=>b.onclick=()=>open(b.dataset.path));
     $('mk-plan').onclick=()=>planner();
     frame=document.createElement('iframe');frame.id='mk-frame';frame.title='Makonu soru defteri';
     frame.src=app+'#/';

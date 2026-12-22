@@ -1,9 +1,9 @@
 #mk-home,#mentorview,#mk-tools{min-width:0;overflow-wrap:anywhere;color:var(--ink)}
-#mk-home{margin:12px 0 6px}
+#mk-home{margin:0}
 .mk-advice,.mk-group,#mk-tools .mk-link{border:1px solid var(--line);border-radius:18px;background:var(--sheet);overflow:hidden}
 .mk-advice{box-shadow:var(--shadow)}
 .mk-line,.mk-cap,.mk-advice>b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.mk-line{justify-content:space-around;gap:3px 9px;margin:5px 0}
+.mk-line{justify-content:space-around;gap:3px 9px;margin:0}
 .mk-line button,.mk-link{background:none;color:inherit;border:0;cursor:pointer;display:flex;align-items:center;gap:6px;font:inherit;text-align:left}
 .mk-line button{font-size:.79rem;min-height:42px;padding:2px;font-weight:650}
 .mk-line .vi{width:16px;height:16px}
@@ -15,10 +15,10 @@
 .mk-link:active,.mk-link:hover{background:color-mix(in srgb,var(--mark) 6%,transparent)}
 .mk-cap{justify-content:space-between;margin:14px 0}
 .mk-cap h2{margin:0;font-size:1.45rem}
-.mk-advice{padding:18px;background:color-mix(in srgb,#23ae89 8%,var(--sheet))}
+.mk-advice{padding:18px;background:color-mix(in srgb,var(--mark) 5%,var(--sheet))}
 .mk-advice p{font-size:.93rem;line-height:1.55;margin:10px 0 14px}
 .mk-groups,#mk-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px}
-.mk-groups h3{font-size:.87rem;margin:10px 0;color:var(--muted)}
+#mentorview section>h3{font-size:.87rem;margin:10px 0;color:var(--muted)}
 #mk-tools{margin:12px 0;gap:8px}
 #mentorview{padding-bottom:96px}
 #mk-prefs label{min-height:40px}

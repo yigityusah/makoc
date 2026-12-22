@@ -16,7 +16,7 @@
 .mw-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .mw-days button{border:1px solid transparent;color:var(--ink);background:var(--paper);padding:7px 0;min-height:41px;border-radius:10px;position:relative;font:inherit;font-size:.74rem;overflow:hidden;cursor:pointer;font-variant-numeric:tabular-nums}
 .mw-days button b{display:block;margin-top:3px;letter-spacing:-.025em}
-.mw-days button i{position:absolute;bottom:0;left:0;height:3px;background:var(--mark)}
+.mw-days button i{position:absolute;bottom:3px;left:8px;width:calc((100% - 16px)*var(--w,0));height:3px;border-radius:2px;background:var(--mark)}
 .mw-days button[aria-pressed=true]{background:var(--ink);color:var(--sheet)}
 .mw-days button:disabled{opacity:.44;cursor:default}
 .mw-days .mw-off{border:1px dashed var(--muted)}
@@ -57,6 +57,8 @@
 .mi-block,.mi-progress{border:1px solid var(--line);background:var(--sheet);padding:13px;border-radius:14px;color:var(--ink)}
 details.mi-block{display:block}
 .mi-block summary{cursor:pointer;font-weight:650}
+#mkp .mw-left{margin-top:9px}
+#mkp details.mi-block>summary{padding:1px 0}#mkp details.mi-block[open]>summary{padding-bottom:9px}
 .mi-block p,.mi-list p{margin:4px 0}
 .mi-block small,.mi-progress small{font-size:.83rem;color:var(--muted)}
 .mi-row,.mi-choice{border-top:1px solid var(--line);padding:9px 0}
