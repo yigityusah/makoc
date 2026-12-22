@@ -157,8 +157,8 @@ html .vi{width:20px;height:20px;display:inline-block;vertical-align:-.24em;flex:
   .vplot button i{animation:vgrow .5s var(--ease) var(--delay) both}
   #nsvg .nline{stroke-dasharray:1;animation:vtrace .7s var(--ease) both}
   #nsvg .varea,#nsvg .ndot,.vempty>svg,.ain .vhorizon{animation:vfade .5s var(--ease) both}
-  .ain{animation-duration:.32s;animation-delay:calc(var(--i,0)*25ms)}
-  #tbin .tb[aria-selected=true] .vi{animation:vtab .37s var(--ease)}
+  .ain{animation-duration:.2s;animation-delay:min(56ms,calc(var(--i,0)*8ms))}
+  #tbin .tb[aria-selected=true] .vi{animation:vtab .22s var(--ease)}
   #days .day,.vplot button,.top .gear,#tasks .card{transition:background-color .2s,border-color .2s,box-shadow .2s}
   @media(hover:hover){
     .vplot button:hover,#days .day:not(.cur):hover,.week .nav:hover{background:var(--mark-soft)}
@@ -392,10 +392,10 @@ body:not(.classic) #sum>.coach-line .coach-actions{margin:4px 0 0}
 #calview[data-mode=plan] #tasks :is(.card,.task-set){border-style:dashed}
 .qmode{margin:4px 2px 0;font-size:.78rem}
 /* Uygulama modunda Takvim'de görev eklenmez: + düğmesi kayarak çekilir, sekmeler yayılır. */
-#tabbar #fab{transition:width .4s var(--spr),margin .4s var(--spr),opacity .25s,transform .3s var(--spr),visibility 0s}
+#tabbar #fab{transition:width .24s var(--ease),margin .24s var(--ease),opacity .16s,transform .22s var(--spr),visibility 0s}
 body.cal-apply #tabbar #fab{width:0;min-width:0;margin-left:calc(-1 * var(--tbgap,10px));padding:0;opacity:0;transform:scale(.3);pointer-events:none;visibility:hidden;
-  transition:width .4s var(--spr),margin .4s var(--spr),opacity .2s,transform .3s,visibility 0s .4s}
-@media(max-width:380px){body:not(.classic) #tabbar{--tbgap:6px}}
+  transition:width .24s var(--ease),margin .24s var(--ease),opacity .14s,transform .2s,visibility 0s .24s}
+@media(max-width:380px){#tabbar{--tbgap:6px}}
 .tday.tplan{background:none;color:color-mix(in srgb,var(--mark) 70%,var(--ink));box-shadow:inset 0 0 0 1.5px currentColor}
 .classic #calview[data-mode=plan] #sum{border-style:dashed;border-color:var(--mark)}
 
