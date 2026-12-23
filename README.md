@@ -86,4 +86,13 @@ Takvimde bugün açıkken görev listesinin üstündeki **Program kur** düğmes
 - Video ve soru toplamları yalnızca **Kitaplığım** listesindeki kaynakları sayar. Liste boşsa bütün kaynaklar sayılır.
 - Silinen görevlerin izi `S.gone` içinde (en çok 400 kayıt) ayarlarla eşitlenir. Öbür cihaz uygulamaya dönünce o görevi kaldırır. Silindikten sonra yeniden kaydedilen görev kalır.
 
-Tarayıcı denemeleri `kaynak/dist` içindeki derlemeyi açar, Playwright ve Google Chrome gerektirir. Önce derle, sonra `node tests/week-desk.cjs` ve `node tests/plan-insights.cjs` çalıştır.
+## v86 • Program Makrono'da
+
+Takvimdeki görevler Android'deki odak uygulaması Makrono'da (2.2 ve sonrası) gün gün görünür. Bağlantı `kaynak/makrono.js` içindedir.
+
+- **Gönderme:** Makrono'daki **Yenile** Makoç'u `#program` adresiyle açar, **Makrono'ya gönder** programı geri taşır. Aynı düğme **Ayarlar → Makrono** içinde de durur. Önceki 7 gün ile bugünden başlayan 28 gün gider. Program yalnızca telefondaki iki uygulama arasında, `makrono://program` bağlantısının içinde taşınır, bir sunucuya yazılmaz.
+- **Odaklanma:** Görevdeki **Makrono'da odaklan** aynı bağlantıyla görevi Makrono'da seçili açar. Programı okuyamayan eski sürümlerde yalnızca uygulamayı açar.
+- **Geri dönüş:** `#gorev=kimlik` görevi kendi gününde açar. `&bitti=dakika` eklenirse bitirme sayfası açılır ve Makrono'da ölçülen süreden henüz yazılmamış kısım önerilir. `#makrono=dakika&ref=…&gorev=kimlik` süreyi o göreve hazırlar. Hiçbiri onaysız takvime yazmaz.
+- Bağlantının biçimi `makrono.js` içinde anlatılır. Makrono'da karşılığı `Program.kt` dosyasıdır. Alanlar değişirse ikisi birlikte güncellenir, yeni alan yalnızca sona eklenir.
+
+Tarayıcı denemeleri `kaynak/dist` içindeki derlemeyi açar, Playwright ve Google Chrome gerektirir. Önce derle, sonra `node tests/week-desk.cjs`, `node tests/plan-insights.cjs` ve `node tests/makrono.cjs` çalıştır.

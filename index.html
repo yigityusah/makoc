@@ -234,7 +234,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--sheet);padding:9px 14px;border-radius:9px;font-size:.85rem;z-index:60;width:max-content;max-width:min(92vw,460px);box-sizing:border-box;display:flex;gap:14px;align-items:center}
 .toast button{border:0;background:none;color:var(--sheet);font-weight:700;text-decoration:underline;padding:4px 0;white-space:nowrap;flex:none}
 .nb{white-space:nowrap}
-a.btn{color:var(--ink);text-decoration:none}
+a.btn{color:var(--ink);text-decoration:none}a.btn.primary{text-align:center}
 /* kapalı açılır kutu, gizli içeriğin boşluğunu bırakmasın */
 details.box:not([open]){gap:0}
 .nrow .st{margin-left:0}
@@ -4213,13 +4213,21 @@ const Library=(()=>{
   return {open,leave,draw,mine,summary};
 })();
 
-// Süre kullanıcı tarafından onaylanmadan takvime yazılmaz.
+// Makrono bağlantısı. Süre kullanıcı onaylamadan takvime yazılmaz, program da yalnızca düğmeye basınca gider.
 const Makrono = (() => {
-  const key='makoc-odak-secimi';
+  const key='makoc-odak-secimi',known='mk-makrono';
+  /* Makrono'nun açtığı adresler:
+     #oncelik                                   yapılacaklar
+     #program                                   programı Makrono'ya gönder
+     #makrono=dakika&ref=kayıt[&gorev=kimlik]   göreve yazılacak süre
+     #gorev=kimlik[&bitti=dakika]               görevi aç, dakika varsa bitirme sayfasını */
   function read(hash){
     if(hash==='#oncelik')return {priorities:true};
-    const m=/^#makrono=([1-9][0-9]{0,3})&ref=([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.exec(hash);
-    return m && +m[1]<=1440 ? {minutes:+m[1],ref:m[2].toLowerCase()} : null;
+    if(hash==='#program')return {program:true};
+    let m=/^#gorev=([\w-]{1,64})(?:&bitti=(0|[1-9][0-9]{0,3}))?$/.exec(hash);
+    if(m)return +(m[2]||0)<=1440 ? {task:m[1],worked:m[2]==null?null:+m[2]} : null;
+    m=/^#makrono=([1-9][0-9]{0,3})&ref=([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?:&gorev=([\w-]{1,64}))?$/i.exec(hash);
+    return m && +m[1]<=1440 ? {minutes:+m[1],ref:m[2].toLowerCase(),task:m[3]||null} : null;
   }
   function remember(t){
     try{localStorage.setItem(key,JSON.stringify({id:t.id,date:today}))}catch{}
@@ -4228,10 +4236,143 @@ const Makrono = (() => {
     try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.date===today)return saved.id}catch{}
     return null;
   }
+
+  /* ---------- program ----------
+     İlk satır: ilk gün, son gün, hazırlandığı an. Sonraki her satır bir görev: kimlik, ilk günden uzaklığı, tür,
+     bitti mi (0/1), planlanan ve çalışılan dakika, ders, başlık, ayrıntı. Alanların arasında sekme vardır.
+     Makrono bunu Program.kt içinde okur. Yeni alan yalnızca sona eklenebilir. */
+  const BEFORE=7,AFTER=27;
+  const word=s=>String(s??'').replace(/\s+/g,' ').trim();
+  const whole=m=>Math.min(1440,Math.max(0,Math.round(+m||0)));
+  /* “Orijinal AYT Matematik SB (2027)” → “Orijinal”: ders zaten ayrı yazılıyor */
+  function book(t){
+    const full=word(t.kaynak),ders=dkey(t);
+    const s=full.replace(/ \(20\d\d([–-]20\d\d)?\)$/,'').replace(/ (SB|Soru Bankası|Branş Deneme(si|leri))$/,'');
+    return (ders&&s.endsWith(' '+ders)?s.slice(0,-ders.length-1):s)||full;
+  }
+  function itemName(it){
+    let s=word(it.ad).replace(/ \([^()]*\)$/,'');
+    if(it.src.type==='sb')s=s.split(' · ').pop();
+    return s.replace(/^((?:Ders|Shorts) \d+) - .*/,'$1').split(' – ')[0].replace(/ - (\d+)$/,' $1');
+  }
+  /* Test 5, Test 6, Test 7 → “Test 5–7”. Sığmayanların yalnızca sayısı yazılır. */
+  function names(its,unit){
+    const runs=[];let same=false,text='',left=its.length;
+    for(const it of its){
+      const s=itemName(it),m=/^(.*?)(\d+)(\D*)$/.exec(s),r=runs[runs.length-1];
+      if(r&&r.last===s){r.n++;same=true}
+      else if(m&&r&&r.a===m[1]&&r.z===m[3]&&+m[2]===+r.to+1){r.to=m[2];r.last=s;r.n++}
+      else runs.push(m?{a:m[1],from:m[2],to:m[2],z:m[3],last:s,n:1}:{a:s,from:'',to:'',z:'',last:s,n:1});
+    }
+    for(const r of runs){
+      const s=r.a+r.from+(r.to===r.from?'':'–'+r.to)+r.z;
+      if(text&&(text+', '+s).length>70)break;
+      text+=(text?', ':'')+s;left-=r.n;
+    }
+    return [text+(left?' +'+left:''),same?its.length+' '+unit:''].filter(Boolean).join(' · ');
+  }
+  function detail(t){
+    if(t.cat==='gd')return [String(t.title).includes(t.exam)?'':t.exam,t.soru?t.soru+' soru':''].filter(Boolean).join(' · ');
+    if(t.cat!=='sb'&&t.cat!=='video')return t.cat==='den'?[book(t),t.soru?t.soru+' soru':''].filter(Boolean).join(' · '):t.note;
+    const sb=t.cat==='sb',unit=sb?'test':'video',size=(t.refs||[]).length;
+    const its=(t.refs||[]).map(r=>ITEM[r]).filter(Boolean),seen=new Set(t.done?[]:t.seen||[]),open=its.filter(it=>!seen.has(it.k));
+    // Yarım kalan görevde sıradakiler yazılır
+    const half=open.length>0&&open.length<its.length,rest=half?open:its;
+    const soru=half?rest.reduce((n,it)=>n+(it.soru||0),0):t.soru;
+    return [book(t),rest.length?names(rest,unit):size?size+' '+unit:'',sb&&soru?soru+' soru':'',
+      half?(its.length-open.length)+'/'+its.length+(sb?' test bitti':' izlendi'):'',
+      sb?'':String(t.speed||S.speed).replace('.',',')+'x'].filter(Boolean).join(' · ');
+  }
+  function program(){
+    const from=addD(today,-BEFORE),rows=[],ids=new Set();let now=0,ahead=0;
+    for(let i=0;i<=BEFORE+AFTER;i++)for(const t of viewTasks(addD(from,i))){
+      if(!/^[\w-]{1,64}$/.test(t.id))continue;
+      ids.add(t.id);if(i===BEFORE)now++;if(i>=BEFORE)ahead++;
+      rows.push([t.id,i,t.cat,t.done?1:0,whole(t.dk),whole(spent(t)),dkey(t),t.title,detail(t)].map(x=>word(x).slice(0,300)).join('\t'));
+    }
+    return {from,to:addD(today,AFTER),rows,ids,now,ahead,any:Object.keys(T).length>0};
+  }
+  const base64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+  async function address(p,id){
+    const plain=new TextEncoder().encode([[p.from,p.to,Date.now()].join('\t'),...p.rows].join('\n'));
+    let data;
+    try{data='z='+base64(new Uint8Array(await new Response(new Blob([plain]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()))}
+    catch{data='t='+base64(plain)}
+    return 'makrono://program?v=1&'+data+(id?'&odak='+id:'');
+  }
+
+  /* Tarayıcı başka uygulamayı ancak dokunulan bağlantıdan açar. Adres bu yüzden önceden hazırlanır, takvim değişince yenilenir. */
+  const links=new Map();
+  async function prepare(a,link,p){
+    const text=[p.from,p.any,...p.rows].join('\n');
+    if(link.text===text)return;
+    link.text=text;
+    const href=p.any&&(!link.id||p.ids.has(link.id))?await address(p,link.id):link.id?'makrono://focus':'';
+    if(link.text!==text)return;
+    if(href)a.href=href;else a.removeAttribute('href');
+  }
+  function changed(){
+    if($('sheetwrap').hidden)links.clear();
+    let p;
+    for(const [a,link] of links){
+      if(!a.isConnected){links.delete(a);continue}
+      p??=program();link.draw?.(p);prepare(a,link,p);
+    }
+  }
+  /* Programı okuyabilen sürüm, Makoç'u bu cihazda bir kez açınca bilinir */
+  const knows=()=>{try{return localStorage.getItem(known)==='1'}catch{return false}};
+  function focus(a,t){
+    a.onclick=()=>remember(t);
+    if(knows()){links.set(a,{id:t.id});changed()}
+  }
+  /* Ne gideceği ve gönderme bağlantısı. Gönderme sayfasında ve ayarlarda durur. */
+  function offer(box,a){
+    links.set(a,{draw({any,now,ahead}){
+      box.innerHTML=!any?'<p>Takvimin bu tarayıcıda boş. Eşitleme sürüyorsa bitmesini bekle, sürmüyorsa Ayarlar’dan hesabına gir.</p>':
+        '<p><b>'+(ahead?(now?'Bugün '+now+' görev':'Bugün görev yok')+', önündeki 4 haftada '+ahead+' görev.':'Önündeki 4 hafta için görev yok.')+'</b></p>'+
+        '<p class="hint">Program Makrono’da gün gün görünür, odağı oradan başlatırsın. Plan burada kalır. Değiştirdikçe yeniden gönder.</p>';
+      a.hidden=!any;
+    }});
+    changed();
+    a.onclick=()=>{
+      const left=()=>{if(document.hidden&&a.isConnected)closeSheet()};
+      document.addEventListener('visibilitychange',left,{once:true});
+      setTimeout(()=>{
+        document.removeEventListener('visibilitychange',left);
+        if(a.isConnected&&!document.hidden&&!box.querySelector('.ppwarn'))
+          box.insertAdjacentHTML('beforeend','<p class="ppwarn">Makrono açılmadıysa telefonunda 2.2 veya daha yeni sürümü kurulu olmalı.</p>');
+      },2500);
+    };
+  }
+  function send(){
+    coachSheet('Programı Makrono’ya gönder','<div id="mk-program"></div>','<a class="btn primary" id="mk-send">Makrono’ya gönder</a>');
+    offer($('mk-program'),$('mk-send'));
+  }
+  function openTask({task,worked}){
+    const t=T[task];
+    if(!t){
+      coachSheet('Görev bulunamadı','<p>Görev silinmiş ya da bu cihaza henüz gelmemiş olabilir. Eşitlemenin bitmesini bekleyip yeniden dene.</p>',
+        '<button class="btn primary" id="mk-retry">Yeniden dene</button>');
+      $('mk-retry').onclick=()=>openTask({task,worked});return;
+    }
+    cur=t.date;weekStart=monday(cur);monthCur=cur.slice(0,7);view='cal';render();scrollTo({top:0});
+    if(worked==null&&!t.done&&t.cat==='video'&&(t.refs||[]).length){openVid(t);return}
+    openDone(t);
+    if(!worked||t.done)return;
+    const input=$('dact');
+    input.value=Math.max(0,worked-(+t.pact||0));
+    input.dispatchEvent(new Event('input'));
+    input.insertAdjacentHTML('afterend','<small class="hint">Makrono’da toplam '+fmt(worked)+' çalıştın.'+(+t.pact>0?' '+fmt(+t.pact)+' zaten yazılı.':'')+'</small>');
+  }
+
+  /* ---------- süre ---------- */
   function show(data){
     if(data.priorities){openSchedule();return}
+    if(data.program){send();return}
+    if(!data.ref){openTask(data);return}
     const prior=Object.values(T).find(t=>t.makronoRef===data.ref);
-    const linked=last();
+    const linked=data.task||last();
     const tasks=prior?[prior]:Object.values(T).filter(t=>t.date===today || t.id===linked || t.finishedOn===today)
       .sort((a,b)=>Number(b.id===linked)-Number(a.id===linked)||Number(a.done)-Number(b.done));
     if(!tasks.length){
@@ -4275,9 +4416,10 @@ const Makrono = (() => {
     const data=read(location.hash);
     if(!data)return;
     history.replaceState(history.state,'',location.pathname+location.search);
+    if(data.program||data.task)try{localStorage.setItem(known,'1')}catch{}
     show(data);
   }
-  return {remember,read,show,receive};
+  return {read,show,receive,offer,focus,knows,changed};
 })();
 
 // YKS çalışma araçları. Başarı ve net ölçümleri ayrı tutulur.
@@ -5377,7 +5519,7 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     gor:['M12 3v18','M21 12a9 9 0 1 0-9 9V3a9 9 0 0 1 9 9 9 9 0 0 1-9 9'],
     plus:['M5 12h14M12 5v14'],left:['m14.5 5-7 7 7 7'],right:['m9.5 5 7 7-7 7']
   };
-  const alias={gd:'den',rut:'repeat',tek:'bell',aix:'spark',hes:'steps',ai:'spark'};
+  const alias={gd:'den',rut:'repeat',tek:'bell',mak:'clock',aix:'spark',hes:'steps',ai:'spark'};
   function icon(name){
     const [line,shade,fillOnly]=shapes[alias[name]||name]||shapes.circle;
     return `<svg class="vi" aria-hidden="true" viewBox="0 0 24 24">${shade?`<path fill="currentColor" fill-opacity=".15" ${fillOnly?'stroke="none"':''} d="${shade}"/>`:''}<path d="${line}"/></svg>`;
@@ -10647,7 +10789,7 @@ function animIn(){if(view==='makonu'||document.documentElement.classList.contain
   let els=view==='cal'?[$('sum'),...$('tasks').children]:[...(root.children.length===1?root.firstElementChild.children:root.children)];els=els.filter(Boolean).slice(0,12);
   const sx=swipeDir?swipeDir*36+'px':'0px',sy=swipeDir?'0px':'10px';swipeDir=0;
   els.forEach((e,i)=>{e.style.setProperty('--i',i);e.style.setProperty('--sx',sx);e.style.setProperty('--sy',sy);e.classList.add('ain')});setTimeout(()=>els.forEach(e=>e.classList.remove('ain')),1100)}
-function render0(){mkNav();try{revBadge()}catch(e){}
+function render0(){mkNav();try{revBadge();Makrono.changed()}catch(e){}
   $('calview').dataset.mode=calMode;
   document.body.classList.toggle('cal-apply',view==='cal'&&calMode!=='plan');
   syncTabbar();
@@ -10923,7 +11065,7 @@ function openVid(t0){const id=t0.id,g=()=>T[id]||t0;
     return '<div class="vfoot">'+(calMode==='plan'?'<button class="btn" id="vedit">Düzenle</button>':'')+'<button class="btn '+(t.done?'':'primary')+'" id="vdone">'+(t.done?'Tamamlanmadı yap':all?'Hepsi izlendi · Tamamla':'Tamamla')+'</button></div>'};
   openSheet('<div class="ph"><h2>'+esc(g().title)+'</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="vbody">'+body()+'</div><div class="pf" id="vpf">'+foot()+'</div>');
   $('close').onclick=closeSheet;
-  const wireF=()=>{if($('mk-video-focus'))$('mk-video-focus').onclick=()=>Makrono.remember(g());
+  const wireF=()=>{if($('mk-video-focus'))Makrono.focus($('mk-video-focus'),g());
     if($('vedit'))$('vedit').onclick=()=>openAdd(g());
     $('vdone').onclick=()=>{const t=g();if(t.done){const old={finishedOn:t.finishedOn,grade:t.grade,actual:t.actual};t.done=false;delete t.actual;put(t);render();closeSheet();toast('Tamamlanma kaldırıldı',()=>{t.done=true;t.finishedOn=old.finishedOn;t.grade=old.grade;if(old.actual!=null)t.actual=old.actual;put(t);render()});return}
       closeSheet();setTimeout(()=>openDone(g()),200)}};wireF();
@@ -11804,7 +11946,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     actEd=true;
     b+='<p class="hint">Makrono’dan '+fmt(t.pact)+' kaydedildi. Yukarıya yalnızca ek süreyi gir. Başka çalışma yoksa 0 bırak.</p>';
   }
-  if(!t.done)b+='<div class="coach-actions"><a class="btn sm" id="mk-focus" href="makrono://focus">Makrono’da odaklan</a><small class="hint">Android · Makrono’da görevini seç. Dönüşte süreyi düzenleyebilirsin.</small></div>';
+  if(!t.done)b+='<div class="coach-actions"><a class="btn sm" id="mk-focus" href="makrono://focus">Makrono’da odaklan</a><small class="hint">Android · '+(Makrono.knows()?'Makrono bu görev seçili açılır.':'Makrono’da görevini seç.')+' Dönüşte süreyi düzenleyebilirsin.</small></div>';
   const genP=!t.done&&(t.cat==='ser'||t.cat==='den'||t.cat==='gd'||(t.cat==='video'&&!vSplit));let half=false;
   if(!t.done&&+t.pact>0&&!isSB)b+='<p class="hint" style="margin:0">Bu görevde daha önce '+fmt(+t.pact)+' çalıştın; yukarıya bu sefer ne kadar çalıştığını yaz.</p>';
   if(genP)b+='<div class="f"><label>Durum</label><div class="seg" id="dstate"><button type="button" data-s="bitti" aria-pressed="true">Bitti</button><button type="button" data-s="yarim" aria-pressed="false">Yarım kaldı</button></div><p class="hint" id="dsth" style="margin:0" hidden>Çalıştığın süre kaydedilir, görev mavi (yarım) kalır; kaldığın yerden devam edip sonra tamamlarsın.</p></div>';
@@ -11989,7 +12131,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     catch(err){saved=false;toast('Kaydedilemedi: '+err.message)}};
   $('dsave').addEventListener('click',e=>{e.preventDefault();finish()});
   $('dact').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish()}});
-  if($('mk-focus'))$('mk-focus').onclick=()=>Makrono.remember(t);
+  if($('mk-focus'))Makrono.focus($('mk-focus'),t);
   const durationInput=$('dact');
   setTimeout(()=>{if(durationInput?.isConnected&&document.activeElement===document.body)durationInput.select()},50);
 }
@@ -12144,6 +12286,7 @@ function openSettings(){themeFont('def');themeFont('orm');
     sec('plan','Plan ve süreler','Günlük hedef, video hızı, senin hızın',b)+
     sec('rut','Rutin görevler','Her gün ya da belirli günlerde tekrar eden görevler',rutBox(),1)+
     sec('tek','Tekrar aralıkları','Konu bitince kaç gün arayla hatırlatılsın','<div class="box" id="arabox">'+araBox()+'</div>',1)+
+    sec('mak','Makrono','Programını odak uygulamasında gör','<div class="box"><div id="mk-set-program"></div><a class="btn primary" id="mk-set-send">Makrono’ya gönder</a></div>',1)+
     sec('aix','Yapay zekâdan program',Visual.classic?'Verilerini hazır promptla kopyala, ChatGPT ya da Claude’dan program al':'ChatGPT veya Claude ile program oluştur ve uygula','<div class="box"><p class="hint" style="margin:0">Kaynak ilerlemen, sıradaki video ve testler, planlı ve kalan görevler, son günlerin ve deneme sonuçların hazır bir istek metniyle birlikte kopyalanır.</p><button class="btn primary" id="aixgo">Verileri hazırla</button> <button class="btn" id="aix-return-settings">Yapay zekâ yanıtını uygula</button></div>',1)+
     sec('hes','Hesap ve yedek',window.PWA?'Google hesabı, Firebase kotası, yedekler':'Yedekler','<div id="mk-quota"></div><div class="box" id="bkbox"></div>')+
     (window.PWA_BOXES?sec('ai',Visual.classic?'Yapay zekâ':'Belge okuma','Karne ve içindekiler okuma anahtarları','',1)+'<div hidden id="pwah">'+PWA_BOXES()+'</div>':'')+'</div>');
@@ -12159,7 +12302,7 @@ function openSettings(){themeFont('def');themeFont('orm');
       return;
     }
     for(const [name,ids] of [
-      ['Çalışma planı',['plan','rut','tek']],['Görünüm ve sekmeler',['newcoach','gor']],
+      ['Çalışma planı',['plan','rut','tek','mak']],['Görünüm ve sekmeler',['newcoach','gor']],
       ['Yapay zekâ',['aix','ai']],['Kitaplık ve hesap',['pdf','hes']]
     ]){
       const heading=document.createElement('h3');
@@ -12179,7 +12322,7 @@ function openSettings(){themeFont('def');themeFont('orm');
   const account=$('sec-hes').closest('details');
   const showBackups=()=>{if(account.open){account.removeEventListener('toggle',showBackups);backupBox()}};
   account.addEventListener('toggle',showBackups);showBackups();
-  mkWirePrefs();Books.settings();Makonu.settings();wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
+  mkWirePrefs();Books.settings();Makonu.settings();Makrono.offer($('mk-set-program'),$('mk-set-send'));wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
   $('mk-classic').addEventListener('change',e=>{
     const toggle=e.target;
     groupSettings();

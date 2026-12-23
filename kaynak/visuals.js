@@ -60,7 +60,7 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     gor:['M12 3v18','M21 12a9 9 0 1 0-9 9V3a9 9 0 0 1 9 9 9 9 0 0 1-9 9'],
     plus:['M5 12h14M12 5v14'],left:['m14.5 5-7 7 7 7'],right:['m9.5 5 7 7-7 7']
   };
-  const alias={gd:'den',rut:'repeat',tek:'bell',aix:'spark',hes:'steps',ai:'spark'};
+  const alias={gd:'den',rut:'repeat',tek:'bell',mak:'clock',aix:'spark',hes:'steps',ai:'spark'};
   function icon(name){
     const [line,shade,fillOnly]=shapes[alias[name]||name]||shapes.circle;
     return `<svg class="vi" aria-hidden="true" viewBox="0 0 24 24">${shade?`<path fill="currentColor" fill-opacity=".15" ${fillOnly?'stroke="none"':''} d="${shade}"/>`:''}<path d="${line}"/></svg>`;

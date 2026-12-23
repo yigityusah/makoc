@@ -232,7 +232,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--sheet);padding:9px 14px;border-radius:9px;font-size:.85rem;z-index:60;width:max-content;max-width:min(92vw,460px);box-sizing:border-box;display:flex;gap:14px;align-items:center}
 .toast button{border:0;background:none;color:var(--sheet);font-weight:700;text-decoration:underline;padding:4px 0;white-space:nowrap;flex:none}
 .nb{white-space:nowrap}
-a.btn{color:var(--ink);text-decoration:none}
+a.btn{color:var(--ink);text-decoration:none}a.btn.primary{text-align:center}
 /* kapalı açılır kutu, gizli içeriğin boşluğunu bırakmasın */
 details.box:not([open]){gap:0}
 .nrow .st{margin-left:0}
@@ -2836,7 +2836,7 @@ function animIn(){if(view==='makonu'||document.documentElement.classList.contain
   let els=view==='cal'?[$('sum'),...$('tasks').children]:[...(root.children.length===1?root.firstElementChild.children:root.children)];els=els.filter(Boolean).slice(0,12);
   const sx=swipeDir?swipeDir*36+'px':'0px',sy=swipeDir?'0px':'10px';swipeDir=0;
   els.forEach((e,i)=>{e.style.setProperty('--i',i);e.style.setProperty('--sx',sx);e.style.setProperty('--sy',sy);e.classList.add('ain')});setTimeout(()=>els.forEach(e=>e.classList.remove('ain')),1100)}
-function render0(){mkNav();try{revBadge()}catch(e){}
+function render0(){mkNav();try{revBadge();Makrono.changed()}catch(e){}
   $('calview').dataset.mode=calMode;
   document.body.classList.toggle('cal-apply',view==='cal'&&calMode!=='plan');
   syncTabbar();
@@ -3112,7 +3112,7 @@ function openVid(t0){const id=t0.id,g=()=>T[id]||t0;
     return '<div class="vfoot">'+(calMode==='plan'?'<button class="btn" id="vedit">Düzenle</button>':'')+'<button class="btn '+(t.done?'':'primary')+'" id="vdone">'+(t.done?'Tamamlanmadı yap':all?'Hepsi izlendi · Tamamla':'Tamamla')+'</button></div>'};
   openSheet('<div class="ph"><h2>'+esc(g().title)+'</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb" id="vbody">'+body()+'</div><div class="pf" id="vpf">'+foot()+'</div>');
   $('close').onclick=closeSheet;
-  const wireF=()=>{if($('mk-video-focus'))$('mk-video-focus').onclick=()=>Makrono.remember(g());
+  const wireF=()=>{if($('mk-video-focus'))Makrono.focus($('mk-video-focus'),g());
     if($('vedit'))$('vedit').onclick=()=>openAdd(g());
     $('vdone').onclick=()=>{const t=g();if(t.done){const old={finishedOn:t.finishedOn,grade:t.grade,actual:t.actual};t.done=false;delete t.actual;put(t);render();closeSheet();toast('Tamamlanma kaldırıldı',()=>{t.done=true;t.finishedOn=old.finishedOn;t.grade=old.grade;if(old.actual!=null)t.actual=old.actual;put(t);render()});return}
       closeSheet();setTimeout(()=>openDone(g()),200)}};wireF();
@@ -3993,7 +3993,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     actEd=true;
     b+='<p class="hint">Makrono’dan '+fmt(t.pact)+' kaydedildi. Yukarıya yalnızca ek süreyi gir. Başka çalışma yoksa 0 bırak.</p>';
   }
-  if(!t.done)b+='<div class="coach-actions"><a class="btn sm" id="mk-focus" href="makrono://focus">Makrono’da odaklan</a><small class="hint">Android · Makrono’da görevini seç. Dönüşte süreyi düzenleyebilirsin.</small></div>';
+  if(!t.done)b+='<div class="coach-actions"><a class="btn sm" id="mk-focus" href="makrono://focus">Makrono’da odaklan</a><small class="hint">Android · '+(Makrono.knows()?'Makrono bu görev seçili açılır.':'Makrono’da görevini seç.')+' Dönüşte süreyi düzenleyebilirsin.</small></div>';
   const genP=!t.done&&(t.cat==='ser'||t.cat==='den'||t.cat==='gd'||(t.cat==='video'&&!vSplit));let half=false;
   if(!t.done&&+t.pact>0&&!isSB)b+='<p class="hint" style="margin:0">Bu görevde daha önce '+fmt(+t.pact)+' çalıştın; yukarıya bu sefer ne kadar çalıştığını yaz.</p>';
   if(genP)b+='<div class="f"><label>Durum</label><div class="seg" id="dstate"><button type="button" data-s="bitti" aria-pressed="true">Bitti</button><button type="button" data-s="yarim" aria-pressed="false">Yarım kaldı</button></div><p class="hint" id="dsth" style="margin:0" hidden>Çalıştığın süre kaydedilir, görev mavi (yarım) kalır; kaldığın yerden devam edip sonra tamamlarsın.</p></div>';
@@ -4178,7 +4178,7 @@ function openDone(t){let cb0=null;try{cb0=celebSnap(t)}catch(e){}
     catch(err){saved=false;toast('Kaydedilemedi: '+err.message)}};
   $('dsave').addEventListener('click',e=>{e.preventDefault();finish()});
   $('dact').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish()}});
-  if($('mk-focus'))$('mk-focus').onclick=()=>Makrono.remember(t);
+  if($('mk-focus'))Makrono.focus($('mk-focus'),t);
   const durationInput=$('dact');
   setTimeout(()=>{if(durationInput?.isConnected&&document.activeElement===document.body)durationInput.select()},50);
 }
@@ -4333,6 +4333,7 @@ function openSettings(){themeFont('def');themeFont('orm');
     sec('plan','Plan ve süreler','Günlük hedef, video hızı, senin hızın',b)+
     sec('rut','Rutin görevler','Her gün ya da belirli günlerde tekrar eden görevler',rutBox(),1)+
     sec('tek','Tekrar aralıkları','Konu bitince kaç gün arayla hatırlatılsın','<div class="box" id="arabox">'+araBox()+'</div>',1)+
+    sec('mak','Makrono','Programını odak uygulamasında gör','<div class="box"><div id="mk-set-program"></div><a class="btn primary" id="mk-set-send">Makrono’ya gönder</a></div>',1)+
     sec('aix','Yapay zekâdan program',Visual.classic?'Verilerini hazır promptla kopyala, ChatGPT ya da Claude’dan program al':'ChatGPT veya Claude ile program oluştur ve uygula','<div class="box"><p class="hint" style="margin:0">Kaynak ilerlemen, sıradaki video ve testler, planlı ve kalan görevler, son günlerin ve deneme sonuçların hazır bir istek metniyle birlikte kopyalanır.</p><button class="btn primary" id="aixgo">Verileri hazırla</button> <button class="btn" id="aix-return-settings">Yapay zekâ yanıtını uygula</button></div>',1)+
     sec('hes','Hesap ve yedek',window.PWA?'Google hesabı, Firebase kotası, yedekler':'Yedekler','<div id="mk-quota"></div><div class="box" id="bkbox"></div>')+
     (window.PWA_BOXES?sec('ai',Visual.classic?'Yapay zekâ':'Belge okuma','Karne ve içindekiler okuma anahtarları','',1)+'<div hidden id="pwah">'+PWA_BOXES()+'</div>':'')+'</div>');
@@ -4348,7 +4349,7 @@ function openSettings(){themeFont('def');themeFont('orm');
       return;
     }
     for(const [name,ids] of [
-      ['Çalışma planı',['plan','rut','tek']],['Görünüm ve sekmeler',['newcoach','gor']],
+      ['Çalışma planı',['plan','rut','tek','mak']],['Görünüm ve sekmeler',['newcoach','gor']],
       ['Yapay zekâ',['aix','ai']],['Kitaplık ve hesap',['pdf','hes']]
     ]){
       const heading=document.createElement('h3');
@@ -4368,7 +4369,7 @@ function openSettings(){themeFont('def');themeFont('orm');
   const account=$('sec-hes').closest('details');
   const showBackups=()=>{if(account.open){account.removeEventListener('toggle',showBackups);backupBox()}};
   account.addEventListener('toggle',showBackups);showBackups();
-  mkWirePrefs();Books.settings();Makonu.settings();wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
+  mkWirePrefs();Books.settings();Makonu.settings();Makrono.offer($('mk-set-program'),$('mk-set-send'));wireAra();wireTheme();wireRut();if(window.PWA_WIRE)PWA_WIRE();
   $('mk-classic').addEventListener('change',e=>{
     const toggle=e.target;
     groupSettings();
