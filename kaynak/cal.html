@@ -84,8 +84,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .handle{touch-action:none;cursor:grab;user-select:none;font-size:1.1rem;color:var(--muted);border:0;background:none;width:30px;height:34px}
 .card.edit{grid-template-columns:30px minmax(0,1fr) auto}
 .card.dragging{opacity:.35}
-.ghost{position:fixed;z-index:50;pointer-events:none;opacity:.92;box-shadow:0 10px 30px rgba(0,0,0,.25);transform:rotate(1.5deg)}
-.ins{height:3px;background:var(--mark);border-radius:2px}
+#tasks .card.ghost{position:fixed;z-index:50;overflow:visible;animation:none;pointer-events:none;opacity:.94;box-shadow:0 10px 30px rgba(0,0,0,.25);transform:rotate(1.5deg);transform-origin:var(--gx) var(--gy);transition:transform .16s,opacity .16s}
+/* Gün üstünde kart küçülür ve parmağın altına iner, hedef gün açıkta kalır. */
+#tasks .card.ghost.on-day{transform:translateY(calc(var(--gy)*.55 + 34px)) scale(.55)}
+.ins{position:relative;z-index:51;height:3px;background:var(--mark);border-radius:2px}
 .cat-video{--cc:var(--c-video)} .cat-sb{--cc:var(--c-sb)} .cat-den{--cc:var(--c-den)} .cat-gd{--cc:var(--c-den)} .cat-ser{--cc:var(--c-ser)}
 .empty{padding:28px 10px;text-align:center;color:var(--muted);border:1.5px dashed var(--line);border-radius:12px}
 .hint{font-size:.8rem;color:var(--muted)}
@@ -3562,29 +3564,33 @@ $('tasks').addEventListener('click',e=>{
 
 /* ---------- sürükle bırak ---------- */
 let drag=null;
-function startDrag(card,mode){if(calMode!=='plan')return;const r=card.getBoundingClientRect(),g=card.cloneNode(true);g.dataset.mode=mode==='move'?'Taşı':'Kopyala';buzz(8);
-  g.classList.add('ghost');g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.appendChild(g);
-  card.classList.add('dragging');$('calview').classList.add('dragmode');drag={id:card.dataset.id,card,g,mode,dx:lp.x-r.left,dy:lp.y-r.top,target:null};$('calview').classList.toggle('dragcopy',mode==='copy')}
+function startDrag(card,mode){if(calMode!=='plan')return;const r=card.getBoundingClientRect(),g=card.cloneNode(true),dx=lp.x-r.left,dy=lp.y-r.top;g.dataset.mode=mode==='move'?'Taşı':'Kopyala';buzz(8);
+  // Kopya listenin içinde durur ki kart biçimini korusun.
+  g.classList.add('ghost');g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.setProperty('--gx',dx+'px');g.style.setProperty('--gy',dy+'px');$('tasks').appendChild(g);
+  card.classList.add('dragging');$('calview').classList.add('dragmode');drag={id:card.dataset.id,card,g,mode,dx,dy,target:null};$('calview').classList.toggle('dragcopy',mode==='copy')}
 document.addEventListener('pointermove',e=>{
   if(!drag)return;
-  const ay=e.clientY;if(ay<70)scrollBy(0,-12);else if(ay>innerHeight-110)scrollBy(0,12);
+  const dayAt=()=>document.elementFromPoint(e.clientX,e.clientY)?.closest('.day,.mgrid .mc'),ay=e.clientY;
+  // Gün şeridi ekranda sabittir. Üstündeyken sayfa kayarsa hedef gün parmağın altından kaçar.
+  if(!dayAt()?.matches('.day')){if(ay<70)scrollBy(0,-12);else if(ay>innerHeight-110)scrollBy(0,12)}
+  if(!drag.g.isConnected)$('tasks').appendChild(drag.g);
   drag.g.style.left=(e.clientX-drag.dx)+'px';drag.g.style.top=(e.clientY-drag.dy)+'px';
   document.querySelectorAll('.day.drop,.mc.drop').forEach(x=>x.classList.remove('drop'));document.querySelectorAll('.ins').forEach(x=>x.remove());
-  const el=document.elementFromPoint(e.clientX,e.clientY);drag.target=null;
-  const day=el&&el.closest('.day,.mgrid .mc');
+  const day=dayAt();drag.target=null;
+  drag.g.classList.toggle('on-day',!!day);
   if(day){day.classList.add('drop');drag.target={day:day.dataset.d};return}
-  const cards=[...$('tasks').querySelectorAll('.card:not(.dragging)')];
+  const cards=[...$('tasks').querySelectorAll('.card:not(.dragging,.ghost)')];
   const box=$('tasks').getBoundingClientRect();
   if(e.clientY>box.top-40){
     let idx=cards.length;for(let i=0;i<cards.length;i++){const rc=cards[i].getBoundingClientRect();if(e.clientY<rc.top+rc.height/2){idx=i;break}}
     const ins=document.createElement('div');ins.className='ins';cards[idx]?cards[idx].before(ins):$('tasks').appendChild(ins);drag.target={idx}}
 });
-document.addEventListener('pointerup',()=>{
+function endDrag(drop){
   if(!drag)return;const d=drag;drag=null;d.g.remove();
   // Uzun basmanın bayrağı sürüklemeden sonra kalırsa sonraki kaydırma ve dokunuş yutulur.
   setTimeout(()=>{if(!drag)lp.fired=false},350);d.card.classList.remove('dragging');$('calview').classList.remove('dragmode','dragcopy');
   document.querySelectorAll('.day.drop,.mc.drop').forEach(x=>x.classList.remove('drop'));document.querySelectorAll('.ins').forEach(x=>x.remove());
-  const t=T[d.id];if(!t||!d.target)return render();
+  const t=T[d.id];if(!drop||!t||!d.target)return render();
   if(d.target.day){
     if(d.mode==='copy'){const n=copyTo(t,d.target.day);toast(nice(d.target.day)+' gününe kopyalandı',()=>{del(n.id);render()})}
     else if(d.target.day!==t.date){if(mvAsk(t,d.target.day)){setTimeout(()=>askMove([t],d.target.day),0);return render()}const o=moveTo(t,d.target.day);toast(nice(d.target.day)+' gününe taşındı',()=>{unmove(t,o);render()})}
@@ -3595,7 +3601,10 @@ document.addEventListener('pointerup',()=>{
     if((S.csort||'m')!=='m'){S.csort='m';saveSettings();toast('Sıralama “Benim sıram”a döndü')}
   }
   setTimeout(render,0);
-});
+}
+document.addEventListener('pointerup',()=>endDrag(true));
+// Dokunuşu sistem keserse görev yerinde kalır.
+document.addEventListener('pointercancel',()=>endDrag(false));
 
 /* ---------- Takvim modları ve gün özeti ---------- */
 function setCalMode(m){if(m===calMode||drag)return;try{localStorage.setItem('mk-mode-tip','1')}catch(e){}

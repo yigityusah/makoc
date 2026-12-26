@@ -95,4 +95,10 @@ Takvimdeki görevler Android'deki odak uygulaması Makrono'da (2.2 ve sonrası) 
 - **Geri dönüş:** `#gorev=kimlik` görevi kendi gününde açar. `&bitti=dakika` eklenirse bitirme sayfası açılır ve Makrono'da ölçülen süreden henüz yazılmamış kısım önerilir. `#makrono=dakika&ref=…&gorev=kimlik` süreyi o göreve hazırlar. Hiçbiri onaysız takvime yazmaz.
 - Bağlantının biçimi `makrono.js` içinde anlatılır. Makrono'da karşılığı `Program.kt` dosyasıdır. Alanlar değişirse ikisi birlikte güncellenir, yeni alan yalnızca sona eklenir.
 
-Tarayıcı denemeleri `kaynak/dist` içindeki derlemeyi açar, Playwright ve Google Chrome gerektirir. Önce derle, sonra `node tests/week-desk.cjs`, `node tests/plan-insights.cjs` ve `node tests/makrono.cjs` çalıştır.
+## v87 • Sürükleyerek taşıma
+
+- Planlama modunda sürüklenen kart parmağı izler. Bir günün üstüne gelince küçülüp parmağın altına iner, hedef gün açıkta kalır.
+- Parmak gün şeridinin üstündeyken sayfa kaymaz.
+- Dokunuşu sistem keserse görev yerinde kalır.
+
+Tarayıcı denemeleri `kaynak/dist` içindeki derlemeyi açar, Playwright ve Google Chrome gerektirir. Önce derle, sonra `node tests/week-desk.cjs`, `node tests/plan-insights.cjs`, `node tests/makrono.cjs` ve `node tests/surukle.cjs` çalıştır.
