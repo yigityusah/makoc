@@ -1183,6 +1183,9 @@ details.coach,.coach details{padding:12px 14px;background:var(--sheet);border:1p
 .kgrid b,.kgrid small{display:block}.kgrid b{font-size:1rem;line-height:1.3}.kgrid small{font-size:.68rem;line-height:1.2;color:var(--muted);min-height:.82rem}
 .kgrid button[aria-pressed=true]{background:var(--mark);border-color:var(--mark);color:var(--sheet)}.kgrid button[aria-pressed=true] small{color:inherit;opacity:.85}
 .kgrid button:disabled{opacity:.4;background:none;cursor:default}
+#kur-options{border-block:1px solid var(--line)}
+#kur-options summary{cursor:pointer;font-size:.9rem;font-weight:650;padding:13px 2px}
+#kur-options .axchk{margin:0 0 12px}
 
 /* Kitaplığım */
 .ktinfo{margin:-4px 2px 0}
@@ -1667,7 +1670,7 @@ body:not(.classic) #sum>.coach-line .coach-actions{margin:4px 0 0}
 .qmode{margin:4px 2px 0;font-size:.78rem}
 /* Uygulama modunda Takvim'de görev eklenmez: + düğmesi kayarak çekilir, sekmeler yayılır. */
 #tabbar #fab{transition:width .24s var(--ease),margin .24s var(--ease),opacity .16s,transform .22s var(--spr),visibility 0s}
-body.cal-apply #tabbar #fab{width:0;min-width:0;margin-left:calc(-1 * var(--tbgap,10px));padding:0;opacity:0;transform:scale(.3);pointer-events:none;visibility:hidden;
+body.hide-add #tabbar #fab{width:0;min-width:0;margin-left:calc(-1 * var(--tbgap,10px));padding:0;opacity:0;transform:scale(.3);pointer-events:none;visibility:hidden;
   transition:width .24s var(--ease),margin .24s var(--ease),opacity .14s,transform .2s,visibility 0s .24s}
 @media(max-width:380px){#tabbar{--tbgap:6px}}
 .tday.tplan{background:none;color:color-mix(in srgb,var(--mark) 70%,var(--ink));box-shadow:inset 0 0 0 1.5px currentColor}
@@ -1784,11 +1787,8 @@ body.cal-apply #tabbar #fab{width:0;min-width:0;margin-left:calc(-1 * var(--tbga
 #mk-home{margin:0}
 .mk-advice,.mk-group,#mk-tools .mk-link{border:1px solid var(--line);border-radius:18px;background:var(--sheet);overflow:hidden}
 .mk-advice{box-shadow:var(--shadow)}
-.mk-line,.mk-cap,.mk-advice>b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.mk-line{justify-content:space-around;gap:3px 9px;margin:0}
-.mk-line button,.mk-link{background:none;color:inherit;border:0;cursor:pointer;display:flex;align-items:center;gap:6px;font:inherit;text-align:left}
-.mk-line button{font-size:.79rem;min-height:42px;padding:2px;font-weight:650}
-.mk-line .vi{width:16px;height:16px}
+.mk-cap,.mk-advice>b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mk-link{background:none;color:inherit;border:0;cursor:pointer;display:flex;align-items:center;gap:6px;font:inherit;text-align:left}
 .mk-link{padding:14px;gap:12px;width:100%;min-height:56px}
 .mk-link span{flex:1;min-width:0;display:grid;gap:3px;font-size:.94rem}
 .mk-link>.vi,.mk-advice .vi{color:var(--viz,var(--mark));width:22px;height:22px;flex:none}
@@ -1805,8 +1805,68 @@ body.cal-apply #tabbar #fab{width:0;min-width:0;margin-left:calc(-1 * var(--tbga
 #mentorview{padding-bottom:96px}
 #mk-prefs label{min-height:40px}
 #mk-prefs input{accent-color:var(--mark)}
-@media(max-width:420px){#tbin[data-mk=true] .tb span{font-size:.65rem;letter-spacing:-.02em}.mk-line button{font-size:.73rem}}
+@media(max-width:420px){#tbin[data-mk=true] .tb span{font-size:.65rem;letter-spacing:-.02em}}
 .mk-link small{color:var(--muted);font-size:.82rem;line-height:1.45}
+
+/* Sık kullanılan işlemler ilgili ekranın üstünde kalır. */
+.mk-simple .tbtns{gap:4px}
+.mk-simple .tbtns button{height:42px;width:42px}
+.mk-simple #mk-find{background:transparent;border-color:transparent;box-shadow:none}
+.mk-simple #mk-find .vi{width:22px;height:22px}
+.mk-simple #mk-tools,.mk-library,.mk-empty,#mk-home{display:flex;align-items:center;gap:8px}
+.mk-simple #mk-tools,.mk-library{width:100%}
+.mk-simple #mk-tools{margin:8px 0 2px}
+.mk-simple #mk-tools .btn,.mk-library .btn,#mk-home button,.mk-empty .btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:.86rem;
+  min-height:44px;line-height:1.25;min-width:0;padding:8px 10px;margin:0;
+}
+.mk-simple #mk-tools .btn,.mk-library .btn{flex:1}
+.mk-simple #mk-tools [data-mk=tools]{flex:0 0 44px}
+.mk-simple #mk-tools .vi,.mk-library .vi,#mk-home .vi{width:17px;height:17px;stroke-width:2}
+.mk-simple #mk-tools [data-mk=tools] .vi,.mk-simple #mk-home [data-mk=tools] .vi{stroke-width:3.5}
+.mk-simple #mk-tools [data-mk=tools] .vi{width:22px;height:22px}
+.mk-simple .listh .lhint,#mk-sort{display:none}
+.mk-simple #calview .listh{gap:5px;margin:0}
+.mk-simple #lh{margin:0 auto 0 0}
+.mk-simple #mk-home{gap:5px}
+.mk-simple #mk-home .btn{padding:8px 11px}
+.mk-simple .csort{position:relative;width:42px;height:44px}
+.mk-simple #mk-sort{display:grid;place-items:center;position:absolute;inset:0;border-radius:12px;color:var(--ink)}
+.mk-simple .csort:has(select.on) #mk-sort{background:var(--mark-soft);color:var(--viz,var(--ink))}
+.mk-simple .csort:focus-within #mk-sort{outline:2px solid var(--mark)}
+.mk-simple .csort select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;font-size:1rem;padding:0}
+.mk-simple .mk-empty{justify-content:center;flex-wrap:wrap;margin-top:4px}
+.mk-simple .vempty{padding:20px 8px}
+.mk-simple #mentorview .btn{min-height:40px}
+.mk-simple #mentorview .mk-cap{margin:8px 0 14px}
+.mk-simple .mk-advice{padding:14px;box-shadow:none}
+.mk-simple .mk-advice p{margin:6px 0 12px}
+.mk-simple .mk-groups h3{margin:15px 2px 8px}
+.mk-simple .mk-link{padding:12px 14px}
+.mk-search{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--muted)}
+.mk-search:focus-within{border-color:var(--mark)}
+.mk-search input{color:var(--ink);background:none;border:0;min-width:0;flex:1;height:48px;font:inherit;font-size:1rem;outline:none;padding:0}
+#mk-results{min-height:min(335px,44dvh)}
+#mk-results .mk-link{min-height:54px}
+#mk-results .hint{text-align:center}
+@media(max-width:370px){
+  .mk-simple .tbtns{gap:1px}
+  .mk-simple .tbtns button{width:39px}
+  .mk-simple #mk-tools,.mk-library{gap:5px}
+  .mk-simple #mk-tools .btn,.mk-simple #mk-home .btn,.mk-simple .mk-library .btn,.mk-simple .mk-empty .btn{font-size:.79rem;padding:7px;gap:4px}
+  .mk-simple #lh{font-size:.88rem}
+  .mk-simple #mk-home button[data-mk=finish] .vi{display:none}
+  .mk-simple #calview .listh{gap:2px}
+  .mk-simple #ptab button{font-size:.8rem;padding:10px 3px}
+}
+@media(max-width:340px){
+  .mk-simple #mk-tools [data-mk=pool] .vi,.mk-simple #mk-tools [data-mk=plan] .vi{display:none}
+  .mk-simple #mk-home [data-mk=tools] .vi{display:none}
+}
+@media(max-width:355px){
+  .mk-simple:not(.hide-add) #tbin[data-mk=true] .tb span{font-size:.59rem}
+  .mk-simple #weekview .week h2{font-size:.91rem!important;line-height:1.4}
+}
 
 /* Ortak, temaya uyumlu haftalık masa */
 .mw-help{font-size:.82rem;line-height:1.5;color:var(--muted)}
@@ -2230,7 +2290,7 @@ window.PWA_WIRE=()=>{PWA_INST_FILL();
 <div class="wrap">
   <div class="top">
     <div class="brand"><div><h1 class="wm" aria-label="Makoç"><svg aria-hidden="true" viewBox="40 -740 3933 980" fill="currentColor"><path transform="translate(0 0)" d="M63.25 0.0V-709.0H192L463.5 -298.25H403.25L674 -709H802.75V0.0H625.5V-412.5L653.75 -404.75L491 -160H375L213.0 -404.75L240.5 -412.5V0.0Z"/><path transform="translate(896 0)" d="M10.5 0.0 285.75 -709.0H458.75L731.25 0.0H544.25L339.0 -595.5H403.5L194 0ZM178.0 -123.75V-265.75H569.25V-123.75Z"/><path transform="translate(1668 0)" d="M493 0 225.25 -369.5 482.25 -709.0H699.75L406.75 -340.5V-404.25L710.5 0.0ZM63.25 0.0V-709.0H242V0Z"/><path fill-rule="evenodd" d="M2457.38 -354.50 a367.50 367.50 0 1 0 735.00 0 a367.50 367.50 0 1 0 -735.00 0 Z M2642.60 -234.28 C2692.72 -298.08 2751.96 -457.58 2802.09 -525.93 C2820.32 -544.16 2843.10 -539.60 2856.77 -516.82 C2870.45 -462.13 2879.56 -393.78 2897.79 -352.77 C2916.01 -316.31 2934.24 -293.52 2957.03 -279.85 C2984.37 -268.46 3011.71 -263.90 3034.50 -261.63 C2998.04 -250.23 2938.80 -241.12 2879.56 -238.84 C2788.42 -236.56 2706.39 -235.19 2642.60 -234.28 Z"/><path transform="translate(3261 0)" d="M406.75 11.5Q326.25 11.5 257.25 -16.0Q188.25 -43.5 136.5 -93.375Q84.75 -143.25 56.125 -210.25Q27.5 -277.25 27.5 -355.25Q27.5 -434.0 56.125 -500.625Q84.75 -567.25 136.125 -616.25Q187.5 -665.25 256.125 -692.875Q324.75 -720.5 405.25 -720.5Q488.75 -720.5 556.0 -694.0Q623.25 -667.5 673.5 -621.0L554.25 -501.0Q528.5 -529.0 491.5 -545.0Q454.5 -561.0 405.25 -561.0Q362.25 -561.0 326.375 -546.75Q290.5 -532.5 264.625 -505.375Q238.75 -478.25 224.375 -440.125Q210 -402 210.0 -355.25Q210.0 -307.75 224.375 -269.625Q238.75 -231.5 264.625 -204.375Q290.5 -177.25 326.375 -162.625Q362.25 -148.0 405.25 -148.0Q455 -148 492.75 -163.375Q530.5 -178.75 557.75 -207.5L677.75 -87.5Q626.0 -40.75 560.25 -14.625Q494.5 11.5 406.75 11.5ZM354.5 217.5Q313.0 217.5 284.625 208.125Q256.25 198.75 226.5 181.75L275.25 117.25Q289.25 126.5 304.5 131.5Q319.75 136.5 336.0 136.5Q354.5 136.5 362.25 130.625Q370.0 124.75 370.0 116.25Q370.0 107.5 359.125 101.25Q348.25 95.0 325.25 95.0H303.25L337.0 -11.75H426.75L399.0 61.75L353.0 23.5Q421.75 23.0 457.5 49.5Q493.25 76.0 493.25 120.5Q493.25 161.75 455.625 189.625Q418.0 217.5 354.5 217.5Z"/></svg></h1><span class="pill" id="save">Yükleniyor…</span></div></div>
-    <div class="tbtns"><button class="iconbtn gear" id="bellbtn" aria-label="Tekrarlar" title="Tekrarlar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8Z"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span class="badge" id="bellbadge" hidden>0</span></button><button class="iconbtn gear" id="setbtn" aria-label="Ayarlar" title="Ayarlar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>
+    <div class="tbtns"><button type="button" class="iconbtn gear" id="mk-find" aria-label="Menüde ara" title="Menüde ara" hidden></button><button class="iconbtn gear" id="bellbtn" aria-label="Tekrarlar" title="Tekrarlar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8Z"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span class="badge" id="bellbadge" hidden>0</span></button><button class="iconbtn gear" id="setbtn" aria-label="Ayarlar" title="Ayarlar"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>
   </div>
   <div id="calview">
     <div class="calgrid">
@@ -2244,8 +2304,8 @@ window.PWA_WIRE=()=>{PWA_INST_FILL();
       </div>
       <div class="rcol">
       <div class="pmode" id="pmode" hidden></div>
-      <section id="mk-home" hidden></section><div id="kur" hidden></div>
-      <div class="listh"><h3 id="lh">Görevler</h3><span class="hint lhint">Basılı tut + sürükle: kopyala<br>Çift dokun + sürükle: taşı</span><label class="csort"><span class="sr">Sırala</span><select id="csort" aria-label="Görevleri sırala"></select></label></div>
+      <div id="kur" hidden></div>
+      <div class="listh"><h3 id="lh">Görevler</h3><span class="hint lhint">Basılı tut + sürükle: kopyala<br>Çift dokun + sürükle: taşı</span><label class="csort"><span class="sr">Sırala</span><span id="mk-sort" aria-hidden="true"></span><select id="csort" aria-label="Görevleri sırala"></select></label><div id="mk-home" hidden></div></div>
       <div id="carry"></div>
       <div id="planbar" class="carry planbar" hidden></div>
       <div class="tasks" id="tasks"></div>
@@ -3273,7 +3333,7 @@ const StudyWeek = (() => {
     const sum=(list,k)=>list.reduce((n,r)=>n+r[k],0);
     return {goals,other,total:{target:sum(goals,'target'),p:sum(goals,'p'),d:sum(goals,'d')},approximate:stats.approximate};
   }
-  // Gün özetine dokununca açılan salt okunur sayfa. Düzenleme düğmesi yok; hedefler Hafta sekmesinde değişir.
+  // Gün özetine dokununca açılan salt okunur sayfa. Hedefler haftalık ders hedefleri bölümünde değişir.
   function targetsHtml(r,range) {
     const pct=(n,mx)=>mx?Math.min(100,100*n/mx).toFixed(1):0;
     const value=(label,n)=>'<span>'+label+'<b>'+esc(fmt(n))+'</b></span>';
@@ -3291,7 +3351,7 @@ const StudyWeek = (() => {
     let h='<p class="wt-range">'+esc(range)+'</p>';
     if(r.goals.length)h+='<div class="wt-total">'+value('Hedef',t.target)+value('Programda',t.p)+value('Yapılan',t.d)+'</div>'+
       '<div class="wt-key"><span class="wt-p">Programda</span><span class="wt-d">Yapılan</span><span class="wt-t">Hedef</span></div>'+r.goals.map(row).join('');
-    else h+='<p class="hint">Bu hafta için ders hedefi yok. Hedefleri Hafta sekmesindeki “Haftalık ders hedefleri” bölümünden koyabilirsin.</p>';
+    else h+='<p class="hint">Bu hafta için ders hedefi yok.</p>';
     if(r.other.length)h+='<h3 class="wt-sub">'+(r.goals.length?'Hedefsiz dersler':'Bu haftanın programı')+'</h3><div class="wt-other">'+
       r.other.map(({g,p,d})=>'<div style="--dc:'+dcolor(g)+'"><b><i class="dsw"></i>'+esc(g)+'</b>'+value('Programda',p)+value('Yapılan',d)+'</div>').join('')+'</div>';
     if(!r.goals.length&&!r.other.length)h+='<p class="hint">Bu haftada planlanmış ya da çalışılmış görev yok.</p>';
@@ -3946,21 +4006,34 @@ const DayBuild=(()=>{
     el.innerHTML='<button type="button" class="kurb'+(r?' on':'')+'" id="kur-open">'+Visual.icon(r?'done':'spark')+'<span><b>Program kur</b><small>'+(r?esc(span(r))+' kuruldu · Yeniden kur veya geri al':'Günleri seç, işlerini sıraya dizsin')+'</small></span></button>';
     $('kur-open').onclick=open;
   }
-  function open(mode,week){
-    const w=mode==='ai'&&typeof week==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(week)&&monday(week)===week&&week>=monday(today)?week:'';
-    const ui=store().ui,old=!w&&ui?.day===today&&Array.isArray(ui.days)?ui.days.filter(x=>x?.d>=today&&x.min>0):[];
-    const days=w?makeDays(workdays(w)):old.length?old:makeDays([today]),first=w||monday(days[0].d);
-    V={...prefs(),tab:mode==='ai'||old.length?'ai':'makoc',days,grid:first>addD(monday(today),7)?first:monday(today),
-      late:true,fresh:true,offFresh:!!ui?.offFresh&&!!old.length,note:old.length&&ui.note||'',off:new Set(),ai:null,plan:null,err:'',answer:'',open:new Set()};
+  function open(mode,date){
+    const valid=typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date);
+    const single=valid&&(mode==='day'||mode==='ai-day')&&date>=today;
+    const week=valid&&(mode==='ai'||mode==='week')&&monday(date)===date&&date>=monday(today);
+    const ui=store().ui,saved=ui?.day===today&&Array.isArray(ui.days)?ui.days.filter(x=>x?.d>=today&&x.min>0):[];
+    // Takvimden açıldığında seçili tarih öncelikli. Önceki taslağa ayrıca dönülebilir.
+    const list=week?workdays(date):single?[date]:null;
+    const sameDraft=saved.length&&(!list||list.length===saved.length&&list.every((d,i)=>d===saved[i].d));
+    const days=sameDraft?saved:makeDays(list||[today]),first=week?date:monday(days[0].d);
+    V={...prefs(),tab:mode==='ai'||mode==='ai-day'||sameDraft?'ai':'makoc',days,grid:first>addD(monday(today),7)?first:monday(today),
+      otherDraft:saved.length>0&&!sameDraft,late:true,fresh:true,offFresh:!!ui?.offFresh&&!!sameDraft,note:sameDraft&&ui.note||'',off:new Set(),ai:null,plan:null,err:'',answer:'',open:new Set()};
     if(days.length)V.open.add(days[0].d);
-    draw();if(old.length)auto();
+    draw();if(sameDraft)auto();
   }
   // Kitaplıktan dönünce aynı günlerle devam et. Öneri yeni kitaplığa göre yeniden hazırlanır.
   function resume(){
     if(!V||!V.days.length||V.days.some(x=>x.d<today))return open();
     V.off.clear();V.plan=null;V.top=true;if(V.ai)load(V.answer,true);else draw();
   }
-  const saveUI=()=>{const v=store();if(guided())v.prefs={pair:V.pair,adapt:V.adapt,sharePool:V.sharePool,poolOnly:V.poolOnly,shareRules:V.shareRules};v.ui=V.tab==='ai'?{day:today,days:V.days,note:V.note,offFresh:V.offFresh}:null;keep(v)};
+  const saveUI=()=>{
+    const v=store();
+    if(guided())v.prefs={pair:V.pair,adapt:V.adapt,sharePool:V.sharePool,poolOnly:V.poolOnly,shareRules:V.shareRules};
+    if(V.tab==='ai'){
+      v.ui={day:today,days:V.days,note:V.note,offFresh:V.offFresh};V.otherDraft=false;
+      if($('kur-resume'))$('kur-resume').remove();
+    }else if(!V.otherDraft)v.ui=null;
+    keep(v);
+  };
   function rowsHtml(list,on,extra){
     return list.map(r=>'<label class="kr" style="--dc:'+dcolor(r.g)+'"><input type="checkbox" data-k="'+esc(r.id)+'"'+(on?' checked':'')+'><span><b>'+esc(r.name)+'</b><small>'+
       esc([r.g||CATS[r.cat],r.src,r.n>3?r.n+' '+(r.cat==='video'?'video':'test'):'',r.sub].filter(Boolean).join(' · '))+'</small>'+
@@ -3992,17 +4065,27 @@ const DayBuild=(()=>{
     const step=x=>'<div class="kstep sm"><span>'+esc(nice(x.d))+'</span><button type="button" class="iconbtn" data-day="'+x.d+'" data-by="-1" aria-label="'+esc(nice(x.d))+' 30 dakika azalt">−</button><b class="num">'+esc(fmt(x.min))+'</b><button type="button" class="iconbtn" data-day="'+x.d+'" data-by="1" aria-label="'+esc(nice(x.d))+' 30 dakika artır">+</button></div>';
     const box=(id,on,l)=>'<label class="axchk"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+l+'</label>',hasOff=days.some(x=>isOff(x.d));
     const pb=$('panel').querySelector('#kur-sheet')?.closest('.pb'),y=pb?.scrollTop||0;
-    coachSheet('Program kur','<div id="kur-sheet" class="kurs">'+undoHtml()+daysHtml()+(days.length?
+    const rulesHtml=guided()&&(!ai||!plan)?
+      box('kur-pair',V.pair,'Videodan sonra aynı gün veya ertesi gün teste öncelik ver')+
+      box('kur-adapt',V.adapt,'Tekrarları yanlışlarıma göre dengele'):'';
+    const choices=rulesHtml+(ai?'':box('kur-late',V.late,'Geçmişten kalanları da al')+box('kur-fresh',V.fresh,'Yer kalırsa kitaplığımdan yeni iş ekle'));
+    const options=!choices?'':mkEnabled('home')?
+      '<details id="kur-options"'+(V.optionsOpen?' open':'')+'><summary>Plan tercihleri</summary>'+choices+'</details>':
+      '<div class="ktime">'+choices+'</div>';
+    const other=V.otherDraft?'<button type="button" id="kur-resume" class="btn sm">Yarım kalan yapay zekâ planına dön</button>':'';
+    const noDays=!workdays(monday(today)).length&&V.grid===monday(today)?
+      'Bu hafta yalnızca telafi günü kaldı. Gelecek haftayı ya da takvimden bir gün seç.':'Takvimden en az bir gün seç.';
+    coachSheet('Program kur','<div id="kur-sheet" class="kurs">'+undoHtml()+other+daysHtml()+(days.length?
       '<div class="ktime"><span>'+(one?days[0].d===today?'Bugün daha ne kadar çalışacaksın?':esc(nice(days[0].d))+' ne kadar çalışacaksın?':'Günde ne kadar çalışacaksın?')+'</span><div class="kstep"><button type="button" class="iconbtn" id="kur-less" aria-label="30 dakika azalt">−</button><b class="num" aria-live="polite">'+(same?esc(fmt(base)):'Güne göre')+'</b><button type="button" class="iconbtn" id="kur-more" aria-label="30 dakika artır">+</button></div>'+
       '<div class="coach-actions">'+chip(S.target*60,'Hedefim')+(A.worked>=3?chip(A.perWorked,'Ortalamam'):'')+'</div>'+
       (one?'':'<details class="kdays"'+(V.daysOpen?' open':'')+'><summary>Günleri ayrı ayarla</summary>'+days.map(step).join('')+'</details>')+'</div>'+
       '<div class="seg" role="group" aria-label="Öneri kaynağı"><button type="button" data-tab="makoc" aria-pressed="'+!ai+'">Makoç önersin</button><button type="button" data-tab="ai" aria-pressed="'+ai+'">Yapay zekâ önersin</button></div>'+
-      (guided()&&(!ai||!plan)?'<div class="ktime">'+box('kur-pair',V.pair,'Video sonrası aynı gün veya ertesi gün testlere öncelik ver')+box('kur-adapt',V.adapt,'Tekrarları yanlışlarıma göre dengele')+
-        '<p class="hint">Öneri taslak olarak kalır. '+(ai?'Neyi paylaşacağını önce “Metni gör” ile inceleyebilirsin.':'Sıra ve zaman uygunsa kitaplığımdan eşleşen testler seçilir.')+'</p></div>':'')+
-      (ai?(plan?'<button type="button" class="linkbtn" id="kur-again">Başka bir cevap al</button>':(hasOff?box('kur-off',V.offFresh,'Telafi gününe ('+esc(dayName(days.find(x=>isOff(x.d)).d))+') de yeni iş koyabilir'):'')+aiHtml(box)):
-        box('kur-late',V.late,'Geçmişten kalanları da al')+box('kur-fresh',V.fresh,'Yer kalırsa kitaplığımdan yeni iş ekle')+(hasOff&&V.fresh?box('kur-off',V.offFresh,'Telafi gününe ('+esc(dayName(days.find(x=>isOff(x.d)).d))+') de yeni iş koy'):'')+(V.fresh?libHtml():''))+
+      options+
+      (hasOff&&(ai?!plan:V.fresh)?box('kur-off',V.offFresh,'Telafi gününe ('+esc(dayName(days.find(x=>isOff(x.d)).d))+') de yeni iş ekle'):'')+
+      (ai?(plan?'<button type="button" class="linkbtn" id="kur-again">Başka bir cevap al</button>':
+        '<p class="hint">Paylaşmadan önce “Metni gör” ile içeriği inceleyebilirsin.</p>'+aiHtml(box)):V.fresh?libHtml():'')+
       (plan?'<div id="kur-list">'+listHtml(plan,f)+'</div>':'')+
-      (desk?'<p class="hint">Konu Havuzu’na aktardığında yalnız seçtiğin yeni çalışmalar B taslağına gider. A ile karşılaştırabilirsin. Mevcut görevlerin tarihleri ve sırası değişmez.</p>':''):'<p class="hint">Takvimden en az bir gün seç.</p>')+'</div>',
+      (desk?'<p class="hint">Konu Havuzu’na aktardığında yalnız seçtiğin yeni çalışmalar B taslağına gider. A ile karşılaştırabilirsin. Mevcut görevlerin tarihleri ve sırası değişmez.</p>':''):'<p class="hint">'+noDays+'</p>')+'</div>',
       plan?(desk?'<button class="btn" type="button" id="kur-desk">B taslağına al</button>':fresh.length?mkPoolButton():'')+'<button class="btn primary" id="kur-apply" '+(f.changes||one&&f.rows.length?'':' disabled')+'>Takvime uygula</button>':'');
     $('kur-sheet').closest('.pb').scrollTop=V.top?0:y;V.top=false;
     const all=(q,fn)=>$('panel').querySelectorAll(q).forEach(fn);
@@ -4010,6 +4093,8 @@ const DayBuild=(()=>{
     const changed=()=>{V.off.clear();V.plan=null;saveUI();if(ai&&V.ai&&V.days.length)load(V.answer,true);else draw()};
     const clamp=m=>Math.min(960,Math.max(STEP,m)),setAll=m=>{days.forEach(x=>{x.min=clamp(x.d===today&&!one?Math.round((m-worked())/STEP)*STEP:m)});changed()};
     const choose=list=>{const old=new Map(days.map(x=>[x.d,x]));V.days=makeDays(list).map(x=>old.get(x.d)||x);if(!V.days.some(x=>V.open.has(x.d)))V.open=new Set(V.days.slice(0,1).map(x=>x.d));changed()};
+    if($('kur-resume'))$('kur-resume').onclick=()=>open();
+    if($('kur-options'))$('kur-options').ontoggle=e=>{if(e.target.isConnected)V.optionsOpen=e.target.open};
     if($('kur-undo'))$('kur-undo').onclick=undo;
     all('[data-pick]',b=>b.onclick=()=>{const d=b.dataset.pick,list=days.map(x=>x.d);choose(list.includes(d)?list.filter(x=>x!==d):[...list,d])});
     all('[data-quick]',b=>b.onclick=()=>{const list=quick()[b.dataset.quick][1];if(list[0]<V.grid)V.grid=monday(today);choose(list)});
@@ -4167,8 +4252,9 @@ const Library=(()=>{
     const G=groups(L.filter(s=>ft==='all'||s.type===ft));
     $('progview').innerHTML='<div class="pv">'+progHead()+
       (back?'<div class="ktback"><span>Seçimin bitince programa devam et.</span><button type="button" class="btn sm primary" id="kt-back">Program kur’a dön</button></div>':'')+
-      '<div class="src-actions"><h3 class="psec">Kitaplığım <span class="m num">'+L.length+'</span></h3><button type="button" class="btn sm" id="kt-add">+ Kaynak seç</button></div>'+
-      (L.length?'<p class="hint ktinfo">Program kur bu listedeki kaynakları kullanır. Yapay zekâya ayrıca Konu Havuzu’ndan seçtiklerini gönderebilirsin. Çıkarmak için yıldıza dokun.</p>'+chips('kt-ft',L,ft)+
+      (mkEnabled('home')?'<div class="mk-library"><button type="button" class="btn sm primary" id="kt-add">'+Visual.icon('plus')+' Kaynak seç</button>'+mkButton('books','pdf','PDF kitaplığı')+'</div>':
+      '<div class="src-actions"><h3 class="psec">Kitaplığım <span class="m num">'+L.length+'</span></h3><button type="button" class="btn sm" id="kt-add">+ Kaynak seç</button></div>')+
+      (L.length?'<p class="hint ktinfo">Programın bu kaynaklarla hazırlanır. Listeden çıkarmak için yıldıza dokun.</p>'+chips('kt-ft',L,ft)+
         G.map(([g,a])=>'<section class="box ktg"><h3><i class="dsw" style="--dc:'+dcolor(g)+'"></i>'+esc(g)+' <span class="m num">'+a.length+'</span></h3>'+
           a.map(s=>srcStat(s,st,dd,RM)).sort((x,y)=>(x.nd>=x.n)-(y.nd>=y.n)||order[x.s.type]-order[y.s.type]||(y.last>x.last?1:y.last<x.last?-1:0)).map(row).join('')+'</section>').join('')
         :'<div class="empty"><b>Kitaplığın boş</b><br>Kullandığın kitapları ve video listelerini seç. Program yalnızca onlardan hazırlanır.</div>')+
@@ -4481,7 +4567,7 @@ const YksLab=(()=>{
   }
   document.addEventListener('click',e=>{
     const id=e.target.closest('[data-yks]')?.dataset.yks;
-    if(id&&Object.hasOwn(screens,id))screens[id][2]();
+    if(id)openShortcut(id);
   });
 
   // Bitirme tarihinin tekrar çözüldükçe ileri kaymasını engelle.
@@ -5456,7 +5542,9 @@ const YksLab=(()=>{
     }
     draw(sample);
   }
-  return {menu,launch,reminders,zeroCounts,tagQuestion,examData,potential,splitAnswers,consistent,simulate,checkpoints,quizPool,ready,weekends};
+  const shortcuts=()=>Object.entries(screens).map(([id,[label,hint]])=>[id,label,hint]);
+  const openShortcut=id=>{if(Object.hasOwn(screens,id))screens[id][2]()};
+  return {menu,launch,shortcuts,openShortcut,reminders,zeroCounts,tagQuestion,examData,potential,splitAnswers,consistent,simulate,checkpoints,quizPool,ready,weekends};
 })();
 
 /* Makoç • Takvim ve raporlar için çevrimdışı SVG bileşenleri */
@@ -5519,9 +5607,12 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     pdf:['M12 6v15M2 4c4-1 7 0 10 2 3-2 6-3 10-2v15c-4-1-7 0-10 2-3-2-6-3-10-2Z'],
     circle:['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z'],
     gor:['M12 3v18','M21 12a9 9 0 1 0-9 9V3a9 9 0 0 1 9 9 9 9 0 0 1-9 9'],
+    search:['M16 16l5 5','M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Z'],
+    more:['M5 12h.01M12 12h.01M19 12h.01'],
+    sort:['M4 6h16M4 12h11M4 18h6'],
     plus:['M5 12h14M12 5v14'],left:['m14.5 5-7 7 7 7'],right:['m9.5 5 7 7-7 7']
   };
-  const alias={gd:'den',rut:'repeat',tek:'bell',mak:'clock',aix:'spark',hes:'steps',ai:'spark'};
+  const alias={newcoach:'settings',gd:'den',rut:'repeat',tek:'bell',mak:'clock',aix:'spark',hes:'steps',ai:'spark'};
   function icon(name){
     const [line,shade,fillOnly]=shapes[alias[name]||name]||shapes.circle;
     return `<svg class="vi" aria-hidden="true" viewBox="0 0 24 24">${shade?`<path fill="currentColor" fill-opacity=".15" ${fillOnly?'stroke="none"':''} d="${shade}"/>`:''}<path d="${line}"/></svg>`;
@@ -5585,7 +5676,7 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     </div><div class="vstrip">${planning?`<span>${icon('done')} Çalışılan <b>${fmt(done)}</b></span>`:`<span>${icon('clock')} Plan <b>${fmt(plan)}</b></span>`}${tasks}</div>`;
   }
   // Uygulama modunda görev eklenmez; boş gün Planlama'ya nasıl geçileceğini söyler.
-  function empty(mode){
+  function empty(mode,simple=false,canPlan=false){
     const planning=mode==='plan';
     if(classic)return '<div class="empty">Bu gün için görev yok. '+(planning?'Sağ alttaki + ile görev ekleyebilirsin.':'Program hazırlamak için halkaya iki kez dokun.')+'</div>';
     return `<div class="vempty">
@@ -5602,7 +5693,10 @@ function bars(vals,labels,goal,nowIdx,fmtv){
          <path d="m100 65 20-32 11 7-20 32Z" fill="var(--mark)"/>
          <path d="m106 61 15-23" stroke="var(--sheet)" opacity=".55"/>
         </g></svg>
-      <b>Bu gün için görev yok</b>${planning?`<button class="btn primary" id="vadd">${icon('plus')} Görev ekle</button>`:
+      <b>Bu gün için görev yok</b>${simple?`<div class="mk-empty">
+        <button class="btn primary" data-mk="add">${icon('plus')} Görev ekle</button>
+        ${canPlan?'<button class="btn" data-mk="plan">Program kur</button>':''}
+      </div>`:planning?`<button class="btn primary" id="vadd">${icon('plus')} Görev ekle</button>`:
       '<span>Program hazırlamak için halkaya iki kez dokun.</span>'}</div>`;
   }
 
@@ -7021,7 +7115,7 @@ function mkWeeklyAdvice(){
   if(!focus){
     const last=Object.entries(prev.by).filter(([,r])=>r.d>0).sort((a,b)=>b[1].d-a[1].d)[0];
     advice=last?'Geçen hafta '+last[0]+' için '+fmt(last[1].d)+' ayırdın. Bu süreyi ilk haftalık hedefin olarak deneyebilirsin.':
-      'Hafta ekranında bir derse hedef koy. Çalıştıkça planında ne kadar eksik kaldığını burada göreceksin.';
+      'Bir ders için haftalık süre belirle. Kalan süreyi burada görebilirsin.';
   }else if(focus.gap>0){
     const donor=tracked.filter(x=>x.gap<0&&x.plan>0).sort((a,b)=>Math.min(-b.gap,b.plan)-Math.min(-a.gap,a.plan))[0];
     const n=Math.min(60,focus.gap,donor?Math.min(-donor.gap,donor.plan):Infinity);
@@ -7057,7 +7151,7 @@ function mkSimulation(){
   }
   if(!rows.length){
     coachSheet('YKS simülasyonu','<p>'+(finished?'Seçili kaynakları bitirdiğin ders sayısı '+finished+'. ':'')+
-      'Bitiş hesabı için Hafta ekranından kalan süresi bilinen bir soru bankası veya video kaynağı seç.</p>'+
+      'Bitiş tarihini görmek için haftalık ders hedeflerinde kalan süresi bilinen bir soru bankası veya video kaynağı seç.</p>'+
       (excluded.length?'<p class="hint">Süresi eksik veya boş kaynaklar · '+esc(excluded.join(', '))+'</p>':'')+
       (ongoing?'<p class="hint">Devam eden kamp varsa yeni dersler yayımlandıkça hesap değişir.</p>':''));
     return;
@@ -9300,14 +9394,14 @@ function mkPool(start=monday(today)){
 }
 
 // Yerel arayüz tercihleri. Kapatmak günlük, rutin ve kitap kayıtlarına dokunmaz.
-const mkFeatures={home:'Yeni menü ve düzenleme kısayolları',pool:'Konu Havuzu',plan:'Akıllı plan önerileri',mastery:'Konu hâkimiyeti',simulation:'YKS simülasyonu',practice:'Yanlış denemesi',advice:'Haftalık koç önerileri'};
+const mkFeatures={home:'Sade menü ve düzenleme kısayolları',pool:'Konu Havuzu',plan:'Akıllı plan önerileri',mastery:'Konu hâkimiyeti',simulation:'YKS simülasyonu',practice:'Yanlış denemesi',advice:'Haftalık koç önerileri'};
 const mkPreferences=(()=>{try{return JSON.parse(localStorage.getItem('mk-features-v1'))||{}}catch{return {}}})();
 function mkEnabled(k){
   return !Visual.classic && mkPreferences.enabled!==false && mkPreferences[k]!==false;
 }
 function mkPrefsHtml(){
   const row=(k,v)=>'<label class="mq-choice"><input type="checkbox" data-mk-setting="'+k+'" '+(mkPreferences[k]!==false?'checked':'')+'> '+v+'</label>';
-  return '<div id="mk-prefs">'+row('enabled','Yeni Makoç')+
+  return '<div id="mk-prefs">'+row('enabled','Koç özellikleri')+
     '<p class="hint">Kapatırsan önceki menü ve takvim geri gelir. Derslerin, havuzun ve onayladığın görevler korunur. Tercihler bu cihazda saklanır.</p>'+
     '<p class="hint" id="mk-classic-note">Bu özellikler için Görünüm bölümündeki klasik düzeni kapat.</p>'+
     Object.entries(mkFeatures).map(([k,v])=>row(k,v)).join('')+
@@ -9332,12 +9426,17 @@ function mkWirePrefs(){
 function mkLink(action,icon,label,desc=''){
   return '<button type="button" class="mk-link" data-mk="'+action+'">'+Visual.icon(icon)+'<span><b>'+esc(label)+'</b>'+(desc?'<small>'+esc(desc)+'</small>':'')+'</span>'+Visual.icon('right')+'</button>';
 }
+function mkButton(action,icon,label,cls=''){
+  return '<button type="button" data-mk="'+action+'" class="btn sm '+cls+'">'+Visual.icon(icon)+esc(label)+'</button>';
+}
 function mkNav(){
   const modern=mkEnabled('home'),tab=v=>document.querySelector('#tbin [data-v="'+v+'"]');
   if(!modern&&view==='mentor')view='cal';
+  document.body.classList.toggle('mk-simple',modern);
   $('mentorview').hidden=view!=='mentor';
-  const labels=modern?['Bugün','Program','Kaynaklar','Analiz']:['Takvim','Hafta','İlerleme','Deneme'];
-  const icons=modern?['cal','plan','sb','week']:['cal','week','prog','den'];
+  $('mk-find').hidden=!modern||view==='makonu';
+  const labels=modern?['Bugün','Plan','Kaynaklar','Deneme']:['Takvim','Hafta','İlerleme','Deneme'];
+  const icons=modern?['cal','plan','sb','den']:['cal','week','prog','den'];
   if($('tbin').dataset.mk!==String(modern)){
     $('tbin').dataset.mk=String(modern);
     ['cal','week','prog','den','mentor'].forEach((v,i)=>{
@@ -9347,78 +9446,192 @@ function mkNav(){
   tab('mentor').hidden=!modern||view==='makonu';
   tab('makonu').hidden=!Makonu.practiceEnabled()||(modern&&view!=='makonu');
   const root=$('mk-tools'),z=[];
-  if(view==='week'){
-    if(mkEnabled('pool'))z.push(mkLink('pool','sb','Konu Havuzu',mkPoolSummary()||'Ders ve rutin seç, haftana dağıt'));
+  if(modern&&view==='week'){
+    const past=reportStart()<monday(today);
+    if(past)z.push(mkButton('manual','cal','Takvimi düzenle'));
+    else{
+      if(mkEnabled('plan'))z.push(mkButton('plan','plan','Program kur','primary'));
+      if(mkEnabled('pool'))z.push(mkButton('pool','sb','Konu Havuzu'));
+      if(!z.length)z.push(mkButton('manual','ser','Takvimi düzenle'));
+    }
+    z.push('<button type="button" class="btn sm" data-mk="tools" aria-label="Diğer plan araçları" title="Diğer plan araçları">'+Visual.icon('more')+'</button>');
+  }else if(!modern&&view==='week'){
+    if(mkEnabled('pool'))z.push(mkLink('pool','sb','Konu Havuzu',mkPoolSummary()));
     if(mkEnabled('plan'))z.push(mkLink('plan','plan','Program kur','Kendin düzenle veya öneri al'));
-  }
-  if(view==='den'){
+    if(mkEnabled('advice'))z.push(mkLink('advice','spark','Haftalık öneri'));
+  }else if(!modern&&view==='den'){
     if(mkEnabled('mastery'))z.push(mkLink('mastery','pie','Konu hâkimiyeti'));
     if(mkEnabled('simulation'))z.push(mkLink('simulation','prog','YKS simülasyonu'));
+    if(mkEnabled('practice')&&Makonu.practiceEnabled())z.push(mkLink('practice','makonu','Yanlış denemesi'));
   }
-  if(!modern&&view==='week'&&mkEnabled('advice'))z.push(mkLink('advice','spark','Haftalık öneri'));
-  if(!modern&&view==='den'&&mkEnabled('practice')&&Makonu.practiceEnabled())z.push(mkLink('practice','makonu','Yanlış denemesi'));
   root.hidden=!z.length;root.innerHTML=z.join('');
 }
 function mkHome(){
-  const root=$('mk-home');
-  root.hidden=calMode!=='plan'||!mkEnabled('home');
-  root.innerHTML=root.hidden?'':`<div class="mk-line">
-    <button data-mk="plan">${Visual.icon('plan')} Program kur</button>
-    ${mkEnabled('pool')?'<button data-mk="pool">'+Visual.icon('sb')+' Konu Havuzu</button>':''}
-    ${Makonu.practiceEnabled()?'<button data-mk="makonu">'+Visual.icon('makonu')+' Makonu</button>':''}
-  </div>`;
+  const root=$('mk-home'),edit=calMode==='plan';
+  root.hidden=!mkEnabled('home');
+  root.innerHTML=root.hidden?'':edit?mkButton('tools','more','Araçlar')+mkButton('finish','done','Bitti','primary'):mkButton('manual','ser','Düzenle');
 }
 function mkMentor(){
-  const link=mkLink,enabled=mkEnabled,exam=mkExamMode();
+  const exam=mkExamMode(),questions=Makonu.practiceEnabled(),n=Makonu.count();
   const section=(title,items)=>items.some(Boolean)?'<section><h3>'+title+'</h3><div class="mk-group">'+items.filter(Boolean).join('')+'</div></section>':'';
-  $('mentorview').innerHTML=`<div class="mk-cap"><h2>Koçum</h2><button class="btn sm" data-mk="options">Özelleştir</button></div>
-   <button class="btn sm" data-mk="examMode" aria-pressed="${exam}">${exam?'Sınav modundan çık':'Sınav dönemine geç'}</button>
-   ${exam?mkExamFocus()+section('Sınav çalışmaları',[
-     link('examLog','den','Deneme analizi','Sonuçları ve net değişimini gör'),
-     enabled('practice')&&Makonu.practiceEnabled()&&link('practice','den','Yanlış denemesi','Kayıtlı soruları yeniden çöz'),
-     enabled('mastery')&&link('mastery','pie','Eksik konular','Konu hâkimiyetini gözden geçir'),
-     link('reviews','bell','Tekrarlar')
-   ]):''}
-   ${!exam&&enabled('advice')?'<div class="mk-advice"><b>'+Visual.icon('spark')+' Bu hafta</b><p>'+mkWeeklyAdvice()+'</p><button data-mk="goals" class="btn sm">Hedefleri düzenle</button></div>':''}
-   <div class="mk-groups">${section('Programım',[
-      enabled('plan')&&link('rescue','spark','Günü kurtar','Kalan süreye göre görevleri gözden geçir'),
-      enabled('pool')&&link('closeWeek','week','Haftayı kapat','Kalan işleri yeni haftanın taslağına al'),
-      link('manual','ser','Elle planla','Takvimde ekle, düzenle, taşı'),
-      enabled('pool')&&link('pool','sb','Konu Havuzu','Derslerini haftaya yerleştir'),
-      link('plan','plan','Program kur','Günleri ve süreleri belirle'),
-      enabled('plan')&&link('ai','spark','Yapay zekâ ile planla','Verileri kopyala, yanıtı önizle ve seç'),
-      DayBuild.canUndo()&&link('undo','repeat','Son programı geri al')
-    ])}${section('İlerlemem',[
-      link('efficiency','week','Kaynak verimliliği','Süre, yanlış ve son dört haftadaki değişim'),
-      !exam&&enabled('mastery')&&link('mastery','pie','Konu hâkimiyeti','Eksiklerini bul ve tekrar ekle'),
-      enabled('simulation')&&link('simulation','prog','YKS simülasyonu','Saatleri değiştir, bitiş tarihlerini karşılaştır'),
-      !exam&&link('reviews','bell','Tekrarlar'),link('progress','week','Ders ilerlemesi')
-    ])}${section('Soru defterim',[
-      Makonu.practiceEnabled()&&link('makonu','makonu','Makonu',Makonu.count()+' soru tekrar bekliyor'),
-      !exam&&enabled('practice')&&Makonu.practiceEnabled()&&link('practice','den','Yanlış denemesi','Kayıtlı sorularından deneme oluştur'),
-      link('books','pdf','PDF kitaplığı')
-    ])}</div>`;
+  $('mentorview').innerHTML='<div class="mk-cap"><h2>Koçum</h2><button class="btn sm" data-mk="examMode" aria-pressed="'+exam+'">'+(exam?'Sınav modundan çık':'Sınav moduna geç')+'</button></div>'+
+   (exam?mkExamFocus():mkEnabled('advice')?'<div class="mk-advice"><b>'+Visual.icon('spark')+' Haftalık öneri</b><p>'+mkWeeklyAdvice()+'</p><button data-mk="goals" class="btn sm">Hedefleri düzenle</button></div>':'')+
+   '<div class="mk-groups">'+section('Soru ve tekrar',[
+      exam&&mkLink('examLog','den','Deneme sonuçları'),
+      questions&&mkLink('makonu','makonu','Makonu',n?n+' soru tekrar bekliyor':'Soru defterini aç'),
+      questions&&mkEnabled('practice')&&mkLink('practice','den','Yanlış denemesi','Kayıtlı sorularını yeniden çöz'),
+      mkLink('reviews','bell','Tekrarlar')
+   ])+section('Gelişimim',[
+      mkEnabled('mastery')&&mkLink('mastery','pie','Konu hâkimiyeti','Eksik konuları gör ve tekrar ekle'),
+      mkLink('efficiency','week','Kaynak verimliliği','Son dört haftadaki süre ve yanlışlar'),
+      mkEnabled('simulation')&&mkLink('simulation','prog','YKS simülasyonu','Tahmini bitiş tarihlerini karşılaştır')
+   ])+'</div>';
 }
-document.addEventListener('click',e=>{
-  const b=e.target.closest('#mk-home [data-mk],#mk-tools [data-mk],#mentorview [data-mk]');
-  if(!b)return;
+// Plan sekmesinde gösterilen haftayı, takvimde ise seçili günü esas al.
+function mkWeek(){
+  return view==='week'?reportStart():monday(view==='cal'?cur:today);
+}
+function mkPlanTools(){
+  const cal=view==='cal',week=mkWeek(),now=monday(today),plan=mkEnabled('plan'),pool=mkEnabled('pool');
+  const items=[
+    !cal&&week>=now&&(plan||pool)&&mkLink('manual','ser','Takvimi düzenle','Görev ekle, taşı veya değiştir'),
+    cal&&plan&&cur>=today&&mkLink('plan','plan','Program kur'),
+    cal&&pool&&week>=now&&mkLink('pool','sb','Konu Havuzu'),
+    week>=now&&plan&&mkLink('ai','spark','Yapay zekâ ile planla'),
+    week===now&&plan&&(!cal||cur!==today||!viewTasks(today).some(t=>!t.done))&&mkLink('rescue','clock','Günü kurtar','Bugünün kalan süresine göre planla'),
+    week===now&&mkLink('priority','flag','Bugünü önceliklendir'),
+    mkLink('routines','repeat','Rutin görevler'),
+    pool&&week<=now&&mkLink('closeWeek','week','Haftayı kapat','Kalanları bir sonraki haftaya aktar'),
+    DayBuild.canUndo()&&mkLink('undo','repeat','Son programı geri al'),
+    cal&&mkLink('shift','right','Günleri kaydır','Bitmemiş görevleri bir gün ileri taşı')
+  ];
+  coachSheet('Plan araçları','<div class="mk-group">'+items.filter(Boolean).join('')+'</div>'+
+    (cal?'<p class="hint">Görevi kopyalamak için basılı tutup sürükle. Taşımak için iki kez dokunup sürükle.</p>':''));
+}
+function mkSettingsSection(id){
+  openSettings();
+  const el=$('sec-'+id)?.closest('details');
+  if(el){el.open=true;requestAnimationFrame(()=>el.scrollIntoView({block:'start'}))}
+}
+function mkWeekPanel(key){
+  const start=mkWeek();
+  view='week';navigateReport(start);
+  $('week-sections')?.querySelector('[data-panel-key="'+key+'"]')?.click();
+  scrollTo({top:0});
+}
+function mkEditDay(add){
+  const week=mkWeek();
+  if(view!=='cal'&&!(view==='week'&&monday(cur)===week))cur=week===monday(today)?today:week;
+  weekStart=week;monthCur=cur.slice(0,7);
+  const jump=view!=='cal';
+  view='cal';
+  if(calMode!=='plan')setCalMode('plan');else render();
+  if(jump)scrollTo({top:0});
+  if(add)openAdd();
+}
+function mkSourceTab(tab){
+  pvInit();PV.src=PV.g=null;PV.tab=tab;view='prog';pvSave();render();scrollTo({top:0});
+}
+function mkBuild(ai){
+  if(view==='week'&&mkEnabled('home'))return DayBuild.open(ai?'ai':'week',mkWeek());
+  if(view==='cal'&&cur>=today)return DayBuild.open(ai?'ai-day':'day',cur);
+  if(ai)DayBuild.openAI();else DayBuild.open();
+}
+function mkRun(action){
   const actions={
-    add:()=>openAdd(),examMode:mkExamSwitch,examLog:()=>{view='den';render();scrollTo({top:0})},
-    closeWeek:()=>mkCloseWeek(),efficiency:mkEfficiency,
-    manual:()=>{view='cal';if(calMode!=='plan')setCalMode('plan');else render();scrollTo({top:0})},
-    pool:()=>mkPool(view==='week'?reportStart():monday(cur)),plan:()=>DayBuild.open(),ai:()=>DayBuild.openAI(),
-    rescue:()=>mkRescue(),undo:()=>mkUndoPlan(),goals:()=>openWeekTargets(today),reviews:()=>openNotif(),
+    add:()=>mkEditDay(true),manual:()=>mkEditDay(false),finish:()=>setCalMode('apply'),
+    tools:mkPlanTools,shift:()=>shiftDays(cur),priority:()=>openSchedule(),
+    examMode:mkExamSwitch,examLog:()=>{view='den';render();scrollTo({top:0})},
+    examAdd:()=>{view='den';render();$('denview').querySelector('#dkind [data-v=g]').click();$('dman').click()},
+    closeWeek:()=>mkCloseWeek(mkWeek()),efficiency:mkEfficiency,
+    pool:()=>mkPool(mkWeek()),
+    plan:()=>mkBuild(false),ai:()=>mkBuild(true),
+    rescue:()=>mkRescue(),undo:()=>mkUndoPlan(),goals:()=>mkWeekPanel('goals'),
+    report:()=>mkWeekPanel('report'),reviews:()=>openNotif(),
     makonu:()=>Makonu.open('/'),books:()=>Books.open(),practice:()=>mkPractice(),
     advice:()=>coachSheet('Bu hafta',mkWeeklyAdvice()),mastery:()=>mkMastery(),simulation:()=>mkSimulation(),
-    progress:()=>{pvInit();PV.src=PV.g=null;PV.tab='konu';view='prog';pvSave();render();scrollTo({top:0})},
-    options:()=>{openSettings();const el=$('sec-newcoach').closest('details');el.open=true;el.scrollIntoView({block:'nearest'})}
+    library:()=>Library.open(false),
+    progress:()=>mkSourceTab('konu'),catalog:()=>mkSourceTab('kay'),
+    options:()=>mkSettingsSection('newcoach'),theme:()=>mkSettingsSection('gor'),
+    timing:()=>mkSettingsSection('plan'),backup:()=>mkSettingsSection('hes'),
+    focus:()=>mkSettingsSection('mak'),routines:()=>mkSettingsSection('rut'),intervals:()=>mkSettingsSection('tek')
   };
-  actions[b.dataset.mk]?.();
+  if(!Object.hasOwn(actions,action))return;
+  if(!$('sheetwrap').hidden)closeSheet();
+  actions[action]();
+}
+function mkFind(){
+  const questions=Makonu.practiceEnabled(),week=mkWeek(),now=monday(today);
+  const items=[
+    ['add','plus','Görev ekle','yeni iş'],
+    ['manual','ser','Takvimi düzenle','taşı kopyala günleri kaydır'],
+    mkEnabled('plan')&&week>=now&&['plan','plan','Program kur','plan oluştur'],
+    mkEnabled('pool')&&week>=now&&['pool','sb','Konu Havuzu','haftalık plan'],
+    ['examAdd','den','Deneme sonucu gir','elle karne net'],
+    ['goals','flag','Haftalık ders hedefleri','ders saati hedefleri düzenle'],
+    questions&&['makonu','makonu','Makonu','soru defteri yanlışlar'],
+    ['tools','plan','Plan araçları','önceliklendir'],
+    mkEnabled('plan')&&week>=now&&['ai','spark','Yapay zekâ ile planla','chatgpt claude program'],
+    mkEnabled('plan')&&['rescue','clock','Günü kurtar','bugün kalan süre'],
+    mkEnabled('pool')&&week<=now&&['closeWeek','week','Haftayı kapat','kalanlar'],
+    ['report','week','Haftalık rapor','dersler analiz'],
+    ['library','sb','Kitaplığım','kaynaklar kitap seç'],
+    ['catalog','sb','Kaynak kataloğu','katalog kitaplar videolar'],
+    ['books','pdf','PDF kitaplığı','kitap yükle'],
+    ['progress','prog','Ders ilerlemesi','konular'],
+    ['reviews','bell','Tekrarlar','bildirim'],
+    ['examLog','den','Deneme sonuçları','analiz karne yükle'],
+    questions&&mkEnabled('practice')&&['practice','den','Yanlış denemesi','soru'],
+    mkEnabled('mastery')&&['mastery','pie','Konu hâkimiyeti','eksikler'],
+    ['efficiency','week','Kaynak verimliliği','istatistik'],
+    mkEnabled('simulation')&&['simulation','prog','YKS simülasyonu','bitiş tarihi'],
+    ['routines','repeat','Rutin görevler','tekrarlı görev'],
+    ['intervals','bell','Tekrar aralıkları','hatırlatıcı'],
+    ['timing','clock','Plan ve süreler','ayarlar video hızı günlük hedef'],
+    ['theme','gor','Görünüm','ayarlar tema karanlık aydınlık animasyon'],
+    ['options','settings','Menü ve özellikler','ayarlar özelleştir eski düzen'],
+    ['backup','hes','Hesap ve yedek','ayarlar google yedekle geri yükle'],
+    ['focus','clock','Makrono','odak kronometre'],
+    ...YksLab.shortcuts().map(([id,label,hint])=>['yks-'+id,'spark',label,hint])
+  ].filter(Boolean);
+  coachSheet('Menüde ara','<div class="mk-search">'+Visual.icon('search')+'<input id="mk-lookup" type="search" placeholder="Görev, geometri, yedek…" aria-label="Menüde ara" autocomplete="off"></div><div id="mk-results"></div>');
+  const field=$('mk-lookup'),results=$('mk-results');
+  function show(){
+    const words=mkFold(field.value).split(' ');
+    const matches=field.value.trim()?items.filter(([,,label,tags])=>{
+      const text=mkFold(label+' '+tags);
+      return words.every(w=>text.includes(w));
+    }):items.slice(0,6);
+    results.innerHTML=matches.length?'<div class="mk-group">'+matches.map(([id,icon,label])=>
+      mkLink(id,icon,label)).join('')+'</div>':'<p class="hint" role="status">Sonuç bulunamadı. Başka bir kelime dene.</p>';
+    results.parentElement.scrollTop=0;
+  }
+  field.oninput=show;
+  field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)results.querySelector('button')?.click()};
+  show();field.focus({preventScroll:true});
+}
+$('mk-find').innerHTML=Visual.icon('search');
+$('mk-find').onclick=mkFind;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-mk]');
+  if(!b)return;
+  const key=b.dataset.mk;
+  if(key.startsWith('yks-')){closeSheet();YksLab.openShortcut(key.slice(4));return}
+  mkRun(key);
 });
 
+function renderModeTip(planning){
+  // Planlama şeridi; Uygulama'da yalnızca ilk kez, modun nasıl değiştiğini anlatan bir ipucu.
+  let tip=false;try{tip=!planning&&localStorage.getItem('mk-mode-tip')!=='1'}catch(e){}
+  const pm=$('pmode');pm.hidden=!planning&&!tip;pm.classList.toggle('tip',tip);
+  pm.innerHTML=planning?'<span class="pmode-t"><b>Planlama modu</b><small>Dokun: düzenle</small></span><button type="button" class="btn sm" id="pshift" aria-label="Bu günden itibaren bitmemiş görevleri bir gün ileri kaydır">Günleri kaydır</button><button type="button" class="btn sm" id="pmode-done">Bitti</button>':
+    tip?'<span class="pmode-t"><b>Yeni: iki mod</b><small>Program hazırlamak için halkaya iki kez dokun. Uygulamada görevlere dokunup süreyi girersin.</small></span><button type="button" class="btn sm" id="pmode-done">Tamam</button>':'';
+  if(planning)$('pshift').onclick=()=>shiftDays(cur);
+  if(!pm.hidden)$('pmode-done').onclick=()=>{if(planning)setCalMode('apply');else{try{localStorage.setItem('mk-mode-tip','1')}catch(e){}render()}};
+}
 function renderDay(){
   renderCarry();try{planBar()}catch(e){}renderHead();try{INSTALL_UI()}catch(e){}
-  const planning=calMode==='plan';
+  const planning=calMode==='plan',simple=mkEnabled('home');
   const ts=viewTasks(cur),done=ts.reduce((a,t)=>a+spent(t),0),plan=ts.reduce((a,t)=>a+(+t.dk||0),0),rest=wdN(cur)===+(S.off??6),goal=rest&&!planning?plan:S.target*60;
   const previous=_dprev?.date===cur?_dprev.ratio:0;
   _dprev={date:cur,ratio:goal?Math.min(1,(planning?plan:done)/goal):0};
@@ -9434,23 +9647,23 @@ function renderDay(){
     ring.setAttribute('aria-label',(planning?'Plan, günlük hedefin yüzde '+pct+'i':'Günlük hedefin yüzde '+pct+'i tamamlandı')+'. '+(planning?'Planlama':'Uygulama')+' modu. Haftalık ders hedeflerini açar; mod değiştirme düğmesi orada.')}
   if(planning&&cur===today&&ts.some(t=>!t.done)){
     const strip=$('sum').querySelector('.vstrip');
-    (strip||$('sum')).insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day" aria-label="Bugün için önceliklendir">'+Visual.icon('spark')+(strip?' Önceliklendir':' Bugün için önceliklendir')+'</button>');
-    $('coach-day').onclick=()=>openSchedule();
+    const rescue=simple&&mkEnabled('plan');
+    (strip||$('sum')).insertAdjacentHTML('beforeend','<button class="btn sm" id="coach-day" aria-label="'+(rescue?'Günü kurtar':'Bugün için önceliklendir')+'">'+Visual.icon('spark')+(rescue?' Günü kurtar':strip?' Önceliklendir':' Bugün için önceliklendir')+'</button>');
+    $('coach-day').onclick=()=>rescue?mkRescue():openSchedule();
   }
   if(planning)renderWarmTests();
   DayBuild.card();
   mkHome();
-  // Planlama şeridi; Uygulama'da yalnızca ilk kez, modun nasıl değiştiğini anlatan bir ipucu.
-  let tip=false;try{tip=!planning&&localStorage.getItem('mk-mode-tip')!=='1'}catch(e){}
-  const pm=$('pmode');pm.hidden=!planning&&!tip;pm.classList.toggle('tip',tip);
-  pm.innerHTML=planning?'<span class="pmode-t"><b>Planlama modu</b><small>Dokun: düzenle</small></span><button type="button" class="btn sm" id="pshift" aria-label="Bu günden itibaren bitmemiş görevleri bir gün ileri kaydır">Günleri kaydır</button><button type="button" class="btn sm" id="pmode-done">Bitti</button>':
-    tip?'<span class="pmode-t"><b>Yeni: iki mod</b><small>Program hazırlamak için halkaya iki kez dokun. Uygulamada görevlere dokunup süreyi girersin.</small></span><button type="button" class="btn sm" id="pmode-done">Tamam</button>':'';
-  if(planning)$('pshift').onclick=()=>shiftDays(cur);
-  if(!pm.hidden)$('pmode-done').onclick=()=>{if(planning)setCalMode('apply');else{try{localStorage.setItem('mk-mode-tip','1')}catch(e){}render()}};
+  if(simple){
+    $('pmode').hidden=true;
+    $('pmode').innerHTML='';
+  }else renderModeTip(planning);
+  $('lh').closest('.listh').hidden=simple&&!planning&&!ts.length;
+  $('mk-sort').innerHTML=simple?Visual.icon('sort'):'';
   $('lh').textContent=ts.length?(Visual.classic?ts.length+' görev':'Görevler · '+ts.length):'Görevler';
   document.querySelector('#calview .lhint').innerHTML=planning?'Uzun bas + sürükle: kopyala<br>Çift dokun + sürükle: taşı':'Dokun: süreyi gir';
   const cs=$('csort'),sm=S.csort||'m';cs.innerHTML=CSORT.map(([v,l])=>'<option value="'+v+'"'+(v===sm?' selected':'')+'>'+(v==='m'?(sm==='m'?'Sırala':l):v===sm?'↕ '+CSORT_SHORT[v]:l)+'</option>').join('');cs.closest('.csort').hidden=ts.length<2;cs.classList.toggle('on',sm!=='m');
-  if(!ts.length){$('tasks').innerHTML=Visual.empty(calMode);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
+  if(!ts.length){$('tasks').innerHTML=Visual.empty(calMode,simple,mkEnabled('plan')&&cur>=today);if($('vadd'))$('vadd').onclick=()=>openAdd();return}
   $('tasks').innerHTML=taskGroups(ts,sm).map(taskSet).join('');
 }
 // Yalnız günlük listeyi grupla. Plan, analiz, sonuç ve tekrar kayıtları tekil kalır.
@@ -9556,7 +9769,9 @@ const sbar=(d,p,big)=>'<span class="sbar'+(big?' big':'')+'"><i class="d" style=
 function filterPair(label,first,second){
   return '<div class="filter-pair" role="group" aria-label="'+label+'">'+first+second+'</div>';
 }
-function progHead(){const mode= '<div class="seg pseg" id="ptab">'+[['konu','Konular'],['kay','Kaynaklar'],['kit','Kitaplığım']].map(([v,l])=>'<button data-t="'+v+'" aria-pressed="'+(PV.tab===v)+'">'+l+'</button>').join('')+'</div>';
+function progHead(){
+  const tabs=typeof mkEnabled==='function'&&mkEnabled('home')?[['kit','Kitaplığım'],['kay','Katalog'],['konu','İlerleme']]:[['konu','Konular'],['kay','Kaynaklar'],['kit','Kitaplığım']];
+  const mode= '<div class="seg pseg" id="ptab">'+tabs.map(([v,l])=>'<button data-t="'+v+'" aria-pressed="'+(PV.tab===v)+'">'+l+'</button>').join('')+'</div>';
   const exam='<div class="pexr"><div class="seg pex" id="pex">'+['TYT','AYT'].map(x=>'<button data-x="'+x+'" aria-pressed="'+(PV.ex===x)+'">'+x+'</button>').join('')+'</div></div>';
   if(PV.tab==='kit')return mode; // Kitaplık TYT ve AYT'yi birlikte gösterir.
   return Visual.classic?mode+exam:filterPair('İlerleme ve sınav türü',mode,exam);
@@ -10657,7 +10872,7 @@ function openSecondRound(id,branch) {
 function renderSrcDet(s,st,dd){const RM=resMap(),o=srcStat(s,st,dd,RM),g=s.exam+' '+s.ders,isV=o.isV,isD=s.type==='den';
   const groups=[];const gm={};o.its.forEach(it=>{const k=it.konu||'Diğer';if(!gm[k]){gm[k]={k,its:[]};groups.push(gm[k])}gm[k].its.push(it)});
   const q=o.acc.d+o.acc.y+o.acc.b;
-  let h='<div class="pv bdet" style="--dc:'+dcolor(g)+'"><div class="pdh"><button class="btn sm" id="bback">‹ '+(PV.tab==='kit'?'Kitaplığım':'Kaynaklar')+'</button>'+(()=>{const on=isMine(s,usedSrc());return '<button class="btn sm kitb" id="bkit" aria-pressed="'+on+'">'+STAR+'<span>'+(on?'Kitaplığımda':'Kitaplığıma ekle')+'</span></button>'})()+'</div>';
+  let h='<div class="pv bdet" style="--dc:'+dcolor(g)+'"><div class="pdh"><button class="btn sm" id="bback">‹ '+(PV.tab==='kit'?'Kitaplığım':mkEnabled('home')?'Katalog':'Kaynaklar')+'</button>'+(()=>{const on=isMine(s,usedSrc());return '<button class="btn sm kitb" id="bkit" aria-pressed="'+on+'">'+STAR+'<span>'+(on?'Kitaplığımda':'Kitaplığıma ekle')+'</span></button>'})()+'</div>';
   h+='<div class="phero bhero">'+ring(o.p,isV?'süre':isD?'deneme':'soru')+'<div class="bh"><span class="ck2">'+esc(TYPEL[s.type])+' · '+esc(g)+'</span><h2>'+esc(s.name)+'</h2>'+sbar(o.p,o.pp,1)+'</div></div>';
   const kp=[],fmtC=m=>m<60?Math.round(m)+' dk':'≈ '+nf1(m/60)+' sa',U=o.unit;
   kp.push(['Biten '+U,o.nd+'/'+o.n]);
@@ -10793,7 +11008,9 @@ function animIn(){if(view==='makonu'||document.documentElement.classList.contain
   els.forEach((e,i)=>{e.style.setProperty('--i',i);e.style.setProperty('--sx',sx);e.style.setProperty('--sy',sy);e.classList.add('ain')});setTimeout(()=>els.forEach(e=>e.classList.remove('ain')),1100)}
 function render0(){mkNav();try{revBadge();Makrono.changed()}catch(e){}
   $('calview').dataset.mode=calMode;
-  document.body.classList.toggle('cal-apply',view==='cal'&&calMode!=='plan');
+  const hideAdd=view==='cal'?calMode!=='plan':mkEnabled('home')&&view!=='week'&&view!=='makonu';
+  document.body.classList.toggle('hide-add',hideAdd);
+  $('fab').disabled=hideAdd;
   syncTabbar();
   $('calview').hidden=view!=='cal';$('progview').hidden=view!=='prog';$('weekview').hidden=view!=='week';$('denview').hidden=view!=='den';
   if(view!=='prog')Library.leave();
@@ -10960,7 +11177,13 @@ const syncTabbar=(()=>{
       cur=today;weekStart=monday(today);monthCur=today.slice(0,7);monthOpen=false;
       if(view==='cal'){render();scrollTo({top:0});return}
     }
-    if(b.dataset.v===view)return;
+    if(b.dataset.v===view){
+      if(mkEnabled('home')){
+        if(view==='prog'&&(PV.src||PV.g||PV.tab!=='kit'))Library.open(false);
+        else scrollTo({top:0});
+      }
+      return;
+    }
     buzz(8);
     if(mkEnabled('home')&&b.dataset.v==='prog'){Library.open(false);return}
     view=b.dataset.v;render();scrollTo({top:0});
@@ -11015,7 +11238,7 @@ const syncTabbar=(()=>{
 })();
 
 $('setbtn').onclick=openSettings;$('bellbtn').onclick=openNotif;
-$('fab').onclick=()=>{if(view==='makonu')Makonu.open('/ekle');else if(!(view==='cal'&&calMode!=='plan'))openAdd()};
+$('fab').onclick=()=>{if(view==='makonu')Makonu.open('/ekle');else if(mkEnabled('home')&&view==='week')mkEditDay(true);else if(!$('fab').disabled)openAdd()};
 /* ---------- bugün butonu, kaydırma, uzun basma ---------- */
 $('month').addEventListener('click',e=>{if(e.target.id==='gotoday'){swipeDir=cur<today?1:-1;cur=today;weekStart=monday(today);monthCur=today.slice(0,7);buzz(6);render()}
   else if(e.target.id==='mtog'){buzz(6);setMonth(!monthOpen)}});
@@ -11493,10 +11716,12 @@ function openQuick(t){const lbl=t.done?'Tamamlanmadı yap':'Tamamla',R=t.rid&&(S
     '<button class="btn danger" data-q="del">'+(t.rid?'Sadece bu günü sil':'Sil')+'</button>':
     '<button class="btn'+(t.done?'':' primary')+'" data-q="done">'+lbl+'</button>'+
     (t.cat==='gd'&&t.done?'<button class="btn primary" data-q="karne">'+(t.den&&D[t.den]?'Karneyi aç':'Karne ekle')+'</button>':'')+
-    '<p class="hint qmode">Taşımak, düzenlemek veya silmek için Planlama moduna geç: halkaya iki kez dokun.</p>')+'</div></div>');
+    (mkEnabled('home')?'<button class="btn" data-q="manage">Düzenle veya taşı</button>':
+      '<p class="hint qmode">Taşımak, düzenlemek veya silmek için Planlama moduna geç: halkaya iki kez dokun.</p>'))+'</div></div>');
   $('close').onclick=closeSheet;
   wireSeriesShift();
   $('panel').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q,d=$('qdate')?.value;
+    if(q==='manage'){setCalMode('plan');openQuick(t);return}
     if(q==='edit'){openAdd(t);return}
     if(q==='pin'){closeSheet();togglePin(t);return}
     if(q==='rut'){openRut(t.rid);return}
@@ -11582,7 +11807,9 @@ function shiftDays(day){
 // coachSheet bekleyen "Geri al" bildirimini gizlerdi; bu sayfa bildirime dokunmaz.
 function openWeekTargets(day,key){const start=monday(day),r=StudyWeek.targets(Object.values(T),start),next=calMode==='plan'?'apply':'plan';
   openSheet('<div class="ph"><h2>Haftalık ders hedefleri</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb">'+
-    StudyWeek.targetsHtml(r,dmy(start)+' – '+dmy(addD(start,6)))+'</div><div class="pf"><button class="btn" id="wt-mode">'+(next==='apply'?'Uygulama moduna dön':'Planlama moduna geç')+'</button></div>');
+    StudyWeek.targetsHtml(r,dmy(start)+' – '+dmy(addD(start,6)))+'</div><div class="pf">'+
+    (mkEnabled('home')?'<button class="btn primary" data-mk="goals">Hedefleri düzenle</button>':'')+
+    '<button class="btn" id="wt-mode">'+(mkEnabled('home')?(next==='apply'?'Düzenlemeyi bitir':'Takvimi düzenle'):(next==='apply'?'Uygulama moduna dön':'Planlama moduna geç'))+'</button></div>');
   $('close').onclick=closeSheet;
   $('wt-mode').onclick=()=>{closeSheet();setCalMode(next)};
   if(key)$('wt-mode').focus()}
@@ -12234,7 +12461,7 @@ function renderWeekView(){
   const subjects=Visual.subjects(stats.by);
   const report=weeklyCoach(days[0],sun,ts,plan,done);
   let insights=report.html+weeklyTiming(ts);
-  insights+='<div class="box"><h3>Yapay zekâdan program önerisi</h3><p class="hint" style="margin:0">Verilerini ve hazır promptu kopyala, ChatGPT ya da Claude’a yapıştır.</p><button class="btn" id="aixw">Verileri hazırla ve kopyala</button> <button class="btn" id="aix-return-week">Yapay zekâ yanıtını uygula</button></div>';
+  if(!mkEnabled('home'))insights+='<div class="box"><h3>Yapay zekâdan program önerisi</h3><p class="hint" style="margin:0">Verilerini ve hazır promptu kopyala, ChatGPT ya da Claude’a yapıştır.</p><button class="btn" id="aixw">Verileri hazırla ve kopyala</button> <button class="btn" id="aix-return-week">Yapay zekâ yanıtını uygula</button></div>';
   // son 8 hafta + tüm zamanlar
   const all=Object.values(T),wsum=w=>StudyWeek.summary(all,w).total,weeks=[...Array(8)].map((_,i)=>addD(weekStart,-7*(7-i)));
   insights+=Visual.columns('vweeks',weeks.map(w=>({title:dmy(w)+' – '+dmy(addD(w,6)),label:dmy(w),actual:wsum(w)})),7);
@@ -12260,7 +12487,7 @@ function renderWeekView(){
   $('wprev').onclick=()=>navigateReport(addD(weekStart,-7));
   $('wnext').onclick=()=>navigateReport(addD(weekStart,7));
   if($('tosun'))$('tosun').onclick=()=>askMove(movable,offD,null,true);
-  $('aixw').onclick=openAIX;$('aix-return-week').onclick=resumeAIPlan;
+  if($('aixw')){$('aixw').onclick=openAIX;$('aix-return-week').onclick=resumeAIPlan}
   $('weekview').querySelectorAll('#offd [data-o]').forEach(x=>x.onclick=()=>{S.off=+x.dataset.o;saveSettings();render()});
 }
 
@@ -12290,8 +12517,8 @@ function openSettings(){themeFont('def');themeFont('orm');
   const sec=(id,title,sub,inner,nohd)=>'<details class="sec" data-sec="'+id+'"'+(SO[id]?' open':'')+'><summary>'+Visual.icon(id)+'<span class="st"><b>'+title+'</b><span class="m">'+sub+'</span></span></summary><div class="secb'+(nohd?' nohd':'')+'" id="sec-'+id+'">'+inner+'</div></details>';
   openSheet('<div class="ph"><h2>Ayarlar</h2><button class="x" id="close" aria-label="Kapat">×</button></div><div class="pb setpb">'+
     sec('pdf','PDF kitaplığı','Cihazdaki kitaplar ve Makonu aktarımı','<div id="pdf-books"></div>')+
-    sec('newcoach','Yeni Makoç','Özellikleri seç veya önceki düzene dön',mkPrefsHtml())+
-    sec('gor','Görünüm','Tema, karanlık mod, animasyon, titreşim',themeBox()+'<label class="mq-choice"><input type="checkbox" id="mq-enabled"> Makonu sekmesi ve soru tekrarları</label><label class="mq-choice"><input type="checkbox" id="mk-classic"><span>Klasik düzene dön<small>Önceki günlük paneli, hafta grafikleri ve dört sekme. Bu cihazdaki seçimi istediğin zaman geri alabilirsin.</small></span></label>',1)+
+    sec('newcoach','Menü ve özellikler','Araçları seç veya önceki düzene dön',mkPrefsHtml())+
+    sec('gor','Görünüm','Tema, karanlık mod, animasyon, titreşim',themeBox()+'<label class="mq-choice"><input type="checkbox" id="mq-enabled"> Makonu ve soru tekrarları</label><label class="mq-choice"><input type="checkbox" id="mk-classic"><span>Klasik düzene dön<small>Önceki günlük paneli, hafta grafikleri ve dört sekme. Bu cihazdaki seçimi istediğin zaman geri alabilirsin.</small></span></label>',1)+
     sec('plan','Plan ve süreler','Günlük hedef, video hızı, senin hızın',b)+
     sec('rut','Rutin görevler','Her gün ya da belirli günlerde tekrar eden görevler',rutBox(),1)+
     sec('tek','Tekrar aralıkları','Konu bitince kaç gün arayla hatırlatılsın','<div class="box" id="arabox">'+araBox()+'</div>',1)+
@@ -12311,8 +12538,8 @@ function openSettings(){themeFont('def');themeFont('orm');
       return;
     }
     for(const [name,ids] of [
-      ['Çalışma planı',['plan','rut','tek','mak']],['Görünüm ve sekmeler',['newcoach','gor']],
-      ['Yapay zekâ',['aix','ai']],['Kitaplık ve hesap',['pdf','hes']]
+      ['Çalışma ayarları',['plan','rut','tek']],['Uygulama',['gor','newcoach']],
+      ['Kitaplar ve bağlantılar',['pdf','mak','aix','ai']],['Hesap',['hes']]
     ]){
       const heading=document.createElement('h3');
       heading.className='settings-title';heading.textContent=name;
@@ -13065,7 +13292,7 @@ function renderDen(){const topics=topicAnalysis(),dt=s=>parse(s).getDate()+' '+M
       k.push(['Branş deneme',String(branchRecords().length)]);k.push(['Başarı',n?'%'+Math.round(q[0]/n*100):'—',n?q[0]+' doğru / '+n+' soru':''])}
     const YB=denKind==='g'?Object.values(D).filter(x=>!denEx||x.exam===denEx).reduce((a,x)=>Object.values(examGroups(x)).reduce((b,o)=>[b[0]+(+o.y||0),b[1]+(+o.b||0)],a),[0,0]):brDone().reduce((a,t)=>[a[0]+(+t.karne.y||0),a[1]+(+t.karne.b||0)],[0,0]);
     k.push(['Yanlış',String(YB[0])],['Boş',String(YB[1])]);
-    h+='<div class="dkpi">'+k.map((x,i)=>'<div><span>'+Visual.icon(['den','prog','ser','circle'][i])+' '+x[0]+'</span><b class="num">'+esc(x[1])+'</b>'+(x[2]?'<small>'+esc(x[2])+'</small>':'')+'</div>').join('')+'</div>'}
+    if(!mkEnabled('home')||+k[0][1])h+='<div class="dkpi">'+k.map((x,i)=>'<div><span>'+Visual.icon(['den','prog','ser','circle'][i])+' '+x[0]+'</span><b class="num">'+esc(x[1])+'</b>'+(x[2]?'<small>'+esc(x[2])+'</small>':'')+'</div>').join('')+'</div>'}
   const tools=YksLab.menu(true),trend=netBox();
   const analysis=topicBox(topics)+(denKind==='b'?decisionReport(brDone()):'');
   const dens=(denKind==='g'?Object.values(D).filter(x=>!denEx||x.exam===denEx).map(x=>({x,date:x.date})):branchRecords().map(t=>({t,date:t.date}))).sort((a,b)=>a.date<b.date?1:-1);

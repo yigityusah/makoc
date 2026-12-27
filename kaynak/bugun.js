@@ -511,21 +511,34 @@ const DayBuild=(()=>{
     el.innerHTML='<button type="button" class="kurb'+(r?' on':'')+'" id="kur-open">'+Visual.icon(r?'done':'spark')+'<span><b>Program kur</b><small>'+(r?esc(span(r))+' kuruldu · Yeniden kur veya geri al':'Günleri seç, işlerini sıraya dizsin')+'</small></span></button>';
     $('kur-open').onclick=open;
   }
-  function open(mode,week){
-    const w=mode==='ai'&&typeof week==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(week)&&monday(week)===week&&week>=monday(today)?week:'';
-    const ui=store().ui,old=!w&&ui?.day===today&&Array.isArray(ui.days)?ui.days.filter(x=>x?.d>=today&&x.min>0):[];
-    const days=w?makeDays(workdays(w)):old.length?old:makeDays([today]),first=w||monday(days[0].d);
-    V={...prefs(),tab:mode==='ai'||old.length?'ai':'makoc',days,grid:first>addD(monday(today),7)?first:monday(today),
-      late:true,fresh:true,offFresh:!!ui?.offFresh&&!!old.length,note:old.length&&ui.note||'',off:new Set(),ai:null,plan:null,err:'',answer:'',open:new Set()};
+  function open(mode,date){
+    const valid=typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date);
+    const single=valid&&(mode==='day'||mode==='ai-day')&&date>=today;
+    const week=valid&&(mode==='ai'||mode==='week')&&monday(date)===date&&date>=monday(today);
+    const ui=store().ui,saved=ui?.day===today&&Array.isArray(ui.days)?ui.days.filter(x=>x?.d>=today&&x.min>0):[];
+    // Takvimden açıldığında seçili tarih öncelikli. Önceki taslağa ayrıca dönülebilir.
+    const list=week?workdays(date):single?[date]:null;
+    const sameDraft=saved.length&&(!list||list.length===saved.length&&list.every((d,i)=>d===saved[i].d));
+    const days=sameDraft?saved:makeDays(list||[today]),first=week?date:monday(days[0].d);
+    V={...prefs(),tab:mode==='ai'||mode==='ai-day'||sameDraft?'ai':'makoc',days,grid:first>addD(monday(today),7)?first:monday(today),
+      otherDraft:saved.length>0&&!sameDraft,late:true,fresh:true,offFresh:!!ui?.offFresh&&!!sameDraft,note:sameDraft&&ui.note||'',off:new Set(),ai:null,plan:null,err:'',answer:'',open:new Set()};
     if(days.length)V.open.add(days[0].d);
-    draw();if(old.length)auto();
+    draw();if(sameDraft)auto();
   }
   // Kitaplıktan dönünce aynı günlerle devam et. Öneri yeni kitaplığa göre yeniden hazırlanır.
   function resume(){
     if(!V||!V.days.length||V.days.some(x=>x.d<today))return open();
     V.off.clear();V.plan=null;V.top=true;if(V.ai)load(V.answer,true);else draw();
   }
-  const saveUI=()=>{const v=store();if(guided())v.prefs={pair:V.pair,adapt:V.adapt,sharePool:V.sharePool,poolOnly:V.poolOnly,shareRules:V.shareRules};v.ui=V.tab==='ai'?{day:today,days:V.days,note:V.note,offFresh:V.offFresh}:null;keep(v)};
+  const saveUI=()=>{
+    const v=store();
+    if(guided())v.prefs={pair:V.pair,adapt:V.adapt,sharePool:V.sharePool,poolOnly:V.poolOnly,shareRules:V.shareRules};
+    if(V.tab==='ai'){
+      v.ui={day:today,days:V.days,note:V.note,offFresh:V.offFresh};V.otherDraft=false;
+      if($('kur-resume'))$('kur-resume').remove();
+    }else if(!V.otherDraft)v.ui=null;
+    keep(v);
+  };
   function rowsHtml(list,on,extra){
     return list.map(r=>'<label class="kr" style="--dc:'+dcolor(r.g)+'"><input type="checkbox" data-k="'+esc(r.id)+'"'+(on?' checked':'')+'><span><b>'+esc(r.name)+'</b><small>'+
       esc([r.g||CATS[r.cat],r.src,r.n>3?r.n+' '+(r.cat==='video'?'video':'test'):'',r.sub].filter(Boolean).join(' · '))+'</small>'+
@@ -557,17 +570,27 @@ const DayBuild=(()=>{
     const step=x=>'<div class="kstep sm"><span>'+esc(nice(x.d))+'</span><button type="button" class="iconbtn" data-day="'+x.d+'" data-by="-1" aria-label="'+esc(nice(x.d))+' 30 dakika azalt">−</button><b class="num">'+esc(fmt(x.min))+'</b><button type="button" class="iconbtn" data-day="'+x.d+'" data-by="1" aria-label="'+esc(nice(x.d))+' 30 dakika artır">+</button></div>';
     const box=(id,on,l)=>'<label class="axchk"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+l+'</label>',hasOff=days.some(x=>isOff(x.d));
     const pb=$('panel').querySelector('#kur-sheet')?.closest('.pb'),y=pb?.scrollTop||0;
-    coachSheet('Program kur','<div id="kur-sheet" class="kurs">'+undoHtml()+daysHtml()+(days.length?
+    const rulesHtml=guided()&&(!ai||!plan)?
+      box('kur-pair',V.pair,'Videodan sonra aynı gün veya ertesi gün teste öncelik ver')+
+      box('kur-adapt',V.adapt,'Tekrarları yanlışlarıma göre dengele'):'';
+    const choices=rulesHtml+(ai?'':box('kur-late',V.late,'Geçmişten kalanları da al')+box('kur-fresh',V.fresh,'Yer kalırsa kitaplığımdan yeni iş ekle'));
+    const options=!choices?'':mkEnabled('home')?
+      '<details id="kur-options"'+(V.optionsOpen?' open':'')+'><summary>Plan tercihleri</summary>'+choices+'</details>':
+      '<div class="ktime">'+choices+'</div>';
+    const other=V.otherDraft?'<button type="button" id="kur-resume" class="btn sm">Yarım kalan yapay zekâ planına dön</button>':'';
+    const noDays=!workdays(monday(today)).length&&V.grid===monday(today)?
+      'Bu hafta yalnızca telafi günü kaldı. Gelecek haftayı ya da takvimden bir gün seç.':'Takvimden en az bir gün seç.';
+    coachSheet('Program kur','<div id="kur-sheet" class="kurs">'+undoHtml()+other+daysHtml()+(days.length?
       '<div class="ktime"><span>'+(one?days[0].d===today?'Bugün daha ne kadar çalışacaksın?':esc(nice(days[0].d))+' ne kadar çalışacaksın?':'Günde ne kadar çalışacaksın?')+'</span><div class="kstep"><button type="button" class="iconbtn" id="kur-less" aria-label="30 dakika azalt">−</button><b class="num" aria-live="polite">'+(same?esc(fmt(base)):'Güne göre')+'</b><button type="button" class="iconbtn" id="kur-more" aria-label="30 dakika artır">+</button></div>'+
       '<div class="coach-actions">'+chip(S.target*60,'Hedefim')+(A.worked>=3?chip(A.perWorked,'Ortalamam'):'')+'</div>'+
       (one?'':'<details class="kdays"'+(V.daysOpen?' open':'')+'><summary>Günleri ayrı ayarla</summary>'+days.map(step).join('')+'</details>')+'</div>'+
       '<div class="seg" role="group" aria-label="Öneri kaynağı"><button type="button" data-tab="makoc" aria-pressed="'+!ai+'">Makoç önersin</button><button type="button" data-tab="ai" aria-pressed="'+ai+'">Yapay zekâ önersin</button></div>'+
-      (guided()&&(!ai||!plan)?'<div class="ktime">'+box('kur-pair',V.pair,'Video sonrası aynı gün veya ertesi gün testlere öncelik ver')+box('kur-adapt',V.adapt,'Tekrarları yanlışlarıma göre dengele')+
-        '<p class="hint">Öneri taslak olarak kalır. '+(ai?'Neyi paylaşacağını önce “Metni gör” ile inceleyebilirsin.':'Sıra ve zaman uygunsa kitaplığımdan eşleşen testler seçilir.')+'</p></div>':'')+
-      (ai?(plan?'<button type="button" class="linkbtn" id="kur-again">Başka bir cevap al</button>':(hasOff?box('kur-off',V.offFresh,'Telafi gününe ('+esc(dayName(days.find(x=>isOff(x.d)).d))+') de yeni iş koyabilir'):'')+aiHtml(box)):
-        box('kur-late',V.late,'Geçmişten kalanları da al')+box('kur-fresh',V.fresh,'Yer kalırsa kitaplığımdan yeni iş ekle')+(hasOff&&V.fresh?box('kur-off',V.offFresh,'Telafi gününe ('+esc(dayName(days.find(x=>isOff(x.d)).d))+') de yeni iş koy'):'')+(V.fresh?libHtml():''))+
+      options+
+      (hasOff&&(ai?!plan:V.fresh)?box('kur-off',V.offFresh,'Telafi gününe ('+esc(dayName(days.find(x=>isOff(x.d)).d))+') de yeni iş ekle'):'')+
+      (ai?(plan?'<button type="button" class="linkbtn" id="kur-again">Başka bir cevap al</button>':
+        '<p class="hint">Paylaşmadan önce “Metni gör” ile içeriği inceleyebilirsin.</p>'+aiHtml(box)):V.fresh?libHtml():'')+
       (plan?'<div id="kur-list">'+listHtml(plan,f)+'</div>':'')+
-      (desk?'<p class="hint">Konu Havuzu’na aktardığında yalnız seçtiğin yeni çalışmalar B taslağına gider. A ile karşılaştırabilirsin. Mevcut görevlerin tarihleri ve sırası değişmez.</p>':''):'<p class="hint">Takvimden en az bir gün seç.</p>')+'</div>',
+      (desk?'<p class="hint">Konu Havuzu’na aktardığında yalnız seçtiğin yeni çalışmalar B taslağına gider. A ile karşılaştırabilirsin. Mevcut görevlerin tarihleri ve sırası değişmez.</p>':''):'<p class="hint">'+noDays+'</p>')+'</div>',
       plan?(desk?'<button class="btn" type="button" id="kur-desk">B taslağına al</button>':fresh.length?mkPoolButton():'')+'<button class="btn primary" id="kur-apply" '+(f.changes||one&&f.rows.length?'':' disabled')+'>Takvime uygula</button>':'');
     $('kur-sheet').closest('.pb').scrollTop=V.top?0:y;V.top=false;
     const all=(q,fn)=>$('panel').querySelectorAll(q).forEach(fn);
@@ -575,6 +598,8 @@ const DayBuild=(()=>{
     const changed=()=>{V.off.clear();V.plan=null;saveUI();if(ai&&V.ai&&V.days.length)load(V.answer,true);else draw()};
     const clamp=m=>Math.min(960,Math.max(STEP,m)),setAll=m=>{days.forEach(x=>{x.min=clamp(x.d===today&&!one?Math.round((m-worked())/STEP)*STEP:m)});changed()};
     const choose=list=>{const old=new Map(days.map(x=>[x.d,x]));V.days=makeDays(list).map(x=>old.get(x.d)||x);if(!V.days.some(x=>V.open.has(x.d)))V.open=new Set(V.days.slice(0,1).map(x=>x.d));changed()};
+    if($('kur-resume'))$('kur-resume').onclick=()=>open();
+    if($('kur-options'))$('kur-options').ontoggle=e=>{if(e.target.isConnected)V.optionsOpen=e.target.open};
     if($('kur-undo'))$('kur-undo').onclick=undo;
     all('[data-pick]',b=>b.onclick=()=>{const d=b.dataset.pick,list=days.map(x=>x.d);choose(list.includes(d)?list.filter(x=>x!==d):[...list,d])});
     all('[data-quick]',b=>b.onclick=()=>{const list=quick()[b.dataset.quick][1];if(list[0]<V.grid)V.grid=monday(today);choose(list)});
