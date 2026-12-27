@@ -58,9 +58,12 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     pdf:['M12 6v15M2 4c4-1 7 0 10 2 3-2 6-3 10-2v15c-4-1-7 0-10 2-3-2-6-3-10-2Z'],
     circle:['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z'],
     gor:['M12 3v18','M21 12a9 9 0 1 0-9 9V3a9 9 0 0 1 9 9 9 9 0 0 1-9 9'],
+    search:['M16 16l5 5','M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Z'],
+    more:['M5 12h.01M12 12h.01M19 12h.01'],
+    sort:['M4 6h16M4 12h11M4 18h6'],
     plus:['M5 12h14M12 5v14'],left:['m14.5 5-7 7 7 7'],right:['m9.5 5 7 7-7 7']
   };
-  const alias={gd:'den',rut:'repeat',tek:'bell',mak:'clock',aix:'spark',hes:'steps',ai:'spark'};
+  const alias={newcoach:'settings',gd:'den',rut:'repeat',tek:'bell',mak:'clock',aix:'spark',hes:'steps',ai:'spark'};
   function icon(name){
     const [line,shade,fillOnly]=shapes[alias[name]||name]||shapes.circle;
     return `<svg class="vi" aria-hidden="true" viewBox="0 0 24 24">${shade?`<path fill="currentColor" fill-opacity=".15" ${fillOnly?'stroke="none"':''} d="${shade}"/>`:''}<path d="${line}"/></svg>`;
@@ -124,7 +127,7 @@ function bars(vals,labels,goal,nowIdx,fmtv){
     </div><div class="vstrip">${planning?`<span>${icon('done')} Çalışılan <b>${fmt(done)}</b></span>`:`<span>${icon('clock')} Plan <b>${fmt(plan)}</b></span>`}${tasks}</div>`;
   }
   // Uygulama modunda görev eklenmez; boş gün Planlama'ya nasıl geçileceğini söyler.
-  function empty(mode){
+  function empty(mode,simple=false,canPlan=false){
     const planning=mode==='plan';
     if(classic)return '<div class="empty">Bu gün için görev yok. '+(planning?'Sağ alttaki + ile görev ekleyebilirsin.':'Program hazırlamak için halkaya iki kez dokun.')+'</div>';
     return `<div class="vempty">
@@ -141,7 +144,10 @@ function bars(vals,labels,goal,nowIdx,fmtv){
          <path d="m100 65 20-32 11 7-20 32Z" fill="var(--mark)"/>
          <path d="m106 61 15-23" stroke="var(--sheet)" opacity=".55"/>
         </g></svg>
-      <b>Bu gün için görev yok</b>${planning?`<button class="btn primary" id="vadd">${icon('plus')} Görev ekle</button>`:
+      <b>Bu gün için görev yok</b>${simple?`<div class="mk-empty">
+        <button class="btn primary" data-mk="add">${icon('plus')} Görev ekle</button>
+        ${canPlan?'<button class="btn" data-mk="plan">Program kur</button>':''}
+      </div>`:planning?`<button class="btn primary" id="vadd">${icon('plus')} Görev ekle</button>`:
       '<span>Program hazırlamak için halkaya iki kez dokun.</span>'}</div>`;
   }
 

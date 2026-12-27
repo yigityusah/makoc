@@ -18,7 +18,7 @@ function mkWeeklyAdvice(){
   if(!focus){
     const last=Object.entries(prev.by).filter(([,r])=>r.d>0).sort((a,b)=>b[1].d-a[1].d)[0];
     advice=last?'Geçen hafta '+last[0]+' için '+fmt(last[1].d)+' ayırdın. Bu süreyi ilk haftalık hedefin olarak deneyebilirsin.':
-      'Hafta ekranında bir derse hedef koy. Çalıştıkça planında ne kadar eksik kaldığını burada göreceksin.';
+      'Bir ders için haftalık süre belirle. Kalan süreyi burada görebilirsin.';
   }else if(focus.gap>0){
     const donor=tracked.filter(x=>x.gap<0&&x.plan>0).sort((a,b)=>Math.min(-b.gap,b.plan)-Math.min(-a.gap,a.plan))[0];
     const n=Math.min(60,focus.gap,donor?Math.min(-donor.gap,donor.plan):Infinity);
@@ -54,7 +54,7 @@ function mkSimulation(){
   }
   if(!rows.length){
     coachSheet('YKS simülasyonu','<p>'+(finished?'Seçili kaynakları bitirdiğin ders sayısı '+finished+'. ':'')+
-      'Bitiş hesabı için Hafta ekranından kalan süresi bilinen bir soru bankası veya video kaynağı seç.</p>'+
+      'Bitiş tarihini görmek için haftalık ders hedeflerinde kalan süresi bilinen bir soru bankası veya video kaynağı seç.</p>'+
       (excluded.length?'<p class="hint">Süresi eksik veya boş kaynaklar · '+esc(excluded.join(', '))+'</p>':'')+
       (ongoing?'<p class="hint">Devam eden kamp varsa yeni dersler yayımlandıkça hesap değişir.</p>':''));
     return;

@@ -37,7 +37,7 @@ const StudyWeek = (() => {
     const sum=(list,k)=>list.reduce((n,r)=>n+r[k],0);
     return {goals,other,total:{target:sum(goals,'target'),p:sum(goals,'p'),d:sum(goals,'d')},approximate:stats.approximate};
   }
-  // Gün özetine dokununca açılan salt okunur sayfa. Düzenleme düğmesi yok; hedefler Hafta sekmesinde değişir.
+  // Gün özetine dokununca açılan salt okunur sayfa. Hedefler haftalık ders hedefleri bölümünde değişir.
   function targetsHtml(r,range) {
     const pct=(n,mx)=>mx?Math.min(100,100*n/mx).toFixed(1):0;
     const value=(label,n)=>'<span>'+label+'<b>'+esc(fmt(n))+'</b></span>';
@@ -55,7 +55,7 @@ const StudyWeek = (() => {
     let h='<p class="wt-range">'+esc(range)+'</p>';
     if(r.goals.length)h+='<div class="wt-total">'+value('Hedef',t.target)+value('Programda',t.p)+value('Yapılan',t.d)+'</div>'+
       '<div class="wt-key"><span class="wt-p">Programda</span><span class="wt-d">Yapılan</span><span class="wt-t">Hedef</span></div>'+r.goals.map(row).join('');
-    else h+='<p class="hint">Bu hafta için ders hedefi yok. Hedefleri Hafta sekmesindeki “Haftalık ders hedefleri” bölümünden koyabilirsin.</p>';
+    else h+='<p class="hint">Bu hafta için ders hedefi yok.</p>';
     if(r.other.length)h+='<h3 class="wt-sub">'+(r.goals.length?'Hedefsiz dersler':'Bu haftanın programı')+'</h3><div class="wt-other">'+
       r.other.map(({g,p,d})=>'<div style="--dc:'+dcolor(g)+'"><b><i class="dsw"></i>'+esc(g)+'</b>'+value('Programda',p)+value('Yapılan',d)+'</div>').join('')+'</div>';
     if(!r.goals.length&&!r.other.length)h+='<p class="hint">Bu haftada planlanmış ya da çalışılmış görev yok.</p>';

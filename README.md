@@ -102,3 +102,14 @@ Takvimdeki görevler Android'deki odak uygulaması Makrono'da (2.2 ve sonrası) 
 - Dokunuşu sistem keserse görev yerinde kalır.
 
 Tarayıcı denemeleri `kaynak/dist` içindeki derlemeyi açar, Playwright ve Google Chrome gerektirir. Önce derle, sonra `node tests/week-desk.cjs`, `node tests/plan-insights.cjs`, `node tests/makrono.cjs` ve `node tests/surukle.cjs` çalıştır.
+
+## v88 • Sade menüler
+
+- **Bugün** ekranında **Düzenle** ile görevleri yönet, **Bitti** ile süre girişine dön. Boş günlerde doğrudan görev ekleyebilir veya o güne program kurabilirsin. Halkanın çift dokunma kısayolu da çalışır.
+- **Plan** sekmesinde açık haftaya program kurabilir, **Konu Havuzu**’na geçebilir veya üç noktadan diğer plan araçlarını açabilirsin. Telafi günü hazır hafta seçimine kendiliğinden eklenmez.
+- **Kaynaklar** kitaplığını açar. Katalog, ilerleme ve PDF kitaplığı da bu ekrandadır.
+- **Deneme** sekmesinde karne yükleme ve elle sonuç girişi üstte yer alır. **Koçum** içinde Makonu, yanlış denemesi, tekrarlar ve gelişim araçları bulunur.
+- Üstteki büyüteçle menülerde ara. Örneğin “geometri” ile İlk hamle çalışmasını, “yedek” ile hesap ayarlarını açabilirsin.
+- **Ayarlar → Menü ve özellikler** bölümünden sade menüyü kapatabilir veya araçları ayrı ayrı seçebilirsin. Seçimler bu cihazda saklanır.
+
+Derlemeyi köke kopyaladıktan sonra `node tests/menu.cjs` ile menüleri, `node tests/tabbar.cjs` ile alt çubuğu doğrula.

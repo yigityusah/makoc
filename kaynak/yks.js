@@ -54,7 +54,7 @@ const YksLab=(()=>{
   }
   document.addEventListener('click',e=>{
     const id=e.target.closest('[data-yks]')?.dataset.yks;
-    if(id&&Object.hasOwn(screens,id))screens[id][2]();
+    if(id)openShortcut(id);
   });
 
   // Bitirme tarihinin tekrar çözüldükçe ileri kaymasını engelle.
@@ -1029,5 +1029,7 @@ const YksLab=(()=>{
     }
     draw(sample);
   }
-  return {menu,launch,reminders,zeroCounts,tagQuestion,examData,potential,splitAnswers,consistent,simulate,checkpoints,quizPool,ready,weekends};
+  const shortcuts=()=>Object.entries(screens).map(([id,[label,hint]])=>[id,label,hint]);
+  const openShortcut=id=>{if(Object.hasOwn(screens,id))screens[id][2]()};
+  return {menu,launch,shortcuts,openShortcut,reminders,zeroCounts,tagQuestion,examData,potential,splitAnswers,consistent,simulate,checkpoints,quizPool,ready,weekends};
 })();
